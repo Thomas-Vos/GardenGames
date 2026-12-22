@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { garden, layout } from '../maps/garden';
+import { buildHedge } from './hedge';
 import { buildHouse } from './house';
 import { lumpy } from './shapes';
 import * as tex from './textures';
@@ -208,16 +209,7 @@ export function buildGarden(): GardenView {
   root.add(buildHouse());
 
   // --- Heg aan de voorkant ---
-  add(box(width + 0.4, 1.35, 1.04), tiled(leafTexture, 12, 1.4), 0, 0.67, maxZ + 0.5);
-  const bump = lumpy(0.34, 1, 0.12);
-  for (let i = 0; i < 84; i++) {
-    const row = i % 3;
-    const x = minX + 0.1 + (Math.floor(i / 3) + row * 0.33) * (width / 28);
-    const y = [0.3, 0.82, 1.32][row]! + (random() - 0.5) * 0.16;
-    const bush = add(bump, leaf, x, y, maxZ + (row === 2 ? 0.45 : 0.2));
-    bush.scale.setScalar(0.85 + random() * 0.4);
-    bush.rotation.set(random() * 3, random() * 3, 0);
-  }
+  root.add(buildHedge(minX - 0.15, maxX + 0.1, maxZ));
 
   // --- Buiten de tuin ---
   const roofTexture = tex.roofTiles();
