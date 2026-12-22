@@ -1,6 +1,17 @@
 import { createTerrain } from './terrain';
 import type { Collider, RoundMap } from './types';
 
+const beds = [{ x: -7.4, z: -4.6 }, { x: -7.4, z: -2.9 }, { x: -7.4, z: -1.2 }] as const;
+const bed = { width: 2.6, depth: 0.9, height: 0.3 } as const;
+
+/** Tien plekken in elk bed: kolen, wortels, en een bed met pompoenen en kolen door elkaar. */
+const vegetables = beds.flatMap(({ x, z }, row) =>
+  Array.from({ length: 10 }, (_, i) => ({
+    x: x - bed.width / 2 + 0.3 + (i % 5) * 0.5,
+    z: z + (i < 5 ? -0.2 : 0.2),
+    kind: row === 1 ? ('carrot' as const) : row === 0 || i % 2 ? ('cabbage' as const) : ('pumpkin' as const),
+  })));
+
 /** De boomgaard: een grote tuin met moestuin, vijver en een schuur waar elke ronde begint. */
 export const orchardLayout = {
   /** Alleen de tuin zelf, zonder de schuur. */
@@ -22,9 +33,12 @@ export const orchardLayout = {
   stones: [0.3, 1.1, 2.0, 2.7, 3.9, 4.6, 5.6].map((angle, i) => ({
     x: 5.2 + Math.sin(angle) * 2, z: -3.6 + Math.cos(angle) * 2, r: 0.16 + (i % 3) * 0.03,
   })),
-  beds: [{ x: -7.4, z: -4.6 }, { x: -7.4, z: -2.9 }, { x: -7.4, z: -1.2 }],
-  bed: { width: 2.6, depth: 0.9, height: 0.3 },
-  scarecrow: { x: -5.2, z: -2.9 },
+  beds,
+  bed,
+  vegetables,
+  /** Straal van een kool of pompoen. */
+  vegetable: 0.13,
+  scarecrow: { x: -5.2, z: -2.9, turn: 0.5 },
   hedges: [
     { x: -3.4, z: 3.2, width: 2.6, depth: 0.6 },
     { x: 3.6, z: 1.2, width: 0.6, depth: 2.6 },
@@ -37,7 +51,7 @@ export const orchardLayout = {
   ],
   bale: { width: 1.15, depth: 0.6, height: 0.5 },
   picnic: { x: 5.4, z: 6.3, width: 1.8, depth: 0.8, top: 0.74, seat: 0.42 },
-  barrow: { x: -5, z: -6.4 },
+  barrow: { x: -5, z: -6.4, turn: 0.7 },
   logs: { x: 3.7, z: -7.5, width: 1.8, depth: 0.6, height: 0.6 },
 } as const;
 
@@ -49,12 +63,12 @@ const terrain = createTerrain([
   { x: -7.9, z: 5.8, height: 0.2, radius: 1.8 },
 ]);
 
-const { bounds: lawn, shed, trees, stones, beds, bed, scarecrow, hedges, hedgeHeight, bales, bale, picnic, barrow, logs } = orchardLayout;
+const { bounds: lawn, shed, trees, stones, vegetable, scarecrow, hedges, hedgeHeight, bales, bale, picnic, barrow, logs } = orchardLayout;
 const { door } = shed;
 const TALL = 4;
 
-function box(x: number, z: number, width: number, depth: number, height: number, base?: number): Collider {
-  return { kind: 'box', x, z, halfW: width / 2, halfD: depth / 2, height, ...(base === undefined ? {} : { base }) };
+function box(x: number, z: number, width: number, depth: number, height: number, base?: number, turn = 0): Collider {
+  return { kind: 'box', x, z, halfW: width / 2, halfD: depth / 2, height, ...(base === undefined ? {} : { base }), ...(turn ? { turn } : {}) };
 }
 
 const between = (minX: number, maxX: number, minZ: number, maxZ: number, height: number, base?: number) =>
@@ -75,14 +89,20 @@ const colliders: Collider[] = [
   ...trees.map(({ x, z, size }): Collider => ({ kind: 'circle', x, z, r: 0.24 * size, height: 3 })),
   ...stones.map(({ x, z, r }): Collider => ({ kind: 'circle', x, z, r, height: r })),
   ...beds.map(({ x, z }) => box(x, z, bed.width, bed.depth, bed.height)),
-  { kind: 'circle', ...scarecrow, r: 0.1, height: 1.6 },
+  // Wortelloof buigt mee; kolen en pompoenen niet.
+  ...vegetables.filter(({ kind }) => kind !== 'carrot').map(({ x, z }): Collider => ({ kind: 'circle', x, z, r: vegetable, height: bed.height + 0.15 })),
+  // Vogelverschrikker: paal, romp, armen, en hoofd met hoed. Onder de armen kun je door.
+  { kind: 'circle', x: scarecrow.x, z: scarecrow.z, r: 0.06, height: 1.65 },
+  box(scarecrow.x, scarecrow.z, 0.4, 0.2, 1.23, 0.73, scarecrow.turn),
+  box(scarecrow.x, scarecrow.z, 1.32, 0.15, 1.2, 1.04, scarecrow.turn),
+  { kind: 'circle', x: scarecrow.x, z: scarecrow.z, r: 0.27, height: 1.65, base: 1.25 },
   ...hedges.map(({ x, z, width, depth }) => box(x, z, width, depth, hedgeHeight)),
   ...bales.map(({ x, z, level }) =>
     box(x, z, bale.width, bale.depth, (level + 1) * bale.height, level ? level * bale.height : undefined)),
   box(picnic.x, picnic.z, picnic.width, picnic.depth, picnic.top, picnic.top - 0.06),
   ...[-1, 1].map((side) => box(picnic.x + side * 0.6, picnic.z, 0.1, 0.7, picnic.top - 0.06)),
   ...[-1, 1].map((side) => box(picnic.x, picnic.z + side * 0.78, picnic.width, 0.26, picnic.seat)),
-  { kind: 'circle', ...barrow, r: 0.4, height: 0.55 },
+  box(barrow.x, barrow.z, 1.04, 0.52, 0.53, undefined, barrow.turn),
   box(logs.x, logs.z, logs.width, logs.depth, logs.height),
 ];
 

@@ -7,6 +7,7 @@ export const LOOSE = {
   grass: 'gras buigt mee',
   leaves: 'bladeren en bloemen buigen mee; de kern van de plant en de heg zelf zijn wel solide',
   cords: 'touw, snoer en lampjes zijn te dun',
+  water: 'door de ondiepe vijver kun je waden',
 } as const;
 
 export type Loose = keyof typeof LOOSE;

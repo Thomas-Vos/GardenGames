@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { garden, layout } from '../src/maps/garden';
 import { cloth } from '../src/maps/gardenThings';
 import { LOOSE } from '../src/maps/loose';
+import { orchard, orchardLayout } from '../src/maps/orchard';
 import { block, collidersOf } from '../src/maps/thing';
 import type { Collider, GameMap } from '../src/maps/types';
 import { cameraDistance } from '../src/sim/camera';
@@ -21,6 +22,9 @@ const FLAT = 0.03;
 const CLOTH_SLACK = { side: 0.1, up: 0.15 };
 /** De hoogste plek waar je misschien op kunt staan is een plantje op het rek. Daarvandaan springend komt je kop hier. */
 const REACH = 1.9 + JUMP_HEIGHT + PIGEON_HEIGHT;
+/** In de boomgaard is de bovenste hooibaal de hoogste plek. */
+const ORCHARD_REACH = 2 * orchardLayout.bale.height + JUMP_HEIGHT + PIGEON_HEIGHT;
+const reachOf = (map: GameMap) => (map.id === orchard.id ? ORCHARD_REACH : REACH);
 
 /** Net genoeg canvas om de tuin zonder browser op te bouwen. De plaatjes zelf blijven leeg. */
 function fakeCanvas() {
@@ -48,16 +52,16 @@ function fakeCanvas() {
 }
 
 /** Punten verspreid over elk vlak van een vorm, zo'n tien centimeter uit elkaar. */
-function* surface(mesh: THREE.Mesh): Generator<THREE.Vector3> {
-  if (!(mesh instanceof THREE.InstancedMesh)) return yield* faces(mesh, mesh.matrixWorld);
+function* surface(mesh: THREE.Mesh, map: GameMap): Generator<THREE.Vector3> {
+  if (!(mesh instanceof THREE.InstancedMesh)) return yield* faces(mesh, mesh.matrixWorld, map);
   const place = new THREE.Matrix4();
   for (let i = 0; i < mesh.count; i++) {
     mesh.getMatrixAt(i, place);
-    yield* faces(mesh, place.premultiply(mesh.matrixWorld));
+    yield* faces(mesh, place.premultiply(mesh.matrixWorld), map);
   }
 }
 
-function* faces(mesh: THREE.Mesh, place: THREE.Matrix4): Generator<THREE.Vector3> {
+function* faces(mesh: THREE.Mesh, place: THREE.Matrix4, map: GameMap): Generator<THREE.Vector3> {
   const { position } = mesh.geometry.attributes;
   const { index } = mesh.geometry;
   const count = index?.count ?? position!.count;
@@ -65,8 +69,8 @@ function* faces(mesh: THREE.Mesh, place: THREE.Matrix4): Generator<THREE.Vector3
   for (let i = 0; i < count; i += 3) {
     const [a, b, c] = [corner(i), corner(i + 1), corner(i + 2)];
     const bounds = new THREE.Box3().setFromPoints([a, b, c]);
-    const { minX, maxX, minZ, maxZ } = garden.bounds;
-    if (bounds.min.y > REACH || bounds.max.x < minX || bounds.min.x > maxX || bounds.max.z < minZ || bounds.min.z > maxZ) continue;
+    const { minX, maxX, minZ, maxZ } = map.bounds;
+    if (bounds.min.y > reachOf(map) || bounds.max.x < minX || bounds.min.x > maxX || bounds.max.z < minZ || bounds.min.z > maxZ) continue;
     const steps = Math.min(150, Math.max(1, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / 0.1)));
     for (let u = 0; u <= steps; u++) {
       for (let v = 0; v <= steps - u; v++) {
@@ -79,10 +83,10 @@ function* faces(mesh: THREE.Mesh, place: THREE.Matrix4): Generator<THREE.Vector3
 /** Zoekt een punt van dit beeld waar een speler doorheen kan. */
 function gapIn(mesh: THREE.Mesh, map: GameMap): THREE.Vector3 | null {
   const { minX, maxX, minZ, maxZ } = map.bounds;
-  for (const p of surface(mesh)) {
+  for (const p of surface(mesh, map)) {
     // Verder dan de rand van de map kom je niet.
     if (p.x < minX + SLACK.side || p.x > maxX - SLACK.side || p.z < minZ + SLACK.side || p.z > maxZ - SLACK.side) continue;
-    if (p.y > REACH || p.y < map.terrain(p.x, p.z) + FLAT) continue;
+    if (p.y > reachOf(map) || p.y < map.terrain(p.x, p.z) + FLAT) continue;
     const solid = map.colliders.some((c) => {
       const slack = c.cloth ? CLOTH_SLACK : SLACK;
       return p.y < c.height + slack.up && p.y > (c.base ?? 0) - slack.up && isOver(c, p.x, p.z, slack.side);
@@ -114,11 +118,14 @@ function findGaps(root: THREE.Object3D, map: GameMap = garden): string[] {
 
 describe('alles is solide', () => {
   let root: THREE.Object3D;
+  let orchardRoot: THREE.Object3D;
 
   beforeAll(async () => {
     vi.stubGlobal('document', { createElement: fakeCanvas });
     const { buildGarden } = await import('../src/render/garden');
     root = buildGarden().root;
+    const { buildOrchard } = await import('../src/render/orchard');
+    orchardRoot = buildOrchard().root;
   }, 30000);
   afterAll(() => vi.unstubAllGlobals());
 
@@ -126,9 +133,42 @@ describe('alles is solide', () => {
     expect(findGaps(root).join('\n')).toBe('');
   }, 30000);
 
+  it('ook in de boomgaard kun je nergens doorheen', () => {
+    expect(findGaps(orchardRoot, orchard).join('\n')).toBe('');
+  }, 30000);
+
+  it('merkt ook in de boomgaard elk voorwerp zonder botsvorm op', () => {
+    const { scarecrow, barrow, vegetables } = orchardLayout;
+    for (const { x, z } of [scarecrow, barrow, vegetables[0]!, ...orchardLayout.trees, ...orchardLayout.stones, ...orchardLayout.bales]) {
+      const bare = { ...orchard, colliders: orchard.colliders.filter((c) => c.x !== x || c.z !== z) };
+      expect(findGaps(orchardRoot, bare), `${x}, ${z}`).not.toEqual([]);
+    }
+  }, 30000);
+
+  it('in de boomgaard kom je nergens hoger dan de hooibalen', () => {
+    let state = { ...spawnPigeon(orchard, 0), x: 0, z: 0, y: orchard.terrain(0, 0) };
+    let highest = 0;
+    let seed = 17;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const starts = [...orchardLayout.beds, ...orchardLayout.bales, ...orchardLayout.hedges, orchardLayout.logs, orchardLayout.barrow, orchardLayout.picnic];
+    for (let i = 0; i < 40000; i++) {
+      if (i % 400 === 0) {
+        // Begin boven op een voorwerp en probeer vandaar verder omhoog te springen.
+        const { x, z } = starts[(i / 400) % starts.length]!;
+        const top = Math.max(...orchard.colliders.filter((c) => isOver(c, x, z, 0) && c.height <= 1).map((c) => c.height));
+        state = { ...spawnPigeon(orchard, 0), x, z, y: top };
+      }
+      const angle = Math.floor(i / 25) * 2.4 + random() * 0.4;
+      state = stepPigeon(state, { ...NO_INPUT, moveX: Math.sin(angle), moveZ: Math.cos(angle), jump: random() < 0.3, sprint: random() < 0.5 }, orchard);
+      if (state.y <= groundHeight(state.x, state.z, state.y, orchard) + 1e-9) highest = Math.max(highest, state.y);
+    }
+    expect(highest).toBeGreaterThan(0.8);
+    expect(highest).toBeLessThanOrEqual(2 * orchardLayout.bale.height + 1e-9);
+  });
+
   it('elke uitzondering wordt echt gebruikt', () => {
     const used = new Set<unknown>();
-    root.traverse((object) => used.add(object.userData.loose));
+    for (const part of [root, orchardRoot]) part.traverse((object) => used.add(object.userData.loose));
     for (const why of Object.keys(LOOSE)) expect(used, `"${why}" kan weg uit src/maps/loose.ts`).toContain(why);
   });
 

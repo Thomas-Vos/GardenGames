@@ -3,6 +3,7 @@ import { orchard, orchardLayout } from '../maps/orchard';
 import { box, lambert, lumpy } from './shapes';
 import * as tex from './textures';
 import { seededRandom } from './textures';
+import { markLoose } from './things';
 
 const FENCE_HEIGHT = 1.8;
 /** Hoe ver de schuurdeuren opendraaien, en hoeveel seconden dat duurt. */
@@ -110,7 +111,7 @@ export function buildOrchard(): OrchardView {
     }
   }
   tufts.receiveShadow = true;
-  root.add(tufts);
+  root.add(markLoose(tufts, 'grass'));
 
   // --- Schutting rondom ---
   const { shed } = layout;
@@ -189,8 +190,8 @@ export function buildOrchard(): OrchardView {
     g.scale.setScalar(size);
     spot(x, z, 1.3);
     add(trunk, darkWood, 0, 1.38, 0, g);
-    add(crown, crownLeaf, 0, 3.7, 0, g);
-    add(crown, crownLeaf, 0.9, 3.35, 0.4, g).scale.setScalar(0.6);
+    markLoose(add(crown, crownLeaf, 0, 3.7, 0, g), 'leaves');
+    markLoose(add(crown, crownLeaf, 0.9, 3.35, 0.4, g), 'leaves').scale.setScalar(0.6);
     for (let i = 0; i < 14; i++) {
       const angle = i * 2.4;
       const low = 0.35 + (i % 5) * 0.12;
@@ -207,6 +208,7 @@ export function buildOrchard(): OrchardView {
     pond.x, 0.035, pond.z,
   );
   mud.castShadow = water.castShadow = false;
+  markLoose(water, 'water');
   const stone = lambert('#8f8c85');
   layout.stones.forEach(({ x, z, r }, i) => {
     const mesh = add(lumpy(r * 1.12, 1, 0.12), stone, x, r * 0.2, z);
@@ -216,32 +218,33 @@ export function buildOrchard(): OrchardView {
   const lily = lambert('#5d7d45');
   const flower = lambert('#d8a7b8');
   for (const [x, z, r] of [[-0.8, 0.5, 0.2], [-0.4, 0.9, 0.15], [0.7, -0.7, 0.22], [1, -0.2, 0.14]] as const) {
-    add(new THREE.CylinderGeometry(r, r, 0.012, 9, 1, false, 0.3, 5.7), lily, pond.x + x, 0.045, pond.z + z);
-    if (r > 0.18) add(new THREE.ConeGeometry(0.06, 0.07, 6).rotateX(Math.PI), flower, pond.x + x, 0.085, pond.z + z);
+    markLoose(add(new THREE.CylinderGeometry(r, r, 0.012, 9, 1, false, 0.3, 5.7), lily, pond.x + x, 0.045, pond.z + z), 'leaves');
+    if (r > 0.18) markLoose(add(new THREE.ConeGeometry(0.06, 0.07, 6).rotateX(Math.PI), flower, pond.x + x, 0.085, pond.z + z), 'leaves');
   }
 
   // --- Moestuin ---
-  const cabbage = lumpy(0.13, 1, 0.12);
+  const cabbage = lumpy(layout.vegetable, 1, 0.12);
+  const pumpkin = new THREE.IcosahedronGeometry(layout.vegetable, 1).scale(1, 0.75, 1);
+  const orange = lambert('#c67a35');
   const cabbageGreen = lambert('#8aa764');
   const carrotTop = new THREE.ConeGeometry(0.05, 0.2, 4);
   const { bed } = layout;
-  layout.beds.forEach(({ x, z }, row) => {
+  for (const { x, z } of layout.beds) {
     spot(x, z, bed.width * 1.25, bed.depth * 1.6);
     for (const side of [-1, 1]) {
       add(box(bed.width, bed.height, 0.05), plank, x, bed.height / 2, z + side * (bed.depth / 2 - 0.025));
       add(box(0.05, bed.height, bed.depth - 0.1), plank, x + side * (bed.width / 2 - 0.025), bed.height / 2, z);
     }
     add(box(bed.width - 0.1, 0.05, bed.depth - 0.1), soil, x, bed.height - 0.035, z);
-    for (let i = 0; i < 10; i++) {
-      const [px, pz] = [x - bed.width / 2 + 0.3 + (i % 5) * 0.5, z + (i < 5 ? -0.2 : 0.2)];
-      if (row === 1) for (let j = 0; j < 3; j++) add(carrotTop, leaf, px + j * 0.05 - 0.05, bed.height + 0.08, pz).rotation.z = (j - 1) * 0.35;
-      else if (row === 0 || i % 2) add(cabbage, cabbageGreen, px, bed.height + 0.06, pz).rotation.y = i;
-      else add(new THREE.IcosahedronGeometry(0.13, 1), lambert('#c67a35'), px, bed.height + 0.07, pz).scale.y = 0.75;
-    }
+  }
+  layout.vegetables.forEach(({ x, z, kind }, i) => {
+    if (kind === 'cabbage') add(cabbage, cabbageGreen, x, bed.height + 0.06, z).rotation.y = i;
+    else if (kind === 'pumpkin') add(pumpkin, orange, x, bed.height + 0.07, z);
+    else for (let j = 0; j < 3; j++) markLoose(add(carrotTop, leaf, x + j * 0.05 - 0.05, bed.height + 0.08, z), 'leaves').rotation.z = (j - 1) * 0.35;
   });
 
   // --- Vogelverschrikker ---
-  const scare = group(layout.scarecrow.x, layout.scarecrow.z, 0.5);
+  const scare = group(layout.scarecrow.x, layout.scarecrow.z, layout.scarecrow.turn);
   spot(layout.scarecrow.x, layout.scarecrow.z, 0.6);
   add(box(0.07, 1.5, 0.07), wood, 0, 0.75, 0, scare);
   add(box(1.1, 0.06, 0.06), wood, 0, 1.12, 0, scare);
@@ -281,7 +284,7 @@ export function buildOrchard(): OrchardView {
   for (let row = 0; row < 3; row++) {
     for (let i = 0; i < 9 - row % 2; i++) add(log, i % 3 ? darkWood : wood, logs.x - logs.width / 2 + 0.1 + i * 0.2 + (row % 2) * 0.1, 0.1 + row * 0.2, logs.z);
   }
-  const barrow = group(layout.barrow.x, layout.barrow.z, 0.7);
+  const barrow = group(layout.barrow.x, layout.barrow.z, layout.barrow.turn);
   spot(layout.barrow.x, layout.barrow.z, 1.1);
   const tub = add(new THREE.CylinderGeometry(0.42, 0.24, 0.26, 4).rotateY(Math.PI / 4), lambert('#5f7d6a'), 0, 0.4, 0, barrow);
   tub.scale.z = 0.75;
@@ -308,9 +311,9 @@ export function buildOrchard(): OrchardView {
   for (let i = 0; i < 12; i++) {
     const z = -5.6 + i * 1.05;
     const h = 1.2 + random() * 0.5;
-    add(stem, leaf, maxX - 0.08, h / 2, z).scale.y = h / 1.5;
-    add(new THREE.CylinderGeometry(0.17, 0.17, 0.03, 11).rotateZ(Math.PI / 2), petals, maxX - 0.1, h, z);
-    add(new THREE.CylinderGeometry(0.09, 0.09, 0.04, 9).rotateZ(Math.PI / 2), heart, maxX - 0.11, h, z);
+    markLoose(add(stem, leaf, maxX - 0.08, h / 2, z), 'leaves').scale.y = h / 1.5;
+    markLoose(add(new THREE.CylinderGeometry(0.17, 0.17, 0.03, 11).rotateZ(Math.PI / 2), petals, maxX - 0.1, h, z), 'leaves');
+    markLoose(add(new THREE.CylinderGeometry(0.09, 0.09, 0.04, 9).rotateZ(Math.PI / 2), heart, maxX - 0.11, h, z), 'leaves');
   }
 
   // --- Buiten de tuin ---
