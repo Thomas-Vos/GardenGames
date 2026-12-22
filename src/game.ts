@@ -48,7 +48,7 @@ export class Game {
     this.settings = settings;
     this.view = new SceneView(canvas, map);
     this.controls = new Controls(canvas);
-    this.controls.yaw = map.spawn.yaw;
+    this.controls.look.face(map.spawn.yaw);
     this.room = new HostRoom(map, settings.name);
     this.lastLobby = this.room.lobby;
 
@@ -101,7 +101,7 @@ export class Game {
     if (now - this.simulated > 500) this.simulated = now - 500;
     while (now - this.simulated >= STEP_MS) {
       this.simulated += STEP_MS;
-      const input = { ...this.controls.movement(), peck: this.peck, jump: this.jumpMemory > 0 };
+      const input = { ...this.controls.movement(), yaw: this.controls.look.heading, peck: this.peck, jump: this.jumpMemory > 0 };
       this.peck = false;
       this.jumpMemory = Math.max(0, this.jumpMemory - 1);
       this.room.step(input, this.simulated / 1000);
@@ -145,7 +145,9 @@ export class Game {
     if (!self) return;
 
     this.view.updatePigeons(poses, dt);
-    this.view.updateCamera(self.x, self.y, self.z, this.controls.yaw, this.controls.pitch, dt);
+    const { look } = this.controls;
+    look.update(dt);
+    this.view.updateCamera(self.x, self.y, self.z, look.cameraYaw, look.cameraPitch, dt);
     this.view.render(dt);
 
     const labels = new Map<number, { x: number; y: number }>();
@@ -242,7 +244,7 @@ export class Game {
     this.lastLobby = room.lobby;
     this.otherPecks.clear();
     this.flying.clear();
-    this.controls.yaw = this.map.spawn.yaw;
+    this.controls.look.face(this.map.spawn.yaw);
     this.view.clearPigeons();
     this.refresh();
     this.sounds.coo();

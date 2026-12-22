@@ -87,7 +87,7 @@ describe('samen in een tuin', () => {
     const { guest } = await visit(host, 'Sander');
     FakeChannel.delay = 0.15;
     const directions: [number, number][] = [[1, 0], [0, -1], [-1, 0], [-0.7, 0.7]];
-    for (const [moveX, moveZ] of directions) run(1.2, [[host, NO_INPUT], [guest, { moveX, moveZ, peck: false, jump: false }]]);
+    for (const [moveX, moveZ] of directions) run(1.2, [[host, NO_INPUT], [guest, { moveX, moveZ, yaw: 0, peck: false, jump: false }]]);
     run(1.5, [[host, NO_INPUT], [guest, NO_INPUT]]);
     const onGuest = guest.poses(FakeChannel.time, 1).find((p) => p.id === 1)!;
     const onHost = host.poses(FakeChannel.time, 1).find((p) => p.id === 1)!;
@@ -102,7 +102,7 @@ describe('samen in een tuin', () => {
     FakeChannel.delay = 0.15;
     let last = guest.poses(0, 1)[0]!;
     for (let i = 0; i < 40; i++) {
-      run(STEP, [[host, NO_INPUT], [guest, { moveX: 0, moveZ: -1, peck: false, jump: false }]]);
+      run(STEP, [[host, NO_INPUT], [guest, { moveX: 0, moveZ: -1, yaw: 0, peck: false, jump: false }]]);
       const pose = guest.poses(FakeChannel.time, 1)[0]!;
       expect(pose.z).toBeLessThan(last.z);
       expect(last.z - pose.z).toBeLessThan(0.08);
@@ -223,8 +223,8 @@ describe('toelaten', () => {
 describe('berichten controleren', () => {
   it.each([
     null, 'tekst', [], { type: 'onzin' },
-    { type: 'input', seq: 1, input: { moveX: NaN, moveZ: 0, peck: false, jump: false } },
-    { type: 'input', seq: 1, input: { moveX: 50, moveZ: 0, peck: false, jump: false } },
+    { type: 'input', seq: 1, input: { moveX: NaN, moveZ: 0, yaw: 0, peck: false, jump: false } },
+    { type: 'input', seq: 1, input: { moveX: 50, moveZ: 0, yaw: 0, peck: false, jump: false } },
     { type: 'input', seq: -1, input: NO_INPUT },
     { type: 'ready', ready: 'ja' },
     { type: 'join', v: 1, name: 'x'.repeat(5000) },
@@ -242,7 +242,7 @@ describe('berichten controleren', () => {
     const start = host.poses(9, 1).find((p) => p.id === 1)!;
     let seq = 0;
     for (let i = 0; i < 2 / STEP; i++) {
-      for (let j = 0; j < 4; j++) guestSide.send({ type: 'input', seq: ++seq, input: { moveX: 1, moveZ: 0, peck: false, jump: false } });
+      for (let j = 0; j < 4; j++) guestSide.send({ type: 'input', seq: ++seq, input: { moveX: 1, moveZ: 0, yaw: 0, peck: false, jump: false } });
       run(STEP, [[host, NO_INPUT]]);
     }
     const end = host.poses(FakeChannel.time + 1, 1).find((p) => p.id === 1)!;

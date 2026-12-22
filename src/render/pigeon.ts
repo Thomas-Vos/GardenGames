@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PECK_TIME, WALK_SPEED } from '../sim/pigeon';
+import { PECK_TIME, WALK_SPEED, wrapAngle } from '../sim/pigeon';
 import { loft, merge, painted, type Ring } from './shapes';
 import { contactShadow, feathers } from './textures';
 
@@ -137,6 +137,7 @@ export class PigeonModel {
   private lastPecks: number | null = null;
   private landing = LANDING_TIME;
   private hop = 0;
+  private lastYaw: number | null = null;
   private flapTime = 0;
 
   constructor() {
@@ -198,9 +199,12 @@ export class PigeonModel {
     this.peckTime = Math.max(0, this.peckTime - dt);
     const peck = Math.sin((this.peckTime / PECK_TIME) * Math.PI);
 
-    const pace = Math.min(1, pose.speed / WALK_SPEED);
+    // Op de plek draaien gaat met kleine pasjes.
+    const turned = this.lastYaw === null || dt === 0 ? 0 : Math.abs(wrapAngle(pose.yaw - this.lastYaw)) / dt;
+    this.lastYaw = pose.yaw;
+    const pace = Math.min(1, Math.max(Math.abs(pose.speed) / WALK_SPEED, Math.min(0.5, turned / 5)));
     this.walking += (pace - this.walking) * Math.min(1, dt * 12);
-    this.stride += pose.speed * dt * 11;
+    this.stride += (pose.speed + (Math.abs(pose.speed) < 0.2 ? Math.min(1, turned * 0.25) : 0)) * dt * 11;
     const swing = Math.sin(this.stride) * this.walking;
     const tuck = air > 0 ? 1 : this.hop;
     this.legs[0]!.rotation.x = 0.9 * tuck + swing * 0.65 * (1 - tuck);

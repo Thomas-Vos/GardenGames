@@ -50,7 +50,7 @@ export class Ui {
   private readonly ownerLine = el('p', { className: 'note' });
   private readonly prompt = el('div', { className: 'prompt', hidden: true });
   private readonly promptText = el('span');
-  private readonly hint = el('p', { className: 'hint' }, 'Klik in de tuin om rond te kijken');
+  private readonly hint = el('p', { className: 'hint' }, 'Klik in de tuin om met de muis te sturen');
   private readonly countdown = el('div', { className: 'countdown', hidden: true });
   private readonly toasts = el('div', { className: 'toasts' });
   private readonly labels = new Map<number, HTMLElement>();
@@ -353,7 +353,8 @@ function controlsList(): HTMLElement {
     el('li', {}, el('span', {}, ...keys.map((key) => el('kbd', {}, key))), text);
   return el('ul', { className: 'controls' },
     row(['W', 'A', 'S', 'D'], 'lopen'),
-    row(['Muis'], 'rondkijken'),
+    row(['Muis'], 'sturen'),
+    row(['Rechtermuisknop'], 'rondkijken'),
     row(['Spatie'], 'springen'),
     row(['E'], 'pikken en gebruiken'),
     row(['Esc'], 'menu'),

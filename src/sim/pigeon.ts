@@ -15,10 +15,12 @@ const STEP_UP = 0.02;
 const ACCELERATION = 12;
 const TURN_SPEED = 11;
 
-/** Looprichting in de wereld, niet vanuit de camera. Lengte is hooguit 1. */
 export interface PigeonInput {
+  /** Looprichting in de wereld, niet vanuit de camera. Lengte is hooguit 1. */
   moveX: number;
   moveZ: number;
+  /** Waar de duif heen moet kijken. Hij kan dus ook opzij of achteruit lopen. */
+  yaw: number;
   peck: boolean;
   jump: boolean;
 }
@@ -39,7 +41,7 @@ export interface PigeonState {
   pecks: number;
 }
 
-export const NO_INPUT: PigeonInput = { moveX: 0, moveZ: 0, peck: false, jump: false };
+export const NO_INPUT: PigeonInput = { moveX: 0, moveZ: 0, yaw: 0, peck: false, jump: false };
 
 /** Eén stap van een duif. Verandert de oude toestand niet. */
 export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap): PigeonState {
@@ -70,11 +72,9 @@ export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap)
   const wantedX = state.x + (state.vx + dvx * portion) * STEP;
   const wantedZ = state.z + (state.vz + dvz * portion) * STEP;
 
-  if (length > 0.01) {
-    const difference = wrapAngle(Math.atan2(-moveX, -moveZ) - yaw);
-    const maxTurn = TURN_SPEED * STEP;
-    yaw = wrapAngle(yaw + Math.min(maxTurn, Math.max(-maxTurn, difference)));
-  }
+  const maxTurn = TURN_SPEED * STEP;
+  const difference = wrapAngle(input.yaw - yaw);
+  yaw = wrapAngle(yaw + Math.min(maxTurn, Math.max(-maxTurn, difference)));
 
   const { x, z } = resolveCollisions(wantedX, wantedZ, PIGEON_RADIUS, map, y);
   // Snelheid volgt uit de echte verplaatsing: tegen een muur lopen is stilstaan.
