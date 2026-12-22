@@ -17,7 +17,7 @@ const hills: Hill[] = [
   { x: 0.9, z: 2.9, height: 0.15, radius: 2 },
   { x: -3.2, z: 2.5, height: 0.22, radius: 1.95 },
   { x: 3.4, z: 2.9, height: 0.26, radius: 2 },
-  { x: -2.4, z: -1.8, height: 0.22, radius: 2.1 },
+  { x: -2.4, z: -1.8, height: 0.22, radius: 1.85 },
   { x: 1.4, z: -2, height: 0.26, radius: 2 },
 ];
 
@@ -51,11 +51,11 @@ export const garden: GameMap = {
   terrain,
   colliders: [...openGarden, closedRooms, ...closedDoorThings.flatMap((thing) => collidersOf(thing))],
   interactables: [
-    { id: 'sign', x: sign.x + 0.3, z: sign.z, reach: 1.1 },
-    ...MODES.map(({ mode }) => ({ id: mode, ...bowls[mode], reach: 0.8 })),
-    { id: 'animal', ...bowls.animal, reach: 0.8 },
-    { id: 'settings', ...bowls.settings, reach: 0.8 },
-    { id: 'start', ...bowls.start, reach: 0.8 },
+    { id: 'sign', x: sign.x + 0.3, z: sign.z, reach: 0.9 },
+    ...MODES.map(({ mode }) => ({ id: mode, ...bowls[mode] })),
+    { id: 'animal', ...bowls.animal },
+    { id: 'settings', ...bowls.settings },
+    { id: 'start', ...bowls.start },
   ],
   spawn: { x: layout.rug.x, z: layout.rug.z, radius: 0.7, yaw: 0 },
 };

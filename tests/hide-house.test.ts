@@ -6,10 +6,11 @@ import { rooms } from '../src/maps/hideHouseThings';
 import { house } from '../src/maps/house';
 import type { GameMap } from '../src/maps/types';
 import { cameraDistance } from '../src/sim/camera';
-import { HIDE_TIME, inSight } from '../src/sim/hide';
+import { HIDER_RUN_TIME, HIDE_TIME, inSight } from '../src/sim/hide';
 import { NO_INPUT, PIGEON_HEIGHT, PIGEON_RADIUS, STEP, groundHeight, resolveCollisions, spawnPigeon, stepPigeon, type PigeonState } from '../src/sim/pigeon';
 import { ATTACK_REACH, aim } from '../src/sim/round';
 import { isOver } from '../src/sim/shape';
+import { freshStamina } from '../src/sim/stamina';
 
 const { spots, inside } = hideHouse.hide;
 const at = (x: number, z: number, y = 0): PigeonState => ({ ...spawnPigeon(hideHouse, 0), x, z, y });
@@ -183,6 +184,54 @@ describe('het huis van Hide & seek', () => {
       }
     }
   });
+
+  it('een verstopper haalt met zijn eigen stamina elke verstopplek ruim binnen de verstoptijd', () => {
+    // De kortste weg over de vloer, in vakjes, vanaf het kleed.
+    const size = 0.15;
+    const place = (i: number, j: number) => ({ x: i * size, z: j * size });
+    const fits = (x: number, z: number) => {
+      const y = hideHouse.terrain(x, z);
+      const free = resolveCollisions(x, z, PIGEON_RADIUS + 0.01, around(at(x, z)), y);
+      return Math.hypot(free.x - x, free.z - z) < 1e-6;
+    };
+    const { spawn } = hideHouse;
+    const first = [Math.round(spawn.x / size), Math.round(spawn.z / size)] as const;
+    const from = new Map<string, string | null>([[first.join(), null]]);
+    const queue: (readonly [number, number])[] = [first];
+    for (let n = 0; n < queue.length; n++) {
+      const [i, j] = queue[n]!;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const key = [i + di, j + dj].join();
+        const { x, z } = place(i + di, j + dj);
+        if (from.has(key) || x < -2 || x > inside.maxX || z < inside.minZ || z > 5 || !fits(x, z)) continue;
+        from.set(key, [i, j].join());
+        queue.push([i + di, j + dj]);
+      }
+    }
+    const times = new Map<string, number>();
+    for (const spot of spots) {
+      const far = ([i, j]: readonly [number, number]) => Math.hypot(i * size - spot.x, j * size - spot.z);
+      const goal = queue.reduce((best, cell) => (far(cell) < far(best) ? cell : best));
+      // Van een hoge plek of een plek met een opstapje tellen we de weg tot ervoor.
+      expect(far(goal), spot.name).toBeLessThan(1);
+      const path: { x: number; z: number }[] = [];
+      for (let key: string | null = goal.join(); key; key = from.get(key)!) {
+        const [i, j] = key.split(',').map(Number) as [number, number];
+        path.unshift(place(i, j));
+      }
+      let state: PigeonState = { ...spawnPigeon(hideHouse, 0), x: spawn.x, z: spawn.z, y: hideHouse.terrain(spawn.x, spawn.z), stamina: freshStamina(HIDER_RUN_TIME) };
+      let time = 0;
+      for (const { x, z } of path) {
+        while (Math.hypot(x - state.x, z - state.z) > 0.12 && time < 60) {
+          state = stepPigeon(state, { ...NO_INPUT, moveX: (x - state.x) * 20, moveZ: (z - state.z) * 20, sprint: true }, around(state));
+          time += STEP;
+        }
+      }
+      times.set(spot.room, Math.max(times.get(spot.room) ?? 0, time));
+    }
+    expect(times.size).toBe(5);
+    for (const [room, time] of times) expect(time, room).toBeLessThan(HIDE_TIME * 0.6);
+  }, 60000);
 
   it('je rent ruim binnen de verstoptijd van het kleed naar de verste kamer', () => {
     // Een vaste route door de keuken, de hal en de slaapkamer.

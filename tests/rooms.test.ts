@@ -7,7 +7,7 @@ import { PROTOCOL_VERSION, packPigeon, parseClientMessage, parseHostMessage } fr
 import { SILENCE_LIMIT, type Channel } from '../src/net/room';
 import { hideHouse } from '../src/maps/hideHouse';
 import { orchardLayout } from '../src/maps/orchard';
-import { HIDE_TIME, SEEK_TIME, type HideInfo, type HideRound } from '../src/sim/hide';
+import { HIDER_RUN_TIME, HIDE_TIME, SEEKER_RUN_TIME, SEEK_TIME, type HideInfo, type HideRound } from '../src/sim/hide';
 import type { ImpostorInfo, ImpostorRound } from '../src/sim/impostor';
 import { MAX_PLAYERS } from '../src/sim/lobby';
 import type { PetrykInfo } from '../src/sim/petryk';
@@ -214,6 +214,67 @@ describe('Hide & seek met host en gasten', () => {
     run(0.3, still.filter(([room]) => room.isHost));
     expect(hideInfo(hiders.find((room) => room.isHost)!)).toMatchObject({ phase: 'over', result: 'left' });
   });
+
+  it.each([0, 0.15])('rekent de stamina van een verstopper op beide schermen gelijk, ook als hij op een plek gezet wordt (%d s vertraging)', async (delay) => {
+    const { hiders, still, game } = await hideAndSeek(3, 'Sander', 'Lotte');
+    FakeChannel.delay = delay;
+    const guest = hiders.find((room) => !room.isHost)!;
+    const mine: string[] = [];
+    const theirs: string[] = [];
+    const own = () => guest.poses(FakeChannel.time, 1).find(({ id }) => id === guest.bodyId)!;
+    const step = (i: number, runs = true) => {
+      const before = own();
+      const lap = { ...NO_INPUT, moveX: Math.cos(i * STEP * 3), moveZ: Math.sin(i * STEP * 3), sprint: true };
+      run(STEP, still.map(([room, input]) => [room, room === guest && runs ? lap : input]));
+      const after = own();
+      if (after.life === before.life) expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeLessThan(RUN_SPEED * STEP * 1.05);
+      mine.push(JSON.stringify(guest.stamina));
+      theirs.push(JSON.stringify(game().bodyOf(guest.selfId)!.state.stamina));
+    };
+    run(1, still);
+    for (let i = 0; i < 8 / STEP; i++) step(i);
+    const emptyAt = (list: string[]) => list.findIndex((value) => value.includes('true'));
+    const lag = emptyAt(theirs) - emptyAt(mine);
+    expect(emptyAt(mine) * STEP).toBeCloseTo(HIDER_RUN_TIME, 0);
+    expect(lag * STEP).toBeLessThan(delay + 0.1);
+    expect(theirs.slice(lag + 30)).toEqual(mine.slice(30, mine.length - lag));
+    // Hij blijft buiten rennen tot het zoeken begint, en staat dan ineens binnen met hetzelfde balkje.
+    run(HIDE_TIME - 10.5, still);
+    for (let i = 0; i < 3 / STEP; i++) step(i);
+    expect(hideInfo(guest)).toMatchObject({ phase: 'playing', placed: true });
+    run(0.5, still);
+    const left = guest.stamina!.left;
+    expect(left).toBeLessThan(FULL);
+    FakeChannel.delay = 0;
+    run(8, still);
+    expect(guest.stamina).toEqual(game().bodyOf(guest.selfId)!.state.stamina);
+    expect(guest.stamina!.left).toBe(FULL);
+  }, 20000);
+
+  it('vertelt de zoeker nooit iets over de stamina van een ander', async () => {
+    const { seeker, hiders, still, visits, guests, game } = await withSeeker(false);
+    const { guestSide } = visits[guests.indexOf(seeker as GuestRoom)]!;
+    const heard: { type: string; stamina?: unknown }[] = [];
+    const receive = guestSide.onMessage!;
+    guestSide.onMessage = (message) => {
+      heard.push(message as never);
+      receive(message);
+    };
+    const lap = (i: number) => still.map(([room, input]): [HostRoom | GuestRoom, PigeonInput] =>
+      [room, hiders.includes(room) ? { ...input, moveX: Math.cos(i * STEP * 3), moveZ: Math.sin(i * STEP * 3), sprint: true } : input]);
+    for (let i = 0; i < 5 / STEP; i++) run(STEP, lap(i));
+    for (const hider of hiders) expect(game().bodyOf(hider.selfId)!.state.stamina!.left).toBeLessThan(FULL / 2);
+    run(HIDE_TIME - 5, still);
+    for (let i = 0; i < 2 / STEP; i++) run(STEP, lap(i));
+    expect(hideInfo(seeker).phase).toBe('playing');
+    const positions = heard.filter(({ type }) => type === 'positions');
+    expect(positions.length).toBeGreaterThan(400);
+    for (const { stamina, ...rest } of positions) {
+      expect(stamina).toEqual(freshStamina(SEEKER_RUN_TIME));
+      expect(JSON.stringify(rest)).not.toMatch(/stamina|tired|runTime/);
+    }
+    for (const message of heard.filter(({ type }) => type !== 'positions')) expect(JSON.stringify(message)).not.toMatch(/stamina|tired|runTime/);
+  }, 20000);
 
   it('wisselt de volgende ronde van zoeker', async () => {
     const { host, rooms, still, seeker } = await hideAndSeek(3, 'Sander');
