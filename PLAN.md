@@ -93,7 +93,7 @@ Je loopt naar een voerbak en pikt erin om hem te gebruiken.
 Dit geldt voor iedere gamemode:
 
 1. De gamemode is gekozen en iedereen is klaar.
-2. Alle spelers lopen vanzelf de schuur in, als het dier dat ze bij de voerbak Dier zijn geworden. In de schuur verandert niemand meer. Impostor Finder is de uitzondering: daar krijg je een willekeurig dier.
+2. Alle spelers lopen vanzelf de schuur in, als het dier dat ze bij de voerbak Dier zijn geworden. In de schuur verandert niemand meer. Impostor Finder is de uitzondering: daar word je in de schuur een willekeurig dier.
 3. De deur gaat open en de spelers lopen vanzelf tussen de andere dieren de tuin in. Zo verraadt niemand zich bij de deur. Die andere dieren doen mee als AI-dieren.
 4. Eenmaal in de tuin neemt elke speler de besturing over. De spelers gaan op in de menigte en de ronde begint, zonder apart laadscherm.
 
@@ -112,13 +112,21 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 |---|---|---|
 | **Deathmatch** | Na een uitschakeling kom je terug als een ander dier. Een speler raken levert een punt op, een AI-dier raken kost een punt | De meeste punten als de tijd op is |
 | **Free for All** | Eén leven, ieder voor zich | De laatste speler |
-| **Impostor Finder** | Iedereen is een impostor en krijgt een willekeurig dier; je keuze bij de voerbak Dier telt hier niet. Van elk dier lopen er evenveel rond, spelers meegeteld, zodat niemand weet wie welk dier is. Je zoekt de andere spelers en wijst ze aan met een wapen of iets dergelijks. Wie als speler wordt aangewezen, ligt eruit | De laatste speler die overblijft |
+| **Impostor Finder** | Iedereen is een impostor en een willekeurig dier. Je zoekt de andere spelers en valt ze van dichtbij aan. Eén leven; de regels staan hieronder | De laatste speler die overblijft |
+
+### Impostor Finder
+- **Je dier:** in de schuur word je een willekeurig dier, met de deur dicht. Alleen jij ziet welk dier je bent. Bij de start lopen er van elk dier evenveel rond, spelers meegeteld.
+- **Niet opvallen:** de AI-dieren staan niet stil, maar lopen rond en vertonen gedrag. Dat doe je zo goed mogelijk na. Wie stilstaat of zich anders gedraagt, valt op.
+- **Aanvallen:** met de linkermuisknop, dezelfde knop als gewoon pikken. Je moet dichtbij staan. Elk dier doet het op zijn eigen manier: een duif en een kip pikken, een kikker gebruikt zijn tong en een konijn bijt.
+- **Een speler geraakt:** het dier gaat dood en valt natuurlijk neer, bijvoorbeeld op zijn rug. Dat ziet iedereen. Die speler ligt eruit.
+- **Een AI-dier geraakt:** het dier wordt boos en achtervolgt je 20 seconden. Haalt het je in, dan pikt het je en word je iets trager.
+- **Einde:** er is geen tijdslimiet. De ronde duurt tot er één speler over is.
 
 ## Ideeën die nog open zijn
 Deze ideeën worden nu nog niet gemaakt. De code houdt er wel rekening mee, zodat ze later makkelijk toe te voegen zijn.
 
 - **Huis:** een woonkamer naast de keuken, met een kattenluik als tweede ingang. Binnen zijn meer schuilplekken maar minder duiven, dus val je sneller op.
 - **Extra's in de tuin:** moestuin, vijver of boom.
-- **Impostor Finder:** waarmee wijs je iemand aan, en wat gebeurt er als je een AI-dier aanwijst? En waar krijg je je willekeurige dier, zonder dat iemand het ziet?
-- **Rondes:** hoe lang duurt een ronde?
+- **Impostor Finder:** hoe valt een egel aan? Hoeveel trager word je van een boos dier, en hoe lang? Welk gedrag vertonen de AI-dieren? Wat doet een speler die eruit ligt?
+- **Rondes:** hoe lang duurt een ronde Deathmatch?
 - **Weinig spelers:** vullen AI-agenten de ronde aan?
