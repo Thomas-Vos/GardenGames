@@ -72,7 +72,7 @@ Je loopt naar een voerbak en pikt erin om hem te gebruiken.
 |---|---|
 | **Bordje aan de schutting** | Toont je kamercode en laat je de code van een vriend invullen |
 | **Voerbak Gamemode** | De host kiest de gamemode; iedereen ziet de keuze op de bak |
-| **Voerbak Dier** | Elke speler kiest welk dier hij of zij is. Je begint altijd als duif |
+| **Voerbak Dier** | Elke speler kiest welk dier hij of zij in het spel is; standaard ben je een duif. De keuze is geheim: alleen jij ziet hem, en in de lobby blijft iedereen eruitzien als duif |
 | **Voerbak Instellingen** | Naam, geluid en muisgevoeligheid |
 | **Voerbak Start** | Pikken betekent "klaar". Is iedereen klaar, dan telt het spel af |
 | **Voerbak Map** (later) | De host kiest de map, zodra er meer dan één is; iedereen ziet de keuze op de bak |
@@ -87,7 +87,8 @@ Dit geldt voor iedere gamemode:
 
 1. De gamemode is gekozen en iedereen is klaar.
 2. Andere dieren komen de tuin van de lobby binnen. Zij doen straks mee als AI-dieren.
-3. De spelers gaan op in de menigte en de ronde begint, zonder apart laadscherm.
+3. Tijdens het binnenkomen verandert elke speler ongemerkt in het gekozen dier.
+4. De spelers gaan op in de menigte en de ronde begint, zonder apart laadscherm.
 
 ### De dieren
 De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze dieren zijn; ze beginnen als duif en kiezen in de lobby bij de voerbak Dier.
