@@ -94,7 +94,7 @@ function frame(now: number): void {
     dt,
   );
   const { x, y, z } = walkers[selected]!.state;
-  view.updateCamera(x, y, z, yaw, pitch, dt);
+  view.updateCamera(x, y, z, yaw, pitch, 0, dt);
   view.render(dt);
   requestAnimationFrame(frame);
 }

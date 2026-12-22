@@ -68,6 +68,7 @@ export class Game {
 
     this.controls.onPeck = () => this.usePeck();
     this.controls.onJump = () => (this.jumpMemory = JUMP_MEMORY);
+    this.controls.onSwitchShoulder = () => this.changeSettings({ shoulder: this.settings.shoulder === 'left' ? 'right' : 'left' });
     this.controls.onMenu = () => this.ui.open('menu');
     this.controls.onUnlock = () => {
       if (!this.ui.openPanel && document.hasFocus()) this.ui.open('menu');
@@ -149,7 +150,7 @@ export class Game {
     this.view.updateAnimals(poses, dt);
     const { look } = this.controls;
     look.update(dt);
-    this.view.updateCamera(self.x, self.y, self.z, look.cameraYaw, look.cameraPitch, dt);
+    this.view.updateCamera(self.x, self.y, self.z, look.cameraYaw, look.cameraPitch, this.settings.shoulder === 'left' ? -1 : 1, dt);
     this.view.render(dt);
 
     const labels = new Map<number, { x: number; y: number }>();

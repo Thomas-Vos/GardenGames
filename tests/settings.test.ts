@@ -8,6 +8,14 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+describe('schouder', () => {
+  it('begint rechts en onthoudt links', () => {
+    expect(loadSettings().settings.shoulder).toBe('right');
+    saveSettings({ ...loadSettings().settings, shoulder: 'left' });
+    expect(loadSettings().settings.shoulder).toBe('left');
+  });
+});
+
 describe('gekozen dier', () => {
   it('begint als duif', () => expect(loadSettings().settings.animal).toBe('pigeon'));
 

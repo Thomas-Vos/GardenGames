@@ -1,12 +1,16 @@
 import { DEFAULT_ANIMAL, isAnimalKind, type AnimalKind } from './sim/animals';
 import { DEFAULT_NAME, cleanName } from './sim/lobby';
 
+export type Shoulder = 'left' | 'right';
+
 export interface Settings {
   name: string;
   /** 0 tot 1. */
   volume: number;
   /** 1 is normaal. */
   sensitivity: number;
+  /** Over welke schouder je kijkt. */
+  shoulder: Shoulder;
   /** Het dier dat je in het spel wordt. Geheim: dit gaat pas bij het begin van een ronde naar de host. */
   animal: AnimalKind;
 }
@@ -33,6 +37,7 @@ export function loadSettings(): { settings: Settings; isNew: boolean } {
       name: hasName ? cleanName(saved.name as string) : DEFAULT_NAME,
       volume: clamp(saved.volume, 0, 1, 0.6),
       sensitivity: clamp(saved.sensitivity, SENSITIVITY.min, SENSITIVITY.max, 1),
+      shoulder: saved.shoulder === 'left' ? 'left' : 'right',
       animal: isAnimalKind(saved.animal) ? saved.animal : DEFAULT_ANIMAL,
     },
   };

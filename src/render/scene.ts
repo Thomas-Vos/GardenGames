@@ -10,6 +10,12 @@ import { SKY_HORIZON, sky } from './textures';
 
 const CAMERA_DISTANCE = 1.55;
 const CAMERA_TARGET_HEIGHT = 0.4;
+/** Zoveel meter staat de camera naast het dier, zodat je over zijn schouder kijkt. */
+const SHOULDER_OFFSET = 0.36;
+/** De camera staat net scheef: op deze afstand kijkt hij precies naar waar het dier heen wijst. */
+const AIM_DISTANCE = 6;
+/** Dichterbij dan dit is een dier onzichtbaar, anders kijk je er van binnen tegenaan. */
+const HIDE_DISTANCE = 0.5;
 
 /** Zonder `kind` is het een duif, zoals iedereen in de lobby. */
 export type AnimalView = AnimalPose & { id: number; kind?: AnimalKind };
@@ -27,6 +33,8 @@ export class SceneView {
   private readonly animals = new Map<number, { kind: AnimalKind; model: AnimalModel }>();
   private distance = CAMERA_DISTANCE;
   private cameraLift = 0;
+  /** Negatief is links van het dier, positief is rechts. */
+  private shoulder = 0;
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly map: GameMap) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -92,10 +100,19 @@ export class SceneView {
     this.animals.clear();
   }
 
-  updateCamera(x: number, y: number, z: number, yaw: number, pitch: number, dt: number): void {
+  /** `side` is de schouder waar je overheen kijkt: -1 is links, 1 is rechts en 0 is recht erachter. */
+  updateCamera(x: number, y: number, z: number, yaw: number, pitch: number, side: -1 | 0 | 1, dt: number): void {
     // Loopt iets achter op een sprong, zodat je het dier echt ziet opspringen.
     this.cameraLift += (y - this.cameraLift) * Math.min(1, dt * 7);
     const target = { x, y: CAMERA_TARGET_HEIGHT + this.cameraLift, z };
+    // Eerst opzij, voor zover daar plek is, en dan pas naar achteren.
+    this.shoulder += (side * SHOULDER_OFFSET - this.shoulder) * Math.min(1, dt * 10);
+    const sign = Math.sign(this.shoulder);
+    const aside = { x: Math.cos(yaw) * sign, y: 0, z: -Math.sin(yaw) * sign };
+    const room = cameraDistance(this.map, target, aside, Math.abs(this.shoulder));
+    this.shoulder = sign * room;
+    target.x += aside.x * room;
+    target.z += aside.z * room;
     const direction = {
       x: Math.sin(yaw) * Math.cos(pitch),
       y: Math.sin(pitch),
@@ -109,7 +126,13 @@ export class SceneView {
       target.y + direction.y * this.distance,
       target.z + direction.z * this.distance,
     );
-    this.camera.rotation.set(-pitch, yaw, 0, 'YXZ');
+    this.camera.rotation.set(-pitch, yaw + Math.atan(this.shoulder / AIM_DISTANCE), 0, 'YXZ');
+
+    // Klem in een hoek zit de camera bijna in een dier. Dan zie je liever de tuin.
+    const { position } = this.camera;
+    for (const { root } of [...this.animals.values()].map(({ model }) => model)) {
+      root.visible = Math.hypot(position.x - root.position.x, position.y - root.position.y - 0.2, position.z - root.position.z) > HIDE_DISTANCE;
+    }
   }
 
   /** Plek op het scherm boven een dier, of null als dat achter de camera zit. */

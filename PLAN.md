@@ -13,7 +13,7 @@ Een online 3D-spel in de browser, geïnspireerd op Pigeon Agents. Je bent een ge
 ## De wereld
 De eerste map is een achtertuin met een deel van het huis. Later komen er meer maps bij. Het spel is daarom universeel opgezet: elke gamemode werkt op elke map, en een nieuwe map kan erbij zonder de spelregels aan te passen.
 
-Je ziet alles vanaf duifhoogte: een tuinstoel is enorm en een schutting is een muur.
+Je ziet alles vanaf duifhoogte: een tuinstoel is enorm en een schutting is een muur. De camera kijkt net scheef over de schouder van je dier; je kiest zelf of dat de linker- of rechterschouder is.
 
 ## Grafische stijl
 Low poly 3D, maar net iets realistischer dan een tekenfilm. Dit geldt voor alles: dieren, voorwerpen en alle maps.
@@ -79,7 +79,7 @@ Je loopt naar een voerbak en pikt erin om hem te gebruiken.
 | **Bordje aan de schutting** | Toont je kamercode en laat je de code van een vriend invullen |
 | **Voerbak Gamemode** | De host kiest de gamemode; iedereen ziet de keuze op de bak |
 | **Voerbak Dier** | Elke speler kiest welk dier hij of zij in het spel is; standaard ben je een duif. De keuze is geheim: alleen jij ziet hem, en in de lobby blijft iedereen eruitzien als duif |
-| **Voerbak Instellingen** | Naam, geluid en muisgevoeligheid |
+| **Voerbak Instellingen** | Naam, geluid, muisgevoeligheid en over welke schouder je kijkt |
 | **Voerbak Start** | Pikken betekent "klaar". Is iedereen klaar, dan telt het spel af |
 | **Voerbak Map** (later) | De host kiest de map, zodra er meer dan één is; iedereen ziet de keuze op de bak |
 | **Voerbak Uiterlijk** (later) | Kleur of hoedje voor je dier, alleen zichtbaar in de lobby, want in het spel zou het je verraden |

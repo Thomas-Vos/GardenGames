@@ -347,6 +347,19 @@ export class Ui {
         id, type: 'range', min: String(min), max: String(max), step: '0.05', valueAsNumber: value,
         oninput: (event) => change((event.target as HTMLInputElement).valueAsNumber),
       });
+    const shoulder = el('div', { className: 'choices' },
+      ...([['left', 'Links'], ['right', 'Rechts']] as const).map(([side, text]) =>
+        el('label', {},
+          el('input', {
+            type: 'radio', name: 'shoulder', value: side, checked: side === settings.shoulder,
+            onchange: () => this.actions.changeSettings({ shoulder: side }),
+          }),
+          text,
+        ),
+      ),
+    );
+    shoulder.setAttribute('role', 'radiogroup');
+    shoulder.setAttribute('aria-labelledby', 'shoulder');
     const form = el('form', { onsubmit: (event) => { event.preventDefault(); name.blur(); this.close(); } },
       el('h2', {}, 'Instellingen'),
       el('label', { htmlFor: 'name' }, 'Naam'), name,
@@ -355,6 +368,8 @@ export class Ui {
       el('label', { htmlFor: 'sensitivity' }, 'Muisgevoeligheid'),
       slider('sensitivity', SENSITIVITY.min, SENSITIVITY.max, settings.sensitivity,
         (sensitivity) => this.actions.changeSettings({ sensitivity })),
+      el('p', { id: 'shoulder', className: 'field' }, 'Camera over schouder'),
+      shoulder,
       el('button', { type: 'submit', className: 'main' }, 'Klaar'),
     );
     return { element: form, update: () => {} };
@@ -389,6 +404,7 @@ function controlsList(): HTMLElement {
     row(['Rechtermuisknop'], 'rondkijken'),
     row(['Spatie'], 'springen'),
     row(['E'], 'pikken en gebruiken'),
+    row(['Q'], 'andere schouder'),
     row(['Esc'], 'menu'),
   );
 }
