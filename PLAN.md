@@ -58,7 +58,7 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
 ```
 
 - Een hoge schutting van houten planken met een snoer lampjes
-- Een grijsblauwe stenen schuur met een donker raam, een rek aan de muur en een houten poort ernaast
+- Een grijsblauwe stenen schuur met een deur waar de dieren door kunnen, een donker raam, een rek aan de muur en een houten poort ernaast
 - Een gestreepte hangmat met planten ernaast
 - De grijze muur van het huis met een raam
 - Een rieten stoel, een bankje, een statafel met lantaarns en een bloempot met roze bloemen
@@ -86,8 +86,8 @@ Je loopt naar een voerbak en pikt erin om hem te gebruiken.
 Dit geldt voor iedere gamemode:
 
 1. De gamemode is gekozen en iedereen is klaar.
-2. Andere dieren komen de tuin van de lobby binnen. Zij doen straks mee als AI-dieren.
-3. Tijdens het binnenkomen verandert elke speler ongemerkt in het gekozen dier.
+2. Alle spelers lopen als duif de schuur in. Daar verandert iedereen ongezien in het gekozen dier.
+3. De deur gaat open en de spelers komen tussen de andere dieren de tuin in. Die andere dieren doen mee als AI-dieren.
 4. De spelers gaan op in de menigte en de ronde begint, zonder apart laadscherm.
 
 ### De dieren
