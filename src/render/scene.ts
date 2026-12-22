@@ -1,12 +1,17 @@
 import * as THREE from 'three';
 import type { GameMap } from '../maps/types';
+import type { AnimalKind } from '../sim/animals';
 import { cameraDistance } from '../sim/camera';
+import { createAnimal } from './animals';
+import type { AnimalModel, AnimalPose } from './animals/animal';
 import { buildGarden, type GardenView } from './garden';
-import { PigeonModel, type PigeonPose } from './pigeon';
 import { SKY_HORIZON, sky } from './textures';
 
 const CAMERA_DISTANCE = 1.55;
 const CAMERA_TARGET_HEIGHT = 0.4;
+
+/** Zonder `kind` is het een duif, zoals iedereen in de lobby. */
+export type AnimalView = AnimalPose & { id: number; kind?: AnimalKind };
 
 export interface ScreenPoint {
   x: number;
@@ -18,7 +23,7 @@ export class SceneView {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(62, 1, 0.03, 90);
-  private readonly pigeons = new Map<number, PigeonModel>();
+  private readonly animals = new Map<number, { kind: AnimalKind; model: AnimalModel }>();
   private distance = CAMERA_DISTANCE;
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly map: GameMap) {
@@ -57,30 +62,32 @@ export class SceneView {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Zet elke duif op zijn plek. Nieuwe duiven landen, vertrokken duiven verdwijnen. */
-  updatePigeons(poses: readonly (PigeonPose & { id: number })[], dt: number): void {
+  /** Zet elk dier op zijn plek. Nieuwe dieren landen, vertrokken dieren verdwijnen. */
+  updateAnimals(poses: readonly AnimalView[], dt: number): void {
     const present = new Set<number>();
     for (const pose of poses) {
+      const kind = pose.kind ?? 'pigeon';
       present.add(pose.id);
-      let model = this.pigeons.get(pose.id);
-      if (!model) {
-        model = new PigeonModel();
-        this.pigeons.set(pose.id, model);
-        this.scene.add(model.root);
+      let animal = this.animals.get(pose.id);
+      if (!animal || animal.kind !== kind) {
+        if (animal) this.scene.remove(animal.model.root);
+        animal = { kind, model: createAnimal(kind) };
+        this.animals.set(pose.id, animal);
+        this.scene.add(animal.model.root);
       }
-      model.update(pose, dt);
+      animal.model.update(pose, dt);
     }
-    for (const [id, model] of this.pigeons) {
+    for (const [id, { model }] of this.animals) {
       if (present.has(id)) continue;
       this.scene.remove(model.root);
-      this.pigeons.delete(id);
+      this.animals.delete(id);
     }
   }
 
   /** Voor een andere tuin: iedereen landt opnieuw. */
-  clearPigeons(): void {
-    for (const model of this.pigeons.values()) this.scene.remove(model.root);
-    this.pigeons.clear();
+  clearAnimals(): void {
+    for (const { model } of this.animals.values()) this.scene.remove(model.root);
+    this.animals.clear();
   }
 
   updateCamera(x: number, z: number, yaw: number, pitch: number, dt: number): void {
@@ -101,9 +108,9 @@ export class SceneView {
     this.camera.rotation.set(-pitch, yaw, 0, 'YXZ');
   }
 
-  /** Plek op het scherm boven een duif, of null als die achter de camera zit. */
+  /** Plek op het scherm boven een dier, of null als dat achter de camera zit. */
   labelPoint(id: number): ScreenPoint | null {
-    const model = this.pigeons.get(id);
+    const model = this.animals.get(id)?.model;
     if (!model) return null;
     const point = model.root.position.clone();
     point.y += 0.52;

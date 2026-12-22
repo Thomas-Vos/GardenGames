@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { PECK_TIME, WALK_SPEED } from '../sim/pigeon';
-import { loft, merge, painted, type Ring } from './shapes';
-import { contactShadow, feathers } from './textures';
+import { loft, merge, painted, type Ring } from '../shapes';
+import { feathers } from '../textures';
+import { AnimalModel, type Motion } from './animal';
 
 const BACK = '#98a3b1';
 const BELLY = '#7f8997';
@@ -106,105 +106,42 @@ function createParts() {
     wings: [loft(wingRings(-1), 6, 1, 3), loft(wingRings(1), 6, 1, 3)] as const,
     leg: createLeg(),
     skin: new THREE.MeshLambertMaterial({ map: feathers(), vertexColors: true, flatShading: true }),
-    shadow: new THREE.PlaneGeometry(0.34, 0.5).rotateX(-Math.PI / 2),
-    shadowMaterial: new THREE.MeshBasicMaterial({ map: contactShadow(), transparent: true, opacity: 0.45, depthWrite: false }),
   };
 }
+
 let parts: ReturnType<typeof createParts> | null = null;
 
-export interface PigeonPose {
-  x: number;
-  z: number;
-  yaw: number;
-  speed: number;
-  pecks: number;
-}
-
-const LANDING_TIME = 1.3;
-const LANDING_HEIGHT = 3.2;
-
-export class PigeonModel {
-  readonly root = new THREE.Group();
-  private readonly tilt = new THREE.Group();
-  private readonly headGroup = new THREE.Group();
+export class PigeonModel extends AnimalModel {
+  private readonly body = new THREE.Group();
+  private readonly head: THREE.Group;
   private readonly legs: THREE.Group[] = [];
   private readonly wings: THREE.Group[] = [];
-  private readonly shadow: THREE.Mesh;
-  private stride = 0;
-  private walking = 0;
-  private peckTime = 0;
-  private lastPecks: number | null = null;
-  private landing = LANDING_TIME;
 
   constructor() {
+    super(0.34, 0.5);
     const p = (parts ??= createParts());
-    const add = (parent: THREE.Object3D, geometry: THREE.BufferGeometry) => {
-      const mesh = new THREE.Mesh(geometry, p.skin);
-      mesh.castShadow = mesh.receiveShadow = true;
-      parent.add(mesh);
-    };
-
-    this.root.add(this.tilt);
-    add(this.tilt, p.body);
-    this.headGroup.position.set(0, 0.06, -0.1);
-    this.tilt.add(this.headGroup);
-    add(this.headGroup, p.head);
-
-    this.shadow = new THREE.Mesh(p.shadow, p.shadowMaterial);
-    this.root.add(this.shadow);
-
+    this.root.add(this.body);
+    this.part(this.body, p.body, p.skin);
+    this.head = this.joint(this.body, 0, 0.06, -0.1, p.head, p.skin);
     [-1, 1].forEach((side, i) => {
-      const leg = new THREE.Group();
-      leg.position.set(side * 0.042, 0.1, 0.01);
-      add(leg, p.leg);
-      this.legs.push(leg);
-      this.root.add(leg);
-
-      const wing = new THREE.Group();
-      wing.position.set(side * 0.088, 0.03, 0);
-      add(wing, p.wings[i]!);
-      this.wings.push(wing);
-      this.tilt.add(wing);
+      this.legs.push(this.joint(this.root, side * 0.042, 0.1, 0.01, p.leg, p.skin));
+      this.wings.push(this.joint(this.body, side * 0.088, 0.03, 0, p.wings[i]!, p.skin));
     });
   }
-  get height(): number {
-    return this.root.position.y;
-  }
 
-  /** Laat de duif opnieuw uit de lucht komen, bijvoorbeeld in een andere tuin. */
-  land(): void {
-    this.landing = LANDING_TIME;
-  }
-
-  update(pose: PigeonPose, dt: number): void {
-    this.landing = Math.max(0, this.landing - dt);
-    const air = (this.landing / LANDING_TIME) ** 1.6;
-    this.root.position.set(pose.x, air * LANDING_HEIGHT, pose.z);
-    this.root.rotation.y = pose.yaw;
-    // De schaduw blijft op de grond en wordt kleiner als de duif hoog zit.
-    this.shadow.position.y = 0.006 - this.root.position.y;
-    this.shadow.scale.setScalar(Math.max(0.01, 1 - air));
-
-    if (this.lastPecks !== null && pose.pecks > this.lastPecks) this.peckTime = PECK_TIME;
-    this.lastPecks = pose.pecks;
-    this.peckTime = Math.max(0, this.peckTime - dt);
-    const peck = Math.sin((this.peckTime / PECK_TIME) * Math.PI);
-
-    const pace = Math.min(1, pose.speed / WALK_SPEED);
-    this.walking += (pace - this.walking) * Math.min(1, dt * 12);
-    this.stride += pose.speed * dt * 11;
-    const swing = Math.sin(this.stride) * this.walking;
+  protected animate({ air, landing, peck, walking, distance }: Readonly<Motion>): void {
+    const stride = distance * 11;
+    const swing = Math.sin(stride) * walking;
     this.legs[0]!.rotation.x = air > 0 ? 0.9 : swing * 0.65;
     this.legs[1]!.rotation.x = air > 0 ? 0.9 : -swing * 0.65;
 
-    this.tilt.position.y = 0.19 + Math.abs(Math.cos(this.stride)) * 0.008 * this.walking;
-    this.tilt.rotation.x = -peck * 0.75 + air * 0.35;
+    this.body.position.y = 0.19 + Math.abs(Math.cos(stride)) * 0.008 * walking;
+    this.body.rotation.x = -peck * 0.75 + air * 0.35;
     // Een duif houdt zijn kop stil en trekt hem daarna met een schokje bij.
-    const bob = Math.sin(this.stride * 2) * this.walking;
-    this.headGroup.position.z = -0.1 - bob * 0.018;
-    this.headGroup.rotation.x = -peck * 1.15 - air * 0.2;
+    this.head.position.z = -0.1 - Math.sin(stride * 2) * walking * 0.018;
+    this.head.rotation.x = -peck * 1.15 - air * 0.2;
 
-    const flap = air > 0 ? 1.25 + Math.sin(this.landing * 42) * 0.75 : 0;
+    const flap = air > 0 ? 1.25 + Math.sin(landing * 42) * 0.75 : 0;
     this.wings[0]!.rotation.z = -flap;
     this.wings[1]!.rotation.z = flap;
   }

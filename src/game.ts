@@ -138,7 +138,7 @@ export class Game {
     const self = poses.find((pose) => pose.id === this.room.selfId);
     if (!self) return;
 
-    this.view.updatePigeons(poses, dt);
+    this.view.updateAnimals(poses, dt);
     this.view.updateCamera(self.x, self.z, this.controls.yaw, this.controls.pitch, dt);
     this.view.render(dt);
 
@@ -226,7 +226,7 @@ export class Game {
     this.lastLobby = room.lobby;
     this.otherPecks.clear();
     this.controls.yaw = this.map.spawn.yaw;
-    this.view.clearPigeons();
+    this.view.clearAnimals();
     this.refresh();
     this.sounds.coo();
   }

@@ -100,8 +100,8 @@ Dit geldt voor iedere gamemode:
 De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze dieren zijn; ze beginnen als duif en kiezen in de lobby bij de voerbak Dier.
 
 - Duiven
-- Verschillende soorten konijnen
-- Verschillende soorten kippen
+- Verschillende soorten konijnen: bruin, wit, zwart-wit en een hangoor
+- Verschillende soorten kippen: bruin, wit, zwart en een haan
 - Egels
 - Kikkers
 
