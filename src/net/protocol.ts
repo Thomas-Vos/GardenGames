@@ -1,0 +1,114 @@
+import type { LobbyPlayer, LobbyState, Phase } from '../sim/lobby';
+import type { PigeonInput, PigeonState } from '../sim/pigeon';
+
+/** Verhoog dit getal als berichten veranderen. Verschillende versies kunnen niet samen spelen. */
+export const PROTOCOL_VERSION = 1;
+
+/** Redenen die de host kan geven om je niet (meer) toe te laten. */
+export const HOST_REASONS = ['version', 'full', 'started', 'host-away', 'host-stopped'] as const;
+export type HostReason = (typeof HOST_REASONS)[number];
+
+export type ClientMessage =
+  | { type: 'join'; v: number; name: string }
+  | { type: 'input'; seq: number; input: PigeonInput }
+  | { type: 'ready'; ready: boolean }
+  | { type: 'name'; name: string };
+
+export type HostMessage =
+  | { type: 'welcome'; id: number }
+  | { type: 'lobby'; lobby: LobbyState }
+  /** `ack` is het laatste invoernummer van de ontvanger dat de host verwerkt heeft. */
+  | { type: 'positions'; ack: number; pigeons: PigeonEntry[] }
+  | { type: 'error'; reason: HostReason };
+
+export interface PigeonEntry extends PigeonState {
+  id: number;
+}
+
+// Berichten komen van een andere computer. Daarom controleren we alles voordat we het gebruiken.
+
+type Data = Record<string, unknown>;
+const isObject = (value: unknown): value is Data => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
+const isShortText = (value: unknown): value is string => typeof value === 'string' && value.length <= 200;
+const isOneOf = <T extends string>(options: readonly T[], value: unknown): value is T =>
+  options.includes(value as T);
+
+export function parseClientMessage(data: unknown): ClientMessage | null {
+  if (!isObject(data)) return null;
+  switch (data.type) {
+    case 'join':
+      return isNumber(data.v) && isShortText(data.name) ? { type: 'join', v: data.v, name: data.name } : null;
+    case 'input': {
+      const { seq, input } = data;
+      if (!isCount(seq) || !isObject(input)) return null;
+      const { moveX, moveZ, peck } = input;
+      if (!isNumber(moveX) || !isNumber(moveZ) || typeof peck !== 'boolean') return null;
+      if (Math.abs(moveX) > 1 || Math.abs(moveZ) > 1) return null;
+      return { type: 'input', seq, input: { moveX, moveZ, peck } };
+    }
+    case 'ready':
+      return typeof data.ready === 'boolean' ? { type: 'ready', ready: data.ready } : null;
+    case 'name':
+      return isShortText(data.name) ? { type: 'name', name: data.name } : null;
+    default:
+      return null;
+  }
+}
+
+export function parseHostMessage(data: unknown): HostMessage | null {
+  if (!isObject(data)) return null;
+  switch (data.type) {
+    case 'welcome':
+      return isCount(data.id) ? { type: 'welcome', id: data.id } : null;
+    case 'lobby': {
+      const lobby = parseLobby(data.lobby);
+      return lobby && { type: 'lobby', lobby };
+    }
+    case 'positions': {
+      if (!isCount(data.ack) || !Array.isArray(data.pigeons) || data.pigeons.length > 200) return null;
+      const pigeons = data.pigeons.map(parsePigeon);
+      return pigeons.every((p) => p !== null) ? { type: 'positions', ack: data.ack, pigeons } : null;
+    }
+    case 'error':
+      return isOneOf(HOST_REASONS, data.reason) ? { type: 'error', reason: data.reason } : null;
+    default:
+      return null;
+  }
+}
+
+function parseLobby(data: unknown): LobbyState | null {
+  if (!isObject(data) || !isCount(data.hostId) || !isCount(data.countdown)) return null;
+  if (!isOneOf<Phase>(['garden', 'countdown', 'started'], data.phase)) return null;
+  if (!Array.isArray(data.players) || data.players.length > 50) return null;
+  const players: LobbyPlayer[] = [];
+  for (const player of data.players as unknown[]) {
+    if (!isObject(player) || !isCount(player.id) || !isShortText(player.name) || typeof player.ready !== 'boolean') return null;
+    players.push({ id: player.id, name: player.name, ready: player.ready });
+  }
+  return { hostId: data.hostId, countdown: data.countdown, phase: data.phase, players };
+}
+
+function parsePigeon(data: unknown): PigeonEntry | null {
+  if (!isObject(data)) return null;
+  const { id, x, z, yaw, vx, vz, peckLeft, pecks } = data;
+  if (!isCount(id) || !isCount(pecks)) return null;
+  if (!isNumber(x) || !isNumber(z) || !isNumber(yaw) || !isNumber(vx) || !isNumber(vz) || !isNumber(peckLeft)) return null;
+  return { id, x, z, yaw, vx, vz, peckLeft, pecks };
+}
+
+/** Kortere getallen op de lijn. Een tiende millimeter is nauwkeurig genoeg. */
+export function packPigeon(id: number, state: PigeonState): PigeonEntry {
+  const round = (value: number) => Math.round(value * 1e4) / 1e4;
+  return {
+    id,
+    x: round(state.x),
+    z: round(state.z),
+    yaw: round(state.yaw),
+    vx: round(state.vx),
+    vz: round(state.vz),
+    peckLeft: round(state.peckLeft),
+    pecks: state.pecks,
+  };
+}
