@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Schuurtjestuin bekijken - Garden Games</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; }
+      canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+      .bar { position: fixed; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; box-sizing: border-box; width: max-content; max-width: calc(100% - 24px); padding: 7px 10px; background: #fbf3df; border: 3px solid #8b5636; color: #3a2a1c; font: bold 14px 'Trebuchet MS', Verdana, sans-serif; }
+      #help { top: 10px; }
+      #controls { bottom: 10px; }
+      #places { display: contents; }
+      button { font: inherit; color: inherit; background: #ecdcb8; border: 2px solid #8b5636; padding: 4px 9px; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <canvas id="game" aria-label="De schuurtjestuin"></canvas>
+    <div id="help" class="bar">Klik in beeld en loop met WASD. Shift is rennen, spatie is springen, E is pikken, Q wisselt van schouder, Esc laat de muis los.</div>
+    <div id="controls" class="bar">
+      <button id="above" type="button">Van boven / als dier</button>
+      <button id="rotate" type="button">Draai het bovenaanzicht</button>
+      <button id="animal" type="button">Ander dier</button>
+      <button id="door" type="button">Schuurdeur open / dicht</button>
+      <span id="places"></span>
+    </div>
+    <script type="module" src="/src/preview/yard.ts"></script>
+  </body>
+</html>

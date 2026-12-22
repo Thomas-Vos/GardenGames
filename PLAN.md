@@ -17,6 +17,8 @@ Je ziet alles vanaf duifhoogte: een tuinstoel is enorm en een schutting is een m
 
 De tweede map is de boomgaard, een veel grotere tuin met een rode schuur, appelbomen, een ondiepe vijver, een moestuin met een vogelverschrikker, heggen, hooibalen en een picknicktafel. Hier speel je Impostor Finder en Petryk.
 
+De derde map is de schuurtjestuin, tussen de achtertuin en de boomgaard in qua grootte. Rond het gras staan een lange schuur, een klein schuurtje, een stenen bijgebouw en een groot huis. Een licht pad slingert van het schuurtje naar het terras, met een lange tafel en twee ligbedden. Achterin liggen donkere tegels met een ondiepe vijver en stapstenen. Er zijn veel sluipweggetjes: achter de lange schuur langs en door het gangetje naast het huis, onder de overkapping door, en door een gat in de heg. Je kunt springen op de bank rond de boom, het muurtje, de kratten en de houtstapel. Elke ronde begint in de lange schuur. De map is er al, maar je kunt hem in het spel nog niet kiezen.
+
 ## Grafische stijl
 Low poly 3D, maar net iets realistischer dan een tekenfilm. Dit geldt voor alles: dieren, voorwerpen en alle maps.
 

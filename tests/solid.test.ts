@@ -6,6 +6,9 @@ import { LOOSE } from '../src/maps/loose';
 import { orchard, orchardLayout, petrykOrchard } from '../src/maps/orchard';
 import { block, collidersOf } from '../src/maps/thing';
 import type { Collider, GameMap } from '../src/maps/types';
+import { yard } from '../src/maps/yard';
+import { yardLayout } from '../src/maps/yardLayout';
+import { yardThings } from '../src/maps/yardThings';
 import { cameraDistance } from '../src/sim/camera';
 import { nearestInteractable } from '../src/sim/interact';
 import {
@@ -24,7 +27,9 @@ const CLOTH_SLACK = { side: 0.1, up: 0.15 };
 const REACH = 1.9 + JUMP_HEIGHT + PIGEON_HEIGHT;
 /** In de boomgaard is de bovenste hooibaal de hoogste plek. */
 const ORCHARD_REACH = 2 * orchardLayout.bale.height + JUMP_HEIGHT + PIGEON_HEIGHT;
-const reachOf = (map: GameMap) => (map.id === orchard.id ? ORCHARD_REACH : REACH);
+/** In de schuurtjestuin is dat de regenton. */
+const YARD_REACH = yardLayout.highest + JUMP_HEIGHT + PIGEON_HEIGHT;
+const reachOf = (map: GameMap) => (map.id === orchard.id ? ORCHARD_REACH : map.id === yard.id ? YARD_REACH : REACH);
 
 /** Net genoeg canvas om de tuin zonder browser op te bouwen. De plaatjes zelf blijven leeg. */
 function fakeCanvas() {
@@ -119,6 +124,7 @@ function findGaps(root: THREE.Object3D, map: GameMap = garden): string[] {
 describe('alles is solide', () => {
   let root: THREE.Object3D;
   let orchardRoot: THREE.Object3D;
+  let yardRoot: THREE.Object3D;
 
   beforeAll(async () => {
     vi.stubGlobal('document', { createElement: fakeCanvas });
@@ -126,6 +132,8 @@ describe('alles is solide', () => {
     root = buildGarden().root;
     const { buildOrchard } = await import('../src/render/orchard');
     orchardRoot = buildOrchard().root;
+    const { buildYard } = await import('../src/render/yard');
+    yardRoot = buildYard().root;
   }, 30000);
   afterAll(() => vi.unstubAllGlobals());
 
@@ -135,6 +143,20 @@ describe('alles is solide', () => {
 
   it('ook in de boomgaard kun je nergens doorheen', () => {
     expect(findGaps(orchardRoot, orchard).join('\n')).toBe('');
+  }, 30000);
+
+  it('ook in de schuurtjestuin kun je nergens doorheen', () => {
+    expect(findGaps(yardRoot, yard).join('\n')).toBe('');
+  }, 30000);
+
+  it('merkt in de schuurtjestuin elk voorwerp zonder botsvorm op', () => {
+    // Alleen de gebouwen en de muren over.
+    const bare = { ...yard, colliders: yard.colliders.filter((c) => c.height >= 4) };
+    const missing = findGaps(yardRoot, bare).join('\n');
+    const names = new Set(yardThings.filter(({ parts }) => parts.some((part) => !part.hidden)).map(({ name }) => name));
+    for (const name of names) expect(missing, name).toContain(name);
+    const noBuildings = { ...yard, colliders: yard.colliders.filter((c) => c.height < 4) };
+    expect(findGaps(yardRoot, noBuildings)).not.toEqual([]);
   }, 30000);
 
   it('ook door het kindje kun je niet heen, of het nu stilstaat of zwaait', async () => {
