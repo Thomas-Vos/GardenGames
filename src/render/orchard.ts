@@ -16,7 +16,7 @@ export interface OrchardView {
   update(dt: number): void;
 }
 
-/** De grote tuin van Impostor Finder. Plekken komen uit de map, zodat je botst op wat je ziet. */
+/** De grote tuin waar elke ronde gespeeld wordt. Plekken komen uit de map, zodat je botst op wat je ziet. */
 export function buildOrchard(): OrchardView {
   const root = new THREE.Group();
   const layout = orchardLayout;

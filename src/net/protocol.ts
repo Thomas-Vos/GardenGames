@@ -1,10 +1,13 @@
 import { DEFAULT_ANIMAL, isAnimalKind, type AnimalKind } from '../sim/animals';
-import type { RoundInfo, RoundPhase } from '../sim/impostor';
+import type { ImpostorInfo } from '../sim/impostor';
 import type { LobbyPlayer, LobbyState, Phase } from '../sim/lobby';
+import { isGameMode, type RoundInfo } from '../sim/modes';
+import type { PetrykInfo } from '../sim/petryk';
 import type { PigeonInput, PigeonState } from '../sim/pigeon';
+import type { RoundBasics, RoundPhase } from '../sim/round';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 13;
+export const PROTOCOL_VERSION = 14;
 
 /** Redenen die de host kan geven om je niet (meer) toe te laten. */
 export const HOST_REASONS = ['version', 'full', 'started', 'host-away', 'host-stopped'] as const;
@@ -103,7 +106,7 @@ export function parseHostMessage(data: unknown): HostMessage | null {
 
 function parseLobby(data: unknown): LobbyState | null {
   if (!isObject(data) || !isCount(data.hostId) || !isCount(data.countdown)) return null;
-  if (!isOneOf<Phase>(['garden', 'countdown', 'started'], data.phase)) return null;
+  if (!isOneOf<Phase>(['garden', 'countdown', 'started'], data.phase) || !isGameMode(data.mode)) return null;
   if (!Array.isArray(data.players) || data.players.length > 50) return null;
   const players: LobbyPlayer[] = [];
   for (const player of data.players as unknown[]) {
@@ -111,21 +114,27 @@ function parseLobby(data: unknown): LobbyState | null {
     if (!isAnimalKind(player.animal)) return null;
     players.push({ id: player.id, name: player.name, ready: player.ready, animal: player.animal });
   }
-  return { hostId: data.hostId, countdown: data.countdown, phase: data.phase, players };
+  return { hostId: data.hostId, countdown: data.countdown, phase: data.phase, mode: data.mode, players };
 }
 
+const isList = (value: unknown): value is unknown[] => Array.isArray(value) && value.length <= 200;
+
 function parseRound(data: unknown): RoundInfo | null {
-  if (!isObject(data) || !isCount(data.bodyId)) return null;
-  const { phase, bodyId, animals, out, winner, reveal } = data;
-  if (!isOneOf<RoundPhase>(['shed', 'leaving', 'playing', 'over'], phase)) return null;
-  if (winner !== null && !isCount(winner)) return null;
-  const isList = (value: unknown): value is unknown[] => Array.isArray(value) && value.length <= 200;
-  if (!isList(animals) || !isList(out) || !isList(reveal) || !out.every(isCount)) return null;
-  const parsed: RoundInfo = { phase, bodyId, animals: [], out, winner, reveal: [] };
-  for (const animal of animals) {
+  if (!isObject(data) || !isCount(data.bodyId) || !isList(data.animals)) return null;
+  if (!isOneOf<RoundPhase>(['shed', 'leaving', 'playing', 'over'], data.phase)) return null;
+  const basics: RoundBasics = { phase: data.phase, bodyId: data.bodyId, animals: [] };
+  for (const animal of data.animals) {
     if (!isObject(animal) || !isCount(animal.id) || !isAnimalKind(animal.kind)) return null;
-    parsed.animals.push({ id: animal.id, kind: animal.kind });
+    basics.animals.push({ id: animal.id, kind: animal.kind });
   }
+  if (data.mode === 'impostor') return parseImpostor(data, basics);
+  return data.mode === 'petryk' ? parsePetryk(data, basics) : null;
+}
+
+function parseImpostor({ out, winner, reveal }: Data, basics: RoundBasics): RoundInfo | null {
+  if (winner !== null && !isCount(winner)) return null;
+  if (!isList(out) || !isList(reveal) || !out.every(isCount)) return null;
+  const parsed: ImpostorInfo = { mode: 'impostor', ...basics, out, winner, reveal: [] };
   for (const entry of reveal) {
     if (!isObject(entry) || !isCount(entry.player) || !isCount(entry.body)) return null;
     parsed.reveal.push({ player: entry.player, body: entry.body });
@@ -133,14 +142,29 @@ function parseRound(data: unknown): RoundInfo | null {
   return parsed;
 }
 
+function parsePetryk({ timeLeft, scores, holder, leaf, callLeft, winners }: Data, basics: RoundBasics): RoundInfo | null {
+  if (!isCount(timeLeft) || !isCount(callLeft) || (holder !== null && !isCount(holder))) return null;
+  if (!isList(scores) || !isList(winners) || !winners.every(isCount)) return null;
+  const parsed: PetrykInfo = { mode: 'petryk', ...basics, timeLeft, scores: [], holder, leaf: null, callLeft, winners };
+  if (leaf !== null) {
+    if (!isObject(leaf) || !isNumber(leaf.x) || !isNumber(leaf.y) || !isNumber(leaf.z)) return null;
+    parsed.leaf = { x: leaf.x, y: leaf.y, z: leaf.z };
+  }
+  for (const score of scores) {
+    if (!isObject(score) || !isCount(score.player) || !isCount(score.body) || !isCount(score.points) || !isCount(score.visits)) return null;
+    parsed.scores.push({ player: score.player, body: score.body, points: score.points, visits: score.visits });
+  }
+  return parsed;
+}
+
 function parsePigeon(data: unknown): PigeonEntry | null {
   if (!isObject(data)) return null;
-  const { id, x, z, y, yaw, vx, vz, vy, peckLeft, pecks, slowLeft, attacks, angry, dead } = data;
+  const { id, x, z, y, yaw, vx, vz, vy, peckLeft, pecks, slowLeft, carries, attacks, angry, dead } = data;
   if (!isCount(id) || !isCount(pecks)) return null;
   if (!isNumber(y) || !isNumber(vy) || !isNumber(slowLeft) || !isCount(attacks)) return null;
-  if (typeof angry !== 'boolean' || typeof dead !== 'boolean') return null;
+  if (typeof angry !== 'boolean' || typeof dead !== 'boolean' || typeof carries !== 'boolean') return null;
   if (!isNumber(x) || !isNumber(z) || !isNumber(yaw) || !isNumber(vx) || !isNumber(vz) || !isNumber(peckLeft)) return null;
-  return { id, x, z, y, yaw, vx, vz, vy, peckLeft, pecks, slowLeft, attacks, angry, dead };
+  return { id, x, z, y, yaw, vx, vz, vy, peckLeft, pecks, slowLeft, carries, attacks, angry, dead };
 }
 
 /** Kortere getallen op de lijn. Een tiende millimeter is nauwkeurig genoeg. */
@@ -158,6 +182,7 @@ export function packPigeon(id: number, state: PigeonState, { attacks, angry, dea
     peckLeft: round(state.peckLeft),
     pecks: state.pecks,
     slowLeft: round(state.slowLeft),
+    carries: state.carries,
     attacks,
     angry,
     dead,

@@ -129,6 +129,10 @@ export class PigeonModel extends AnimalModel {
     });
   }
 
+  protected mouth() {
+    return { parent: this.head, at: [0, 0.104, -0.108] as const };
+  }
+
   protected animate({ air, jump, flying, time, peck, walking, distance }: Readonly<Motion>): void {
     const stride = distance * 11;
     const swing = Math.sin(stride) * walking;

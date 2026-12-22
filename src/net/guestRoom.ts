@@ -1,8 +1,8 @@
-import { orchard } from '../maps/orchard';
+import { roundMaps } from '../maps/orchard';
 import type { GameMap } from '../maps/types';
 import { DEFAULT_ANIMAL, type AnimalKind } from '../sim/animals';
-import type { RoundInfo } from '../sim/impostor';
 import type { LobbyState } from '../sim/lobby';
+import type { RoundInfo } from '../sim/modes';
 import { stepPigeon, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import { PROTOCOL_VERSION, parseHostMessage, type ClientMessage, type HostReason, type PigeonEntry } from './protocol';
 import { PoseBuffer, SILENCE_LIMIT, blendPose, isControlling, toPose, type Channel, type Pose, type Room } from './room';
@@ -60,7 +60,7 @@ export class GuestRoom implements Room {
   }
 
   get map(): GameMap {
-    return this.round ? orchard : this.garden;
+    return this.round ? roundMaps[this.round.mode] : this.garden;
   }
 
   get bodyId(): number {
@@ -146,6 +146,8 @@ export class GuestRoom implements Room {
   setAnimal(animal: AnimalKind): void {
     send(this.channel, { type: 'animal', animal });
   }
+
+  setMode(): void {}
 
   backToGarden(): void {}
 

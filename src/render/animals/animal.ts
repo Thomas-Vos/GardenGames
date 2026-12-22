@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PECK_TIME, RUN_SPEED, WALK_SPEED, wrapAngle } from '../../sim/pigeon';
+import { createLeaf } from '../leaf';
 import { contactShadow } from '../textures';
 
 export interface AnimalPose {
@@ -14,6 +15,8 @@ export interface AnimalPose {
   attacks?: number;
   angry?: boolean;
   dead?: boolean;
+  /** Heeft het slablaadje van Petryk in zijn bek. */
+  carries?: boolean;
 }
 
 /** Wat een dier op dit moment doet. Elk dier vertaalt dit naar zijn eigen beweging. */
@@ -62,6 +65,9 @@ const FALL_TIME = 0.75;
 /** Net niet precies op de rug, dat ziet er natuurlijker uit. */
 const ON_BACK = Math.PI * 0.94;
 const ON_SIDE = Math.PI * 0.53;
+
+/** Zo schuin naar voren steekt het slablaadje uit de bek. Rechtop genoeg om het ook van achteren te zien. */
+const LEAF_TILT = -0.75;
 
 let markParts: { bar: THREE.BufferGeometry; dot: THREE.BufferGeometry; material: THREE.MeshBasicMaterial } | null = null;
 
@@ -140,6 +146,7 @@ export abstract class AnimalModel {
   private points: THREE.Vector3[] | null = null;
   private resting: Rest | null = null;
   private mark: THREE.Group | null = null;
+  private leaf: THREE.Mesh | null = null;
 
   constructor(private readonly shadowWidth: number, private readonly shadowLength: number) {
     const { plane, material } = shadow();
@@ -148,6 +155,9 @@ export abstract class AnimalModel {
     this.root.rotation.order = 'YXZ';
     this.root.add(this.shadow);
   }
+
+  /** Waar het dier iets in zijn bek houdt. */
+  protected abstract mouth(): { parent: THREE.Object3D; at: readonly [number, number, number] };
 
   protected abstract animate(motion: Readonly<Motion>): void;
 
@@ -224,6 +234,7 @@ export abstract class AnimalModel {
     this.root.position.x -= sin * motion.attack * LUNGE;
     this.root.position.z -= cos * motion.attack * LUNGE;
     this.showMark(pose.angry ?? false);
+    this.showLeaf(pose.carries ?? false);
 
     // Op de plek draaien gaat met kleine pasjes.
     const turned = this.lastYaw === null || dt === 0 ? 0 : Math.abs(wrapAngle(pose.yaw - this.lastYaw)) / dt;
@@ -270,6 +281,17 @@ export abstract class AnimalModel {
       }
     });
     return (this.points = points);
+  }
+
+  private showLeaf(visible: boolean): void {
+    if (visible && !this.leaf) {
+      const { parent, at } = this.mouth();
+      this.leaf = createLeaf();
+      this.leaf.position.set(...at);
+      this.leaf.rotation.x = LEAF_TILT;
+      parent.add(this.leaf);
+    }
+    if (this.leaf) this.leaf.visible = visible;
   }
 
   private showMark(visible: boolean): void {

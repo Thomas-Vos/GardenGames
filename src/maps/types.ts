@@ -38,6 +38,8 @@ export interface GameMap {
   interactables: readonly Interactable[];
   /** Spelers komen in een kring rond dit punt binnen. */
   spawn: { x: number; z: number; radius: number; yaw: number };
+  /** Alleen als er Petryk gespeeld wordt: waar het slablaadje begint en waar het kindje staat. */
+  petryk?: { leaf: { x: number; z: number }; child: { x: number; z: number; yaw: number } };
 }
 
 /** Een map waarop een ronde gespeeld kan worden. Iedereen begint in een dichte schuur. */
@@ -52,3 +54,5 @@ export interface RoundMap extends GameMap {
     open: GameMap;
   };
 }
+
+export type PetrykMap = RoundMap & Required<Pick<GameMap, 'petryk'>>;

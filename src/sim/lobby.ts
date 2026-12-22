@@ -1,4 +1,5 @@
 import { DEFAULT_ANIMAL, type AnimalKind } from './animals';
+import { DEFAULT_MODE, type GameMode } from './modes';
 
 export const MAX_PLAYERS = 8;
 export const COUNTDOWN_SECONDS = 5;
@@ -18,6 +19,8 @@ export interface LobbyPlayer {
 export interface LobbyState {
   hostId: number;
   phase: Phase;
+  /** De gamemode die de host gekozen heeft. */
+  mode: GameMode;
   /** Hele seconden die nog te gaan zijn tijdens het aftellen. */
   countdown: number;
   players: LobbyPlayer[];
@@ -33,6 +36,7 @@ export function cleanName(name: string): string {
 export class Lobby {
   private readonly players: LobbyPlayer[] = [];
   private phase: Phase = 'garden';
+  private mode: GameMode = DEFAULT_MODE;
   private timeLeft = 0;
 
   constructor(private readonly hostId: number, hostName: string, hostAnimal: AnimalKind = DEFAULT_ANIMAL) {
@@ -71,6 +75,13 @@ export class Lobby {
     if (player) player.animal = animal;
   }
 
+  /** Bij een andere gamemode moet iedereen opnieuw klaar zijn. */
+  setMode(mode: GameMode): void {
+    if (this.phase === 'started' || mode === this.mode) return;
+    this.mode = mode;
+    this.reset();
+  }
+
   setReady(id: number, ready: boolean): void {
     if (this.phase === 'started') return;
     const player = this.players.find((p) => p.id === id);
@@ -78,7 +89,7 @@ export class Lobby {
     this.check();
   }
 
-  /** Terug naar de tuin. Iedereen moet opnieuw klaar zijn. */
+  /** Terug naar de tuin. Iedereen moet opnieuw klaar zijn. De gekozen gamemode blijft staan. */
   reset(): void {
     this.phase = 'garden';
     for (const player of this.players) player.ready = false;
@@ -97,6 +108,7 @@ export class Lobby {
     return {
       hostId: this.hostId,
       phase: this.phase,
+      mode: this.mode,
       countdown: this.phase === 'countdown' ? Math.ceil(this.timeLeft) : 0,
       players: this.players.map((p) => ({ ...p })),
     };

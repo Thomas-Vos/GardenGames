@@ -103,6 +103,10 @@ export class FrogModel extends AnimalModel {
     });
   }
 
+  protected mouth() {
+    return { parent: this.body, at: [0, 0.082, -0.14] as const };
+  }
+
   protected animate({ air, jump, peck, attack, walking, distance }: Readonly<Motion>): void {
     // Een aanval: de tong schiet naar voren.
     this.tongue.visible = attack > 0.02;

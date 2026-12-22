@@ -5,8 +5,11 @@ import { GuestRoom, JoinError } from '../src/net/guestRoom';
 import { HostRoom } from '../src/net/hostRoom';
 import { PROTOCOL_VERSION, parseClientMessage, parseHostMessage } from '../src/net/protocol';
 import { SILENCE_LIMIT, type Channel } from '../src/net/room';
+import { orchardLayout } from '../src/maps/orchard';
+import type { ImpostorInfo } from '../src/sim/impostor';
 import { MAX_PLAYERS } from '../src/sim/lobby';
-import { JUMP_HEIGHT, NO_INPUT, RUN_SPEED, STEP, WALK_SPEED, type PigeonInput } from '../src/sim/pigeon';
+import type { PetrykInfo } from '../src/sim/petryk';
+import { CARRY_PACE, JUMP_HEIGHT, NO_INPUT, RUN_SPEED, STEP, WALK_SPEED, type PigeonInput } from '../src/sim/pigeon';
 
 /** Een nagebootste lijn. Berichten komen pas aan bij `deliver`, zoals op een echt netwerk. */
 class FakeChannel implements Channel {
@@ -190,7 +193,7 @@ describe('ronde Impostor Finder', () => {
       expect(room.round!.phase).toBe('shed');
       expect(room.map.id).toBe('orchard');
       expect(room.poses(FakeChannel.time, 1)).toHaveLength(15);
-      expect(room.round!.reveal).toEqual([]);
+      expect((room.round as ImpostorInfo).reveal).toEqual([]);
     }
     expect(host.bodyId).not.toBe(guest.bodyId);
     expect(host.round!.animals).toEqual(guest.round!.animals);
@@ -232,7 +235,7 @@ describe('ronde Impostor Finder', () => {
     guest.leave();
     run(0.2, [[host, NO_INPUT]]);
     expect(host.round).toMatchObject({ phase: 'over', winner: 0 });
-    expect(host.round!.reveal).toContainEqual({ player: 1, body: bodyId });
+    expect((host.round as ImpostorInfo).reveal).toContainEqual({ player: 1, body: bodyId });
     host.backToGarden();
     expect(host.round).toBeNull();
     expect(host.bodyId).toBe(host.selfId);
@@ -249,6 +252,110 @@ describe('ronde Impostor Finder', () => {
     const { z } = own(guest);
     run(0.5, [[host, NO_INPUT], [guest, { ...NO_INPUT, moveZ: -1 }]]);
     expect(own(guest).z).toBeLessThan(z - 0.4);
+  });
+});
+
+describe('gamemode kiezen', () => {
+  it('kan alleen de host, en iedereen ziet de keuze', async () => {
+    const host = new HostRoom(garden, 'Thomas');
+    const { guest, guestSide } = await visit(host, 'Sander');
+    guest.setMode();
+    guestSide.send({ type: 'mode', mode: 'petryk' });
+    run(0.2, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    expect(host.lobby.mode).toBe('impostor');
+    host.setReady(true);
+    guest.setReady(true);
+    run(1, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    expect(guest.lobby.phase).toBe('countdown');
+    host.setMode('petryk');
+    run(0.2, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    for (const room of [host, guest]) {
+      expect(room.lobby).toMatchObject({ mode: 'petryk', phase: 'garden', players: [{ ready: false }, { ready: false }] });
+    }
+  });
+});
+
+describe('ronde Petryk', () => {
+  const { leaf } = orchardLayout;
+  const own = (room: HostRoom | GuestRoom) => room.poses(FakeChannel.time, 1).find((p) => p.id === room.bodyId)!;
+  const info = (room: HostRoom | GuestRoom) => room.round as PetrykInfo;
+
+  async function started(seconds = 5.5) {
+    const host = new HostRoom(garden, 'Thomas', 'frog');
+    const { guest } = await visit(host, 'Sander');
+    host.setMode('petryk');
+    guest.setAnimal('rooster');
+    host.setReady(true);
+    guest.setReady(true);
+    run(seconds, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    return { host, guest };
+  }
+
+  /** Laat een speler naar een plek rennen, zonder om voorwerpen heen te hoeven. */
+  function runTo(room: HostRoom | GuestRoom, other: HostRoom | GuestRoom, target: () => { x: number; z: number }, done: () => boolean): void {
+    for (let i = 0; i < 12 / STEP && !done(); i++) {
+      const { x, z } = own(room);
+      const [dx, dz] = [target().x - x, target().z - z];
+      const length = Math.max(1, Math.hypot(dx, dz));
+      run(STEP, [[room, { ...NO_INPUT, moveX: dx / length, moveZ: dz / length, yaw: Math.atan2(-dx, -dz), sprint: true }], [other, NO_INPUT]]);
+    }
+    expect(done()).toBe(true);
+  }
+
+  it('geeft iedereen zijn eigen dier, zonder geheimen', async () => {
+    const { host, guest } = await started();
+    for (const room of [host, guest]) {
+      expect(room.map.petryk).toBeDefined();
+      const kinds = info(room).scores.map(({ player, body }) => [player, info(room).animals.find(({ id }) => id === body)!.kind]);
+      expect(kinds).toEqual([[0, 'frog'], [1, 'rooster']]);
+    }
+    expect(guest.bodyId).toBe(info(host).scores[1]!.body);
+  });
+
+  it('laat host en gast hetzelfde zien, ook met het blaadje en 100 ms vertraging', async () => {
+    const { host, guest } = await started();
+    FakeChannel.delay = 0.1;
+    run(17, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    expect(guest.round!.phase).toBe('playing');
+    runTo(guest, host, () => leaf, () => info(guest).holder === 1);
+    run(0.2, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    expect(own(guest).carries).toBe(true);
+    // Rennend met het blaadje moet de gast precies dezelfde snelheid voorspellen als de host, zonder schokken.
+    let last = own(guest);
+    for (let i = 0; i < 30; i++) {
+      run(STEP, [[host, NO_INPUT], [guest, { ...NO_INPUT, moveX: -1, sprint: true }]]);
+      const pose = own(guest);
+      if (i > 15) expect(last.x - pose.x).toBeCloseTo(RUN_SPEED * CARRY_PACE * STEP, 3);
+      last = pose;
+    }
+    run(1, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    const onHost = host.poses(FakeChannel.time, 1).find((p) => p.id === guest.bodyId)!;
+    expect(onHost.carries).toBe(true);
+    expect(onHost.x).toBeCloseTo(own(guest).x, 2);
+    expect(onHost.z).toBeCloseTo(own(guest).z, 2);
+    expect({ ...info(guest), bodyId: 0 }).toEqual({ ...info(host), bodyId: 0 });
+  });
+
+  it('laat het blaadje liggen als de gast weggaat, en daarna start Impostor Finder zonder resten', async () => {
+    const { host, guest } = await started();
+    run(17, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    runTo(guest, host, () => leaf, () => info(guest).holder === 1);
+    guest.leave();
+    run(0.2, [[host, NO_INPUT]]);
+    expect(info(host)).toMatchObject({ phase: 'playing', holder: null, scores: [{ player: 0 }] });
+    expect(info(host).leaf).not.toBeNull();
+    host.backToGarden();
+    expect([host.round, host.map.id]).toEqual([null, 'garden']);
+    const { guest: next } = await visit(host, 'Derde');
+    host.setMode('impostor');
+    host.setReady(true);
+    next.setReady(true);
+    run(5.5, [[host, NO_INPUT], [next, NO_INPUT]]);
+    for (const room of [host, next]) {
+      expect(room.round).toMatchObject({ mode: 'impostor', phase: 'shed', out: [] });
+      expect(room.map.petryk).toBeUndefined();
+      expect(room.poses(FakeChannel.time, 1).some((pose) => pose.carries)).toBe(false);
+    }
   });
 });
 
@@ -323,7 +430,18 @@ describe('toelaten', () => {
   });
 });
 
+const petrykRound: PetrykInfo = {
+  mode: 'petryk', phase: 'playing', bodyId: 1000, animals: [{ id: 1000, kind: 'frog' }], timeLeft: 12,
+  scores: [{ player: 0, body: 1000, points: 3, visits: 1 }], holder: 0, leaf: null, callLeft: 4, winners: [],
+};
+
 describe('berichten controleren', () => {
+  it('laat een goed bericht over Petryk door, zonder extra velden', () => {
+    for (const round of [petrykRound, { ...petrykRound, holder: null, leaf: { x: 1, y: 0, z: -2 } }]) {
+      expect(parseHostMessage({ type: 'round', round: { ...round, extra: 1 } })).toEqual({ type: 'round', round });
+    }
+  });
+
   it.each([
     null, 'tekst', [], { type: 'onzin' },
     { type: 'input', seq: 1, input: { moveX: NaN, moveZ: 0, yaw: 0, peck: false, jump: false, sprint: false } },
@@ -333,13 +451,24 @@ describe('berichten controleren', () => {
     { type: 'input', seq: -1, input: NO_INPUT },
     { type: 'ready', ready: 'ja' },
     { type: 'animal', animal: 'draak' },
+    { type: 'mode', mode: 'petryk' },
     { type: 'join', v: 1, name: 'x'.repeat(5000) },
   ])('host negeert %j', (message) => expect(parseClientMessage(message)).toBeNull());
 
   it.each([
     { type: 'error', reason: 'verzonnen' },
     { type: 'positions', ack: 0, pigeons: [{ id: 1 }] },
-    { type: 'lobby', lobby: { hostId: 0, phase: 'feest', countdown: 0, players: [] } },
+    { type: 'lobby', lobby: { hostId: 0, phase: 'feest', mode: 'petryk', countdown: 0, players: [] } },
+    { type: 'lobby', lobby: { hostId: 0, phase: 'garden', mode: 'schaken', countdown: 0, players: [] } },
+    { type: 'lobby', lobby: { hostId: 0, phase: 'garden', countdown: 0, players: [] } },
+    { type: 'round', round: { ...petrykRound, mode: 'schaken' } },
+    { type: 'round', round: { ...petrykRound, timeLeft: -1 } },
+    { type: 'round', round: { ...petrykRound, callLeft: 1.5 } },
+    { type: 'round', round: { ...petrykRound, holder: 'ik' } },
+    { type: 'round', round: { ...petrykRound, leaf: { x: 0, z: 0 } } },
+    { type: 'round', round: { ...petrykRound, scores: [{ player: 0, body: 1000, points: NaN, visits: 0 }] } },
+    { type: 'round', round: { ...petrykRound, winners: [null] } },
+    { type: 'round', round: { ...petrykRound, animals: [{ id: 1000, kind: 'draak' }] } },
   ])('gast negeert %j', (message) => expect(parseHostMessage(message)).toBeNull());
 
   it.each([['lopen', false, WALK_SPEED], ['rennen', true, RUN_SPEED]])('laat een gast niet sneller %s door extra invoer te sturen', async (_, sprint, speed) => {

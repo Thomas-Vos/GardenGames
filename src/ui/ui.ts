@@ -2,11 +2,15 @@ import type { NetworkStatus } from '../net/network';
 import type { InteractableId } from '../maps/types';
 import type { AnimalPortraits } from '../render/portraits';
 import { ANIMALS, animalName } from '../sim/animals';
-import { ANGRY_TIME, ROUND_ANIMALS, type RoundInfo } from '../sim/impostor';
+import type { ImpostorInfo } from '../sim/impostor';
 import { MAX_NAME_LENGTH, type LobbyState } from '../sim/lobby';
+import { MODES, modeName, type GameMode, type RoundInfo } from '../sim/modes';
+import type { PetrykInfo } from '../sim/petryk';
 import { SENSITIVITY, type Settings } from '../settings';
 import { CODE_LENGTH } from '../net/code';
 import { el, setText } from './dom';
+import { PetrykHud, ranking, type Directions } from './petrykHud';
+import { rules } from './rules';
 
 export type PanelId = 'welcome' | 'menu' | 'sign' | 'mode' | 'animal' | 'settings' | 'over';
 
@@ -27,10 +31,22 @@ export interface UiActions {
   leaveGarden(): void;
   toggleReady(): void;
   backToGarden(): void;
+  chooseMode(mode: GameMode): void;
   changeSettings(change: Partial<Settings>): void;
   /** Bewegende plaatjes van alle dieren. */
   animalPortraits(): AnimalPortraits;
   panelChanged(open: boolean): void;
+}
+
+/** De tekstballon blijft onder de balk met de tijd, ook als je vlak voor het kindje staat. */
+const BUBBLE_TOP = 195;
+
+/** Een tekst die boven iets in de tuin hangt. */
+export interface Label {
+  x: number;
+  y: number;
+  text: string;
+  look?: 'ready' | 'holder' | 'leaf' | 'bubble';
 }
 
 interface Panel {
@@ -42,7 +58,7 @@ interface Panel {
 
 const prompts: Record<InteractableId, (state: UiState) => string> = {
   sign: () => 'Kamercode bekijken of invullen',
-  mode: () => 'Gamemode bekijken',
+  mode: (state) => (state.isHost ? 'Gamemode kiezen' : 'Gamemode bekijken'),
   animal: () => 'Verander in een ander dier',
   settings: () => 'Instellingen openen',
   start: (state) => (selfOf(state)?.ready ? 'Toch niet klaar' : 'Ik ben klaar'),
@@ -50,6 +66,7 @@ const prompts: Record<InteractableId, (state: UiState) => string> = {
 
 const selfOf = (state: UiState) => state.lobby.players.find((p) => p.id === state.selfId);
 const hostOf = (state: UiState) => state.lobby.players.find((p) => p.id === state.lobby.hostId);
+const nameOf = (state: UiState, id: number) => state.lobby.players.find((p) => p.id === id)?.name ?? 'Vertrokken speler';
 
 /** Alles wat als HTML over de tuin heen ligt. */
 export class Ui {
@@ -65,7 +82,8 @@ export class Ui {
   /** Dekt alles af zolang iedereen in de donkere schuur staat. */
   private readonly shed = el('div', { className: 'shed', hidden: true });
   private readonly slow = el('p', { className: 'slow', hidden: true }, 'Au! Je bent even trager');
-  private readonly labels = new Map<number, HTMLElement>();
+  private readonly petryk = new PetrykHud();
+  private readonly labels = new Map<string, HTMLElement>();
   private readonly labelLayer = el('div', { className: 'labels' });
   private current: { id: PanelId; panel: Panel } | null = null;
   private state: UiState;
@@ -79,7 +97,7 @@ export class Ui {
     root.append(
       this.labelLayer,
       el('section', { className: 'corner' }, this.codeLine, this.ownerLine, this.players),
-      this.prompt, this.hint, this.slow, this.countdown, this.shed, this.toasts, this.dialog,
+      this.prompt, this.hint, this.slow, this.petryk.root, this.countdown, this.shed, this.toasts, this.dialog,
     );
     this.dialog.addEventListener('cancel', (event) => {
       event.preventDefault();
@@ -125,15 +143,8 @@ export class Ui {
     );
     this.ownerLine.hidden = state.isHost;
     setText(this.ownerLine, `Tuin van ${hostOf(state)?.name ?? 'de host'}`);
-    this.players.replaceChildren(
-      ...lobby.players.map((player) =>
-        el('li', { className: round?.out.includes(player.id) ? 'out' : player.ready && !round ? 'ready' : '' },
-          el('span', {}, player.name + (player.id === state.selfId ? ' (jij)' : '')),
-          el('small', {}, round ? (round.out.includes(player.id) ? 'ligt eruit' : 'doet mee')
-            : player.ready ? 'klaar' : player.id === lobby.hostId ? 'host' : ''),
-        ),
-      ),
-    );
+    this.players.replaceChildren(...playerRows(state));
+    this.petryk.update(round?.mode === 'petryk' ? round : null, state.selfId, (id) => nameOf(state, id));
     this.countdown.hidden = lobby.phase !== 'countdown';
     setText(this.countdown, String(lobby.countdown));
     const inShed = round?.phase === 'shed';
@@ -142,7 +153,9 @@ export class Ui {
       this.shed.replaceChildren(
         el('p', {}, 'De schuur is dicht. In deze ronde ben jij:'),
         el('strong', {}, kind ? animalName(kind) : ''),
-        el('p', {}, 'Niemand anders weet dit. Straks lopen jullie vanzelf naar buiten.'),
+        el('p', {}, round.mode === 'impostor'
+          ? 'Niemand anders weet dit. Straks lopen jullie vanzelf naar buiten.'
+          : 'Straks lopen jullie vanzelf naar buiten. Midden in de tuin ligt het slablaadje!'),
       );
     }
     this.shed.hidden = !inShed;
@@ -169,25 +182,30 @@ export class Ui {
     setTimeout(() => toast.remove(), isProblem ? 9000 : 4500);
   }
 
-  /** Namen boven de andere duiven. */
-  updateLabels(points: Map<number, { x: number; y: number }>): void {
-    for (const [id, label] of this.labels) {
-      if (points.has(id)) continue;
+  /** Pijlen naar het slablaadje en het kindje. */
+  pointPetryk(directions: Directions): void {
+    this.petryk.point(directions);
+  }
+
+  /** Teksten boven dieren en andere dingen. Dezelfde sleutel is steeds hetzelfde label. */
+  updateLabels(wanted: Map<string, Label>): void {
+    for (const [key, label] of this.labels) {
+      if (wanted.has(key)) continue;
       label.remove();
-      this.labels.delete(id);
+      this.labels.delete(key);
     }
-    for (const [id, { x, y }] of points) {
-      const player = this.state.lobby.players.find((p) => p.id === id);
-      if (!player) continue;
-      let label = this.labels.get(id);
+    for (const [key, { x, y, text, look }] of wanted) {
+      let label = this.labels.get(key);
       if (!label) {
-        label = el('span', { className: 'label' });
-        this.labels.set(id, label);
+        label = el('span');
+        this.labels.set(key, label);
         this.labelLayer.append(label);
       }
-      setText(label, player.name);
-      label.classList.toggle('ready', player.ready);
-      label.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      setText(label, text);
+      const className = look ? `label ${look}` : 'label';
+      if (label.className !== className) label.className = className;
+      const top = look === 'bubble' ? Math.max(BUBBLE_TOP, y) : y;
+      label.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${top.toFixed(1)}px)`;
     }
   }
 
@@ -331,24 +349,35 @@ export class Ui {
 
   private modePanel(): Panel {
     const close = this.closeButton('Sluiten');
-    close.dataset.focus = '';
+    const inputs = new Map(MODES.map(({ mode }) => [mode, el('input', {
+      type: 'radio', name: 'mode', value: mode, onchange: () => this.actions.chooseMode(mode),
+    })]));
+    const choices = el('div', { className: 'choices' }, ...MODES.map(({ mode, name }) => el('label', {}, inputs.get(mode)!, name)));
+    choices.setAttribute('role', 'radiogroup');
+    choices.setAttribute('aria-label', 'Gamemode');
+    (this.state.isHost ? inputs.get(this.state.lobby.mode)! : close).dataset.focus = '';
+    const who = el('p', { className: 'note' });
+    const title = el('h3');
+    const list = el('ul', { className: 'rules' });
+    let shown: GameMode | null = null;
     return {
       element: el('div', {},
-        el('h2', {}, 'Gamemode'),
-        el('h3', {}, 'Impostor Finder'),
-        el('ul', { className: 'rules' },
-          el('li', {}, `In een grote tuin lopen ${ROUND_ANIMALS} dieren. Sommige zijn spelers, de rest is AI.`),
-          el('li', {}, 'In de schuur word je een willekeurig dier. Alleen jij weet welk.'),
-          el('li', {}, 'Doe de AI-dieren na: loop rond, pik en kijk om je heen. Stilstaan valt op.'),
-          el('li', {}, 'Klik vlak bij een dier om het aan te vallen. Een speler ligt er dan uit.'),
-          el('li', {}, `Was het een AI-dier? Dan achtervolgt het je ${ANGRY_TIME} seconden, en een pik maakt je trager.`),
-          el('li', {}, 'De laatste speler die overblijft, wint.'),
-          el('li', {}, 'Ben je alleen? Dan is het een oefenronde zonder einde. Stoppen doe je met Esc.'),
-        ),
+        el('h2', {}, 'Gamemode'), who, choices, title, list,
         el('p', { className: 'note' }, 'Deathmatch en Free for All komen later.'),
         close,
       ),
-      update: () => {},
+      update: (state) => {
+        const { mode } = state.lobby;
+        for (const [option, input] of inputs) {
+          input.checked = option === mode;
+          input.disabled = !state.isHost || state.round !== null;
+        }
+        setText(who, state.isHost ? 'Jij kiest voor iedereen. Na een wijziging moet iedereen opnieuw klaar zijn.' : `${hostOf(state)?.name ?? 'De host'} kiest de gamemode.`);
+        if (mode === shown) return;
+        shown = mode;
+        setText(title, modeName(mode));
+        list.replaceChildren(...rules[mode].map((rule) => el('li', {}, rule)));
+      },
     };
   }
 
@@ -438,24 +467,72 @@ export class Ui {
     const back = el('button', { type: 'button', className: 'main', onclick: () => this.actions.backToGarden() }, 'Iedereen terug naar de tuin');
     const leave = el('button', { type: 'button', onclick: () => this.actions.leaveGarden() }, 'Terug naar mijn eigen tuin');
     const wait = el('p', { className: 'note' }, 'De host brengt jullie zo terug naar de tuin.');
+    const intro = el('p');
     return {
-      element: el('div', {}, title, el('p', {}, 'Dit waren de spelers:'), list, back, wait, leave),
+      element: el('div', {}, title, intro, list, back, wait, leave),
       update: (state) => {
         back.hidden = !state.isHost;
         wait.hidden = leave.hidden = state.isHost;
-        const { round, lobby } = state;
+        const { round } = state;
         if (!round) return;
-        const name = (id: number) => lobby.players.find((p) => p.id === id)?.name ?? 'Vertrokken speler';
-        setText(title, round.winner === null ? 'Niemand wint' : round.winner === state.selfId ? 'Jij wint!' : `${name(round.winner)} wint!`);
-        list.replaceChildren(...round.reveal.map(({ player, body }) => {
-          const kind = round.animals.find(({ id }) => id === body)?.kind;
-          return el('li', { className: player === round.winner ? 'ready' : '' },
-            el('span', {}, name(player) + (player === state.selfId ? ' (jij)' : '')),
-            el('small', {}, kind ? animalName(kind) : ''));
-        }));
+        const result = round.mode === 'petryk' ? petrykResult(state, round) : impostorResult(state, round);
+        setText(title, result.title);
+        setText(intro, result.intro);
+        list.replaceChildren(...result.rows);
       },
     };
   }
+}
+
+const playerRow = (state: UiState, id: number, note: string, className = '') =>
+  el('li', { className },
+    el('span', {}, nameOf(state, id) + (id === state.selfId ? ' (jij)' : '')),
+    el('small', {}, note));
+
+const points = (count: number) => (count === 1 ? '1 punt' : `${count} punten`);
+
+/** De spelers linksboven. Bij Petryk is dat meteen de stand. */
+function playerRows(state: UiState): HTMLElement[] {
+  const { lobby, round } = state;
+  if (round?.mode === 'petryk') {
+    return ranking(round).map(({ player, points: count }) => playerRow(state, player, points(count), player === round.holder ? 'holder' : ''));
+  }
+  return lobby.players.map(({ id, ready }) => {
+    if (round) return round.out.includes(id) ? playerRow(state, id, 'ligt eruit', 'out') : playerRow(state, id, 'doet mee');
+    return playerRow(state, id, ready ? 'klaar' : id === lobby.hostId ? 'host' : '', ready ? 'ready' : '');
+  });
+}
+
+interface Result {
+  title: string;
+  intro: string;
+  rows: HTMLElement[];
+}
+
+function impostorResult(state: UiState, { winner, reveal, animals }: ImpostorInfo): Result {
+  return {
+    title: winner === null ? 'Niemand wint' : winner === state.selfId ? 'Jij wint!' : `${nameOf(state, winner)} wint!`,
+    intro: 'Dit waren de spelers:',
+    rows: reveal.map(({ player, body }) => {
+      const kind = animals.find(({ id }) => id === body)?.kind;
+      return playerRow(state, player, kind ? animalName(kind) : '', player === winner ? 'ready' : '');
+    }),
+  };
+}
+
+function petrykResult(state: UiState, round: PetrykInfo): Result {
+  const { winners, scores } = round;
+  const names = winners.map((id) => (id === state.selfId ? 'jij' : nameOf(state, id)));
+  const together = `${names.slice(0, -1).join(', ')} en ${names.at(-1)}`;
+  return {
+    title: scores.length === 1 ? 'De oefenronde is voorbij'
+      : winners.length === 0 ? 'Niemand wint'
+      : winners.length > 1 ? `Gelijkspel: ${together} winnen!`
+      : winners[0] === state.selfId ? 'Jij wint!' : `${names[0]} wint!`,
+    intro: 'De eindstand:',
+    rows: ranking(round).map(({ player, points: count, visits }) =>
+      playerRow(state, player, points(count) + (visits ? `, ${visits}x bij het kindje` : ''), winners.includes(player) ? 'ready' : '')),
+  };
 }
 
 function controlsList(): HTMLElement {

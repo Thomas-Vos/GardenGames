@@ -141,6 +141,10 @@ export class ChickenModel extends AnimalModel {
     });
   }
 
+  protected mouth() {
+    return { parent: this.head, at: [0, 0.124, -0.1] as const };
+  }
+
   protected animate({ air, jump, flying, time, peck, walking, distance }: Readonly<Motion>): void {
     const stride = distance * 9;
     const swing = Math.sin(stride) * walking;

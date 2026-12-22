@@ -12,6 +12,8 @@ export const PECK_TIME = 0.4;
 /** Zo lang ben je trager na een pik van een boos dier, en hoeveel van je snelheid er dan over is. */
 export const SLOW_TIME = 5;
 const SLOW_PACE = 0.75;
+/** Zoveel van je snelheid houd je over met het slablaadje. Anders haalt niemand je ooit in. */
+export const CARRY_PACE = 0.9;
 export const GRAVITY = 9.5;
 /** Net hoog genoeg voor het bankje. De tafel haal je alleen via een lantaarn. */
 export const JUMP_HEIGHT = 0.68;
@@ -57,6 +59,8 @@ export interface PigeonState {
   pecks: number;
   /** Seconden dat het dier nog trager is. */
   slowLeft: number;
+  /** Of het dier het slablaadje van Petryk heeft. */
+  carries: boolean;
 }
 
 export const NO_INPUT: PigeonInput = { moveX: 0, moveZ: 0, yaw: 0, peck: false, jump: false, sprint: false };
@@ -84,7 +88,7 @@ export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap)
   }
 
   const slowLeft = Math.max(0, state.slowLeft - STEP);
-  const pace = (input.sprint ? RUN_SPEED : WALK_SPEED) * (slowLeft > 0 ? SLOW_PACE : 1);
+  const pace = (input.sprint ? RUN_SPEED : WALK_SPEED) * (slowLeft > 0 ? SLOW_PACE : 1) * (state.carries ? CARRY_PACE : 1);
   const maxChange = ACCELERATION * STEP;
   const dvx = moveX * pace - state.vx;
   const dvz = moveZ * pace - state.vz;
@@ -123,7 +127,7 @@ export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap)
     vy = 0;
   }
 
-  return { x, z, y, yaw, vx, vz, vy, peckLeft, pecks, slowLeft };
+  return { x, z, y, yaw, vx, vz, vy, peckLeft, pecks, slowLeft, carries: state.carries };
 }
 
 export function spawnPigeon(map: GameMap, index: number): PigeonState {
@@ -142,6 +146,7 @@ export function spawnPigeon(map: GameMap, index: number): PigeonState {
     peckLeft: 0,
     pecks: 0,
     slowLeft: 0,
+    carries: false,
   };
 }
 

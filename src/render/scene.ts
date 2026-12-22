@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import type { GameMap } from '../maps/types';
 import type { AnimalKind } from '../sim/animals';
+import type { LeafSpot } from '../sim/petryk';
 import { cameraDistance } from '../sim/camera';
 import { groundHeight } from '../sim/pigeon';
 import { createAnimal } from './animals';
 import { runShare, type AnimalModel, type AnimalPose, type Slope } from './animals/animal';
+import { createChild, type ChildView } from './child';
 import { buildGarden, type GardenView } from './garden';
 import { buildOrchard, type OrchardView } from './orchard';
+import { createLeaf } from './leaf';
 import { Puff } from './puff';
 import { SKY_HORIZON, sky } from './textures';
 
@@ -56,6 +59,12 @@ export class SceneView {
   private readonly animals = new Map<number, Animal>();
   private readonly sun = new THREE.DirectionalLight('#ffebcb', 3.6);
   private orchard: OrchardView | null = null;
+  private child: ChildView | null = null;
+  private childCalls = false;
+  /** Het slablaadje als het los ligt. */
+  private leaf: THREE.Mesh | null = null;
+  private leafSpot: LeafSpot | null = null;
+  private time = 0;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private puffs: Puff[] = [];
   private distance = CAMERA_DISTANCE;
@@ -103,10 +112,39 @@ export class SceneView {
     }
     if (this.orchard) this.orchard.root.visible = inOrchard;
     this.garden.root.visible = !inOrchard;
+    this.placeChild(map);
+    this.showPetryk(null, false);
     const { camera } = this.sun.shadow;
     Object.assign(camera, inOrchard ? SHADOW_AREA.orchard : SHADOW_AREA.garden);
     camera.updateProjectionMatrix();
     this.clearAnimals();
+  }
+
+  /** Het kindje staat er alleen als er Petryk gespeeld wordt. */
+  private placeChild({ petryk, terrain }: GameMap): void {
+    if (petryk && !this.child) {
+      this.child = createChild();
+      this.scene.add(this.child.root);
+    }
+    if (!this.child) return;
+    const { root } = this.child;
+    root.visible = petryk !== undefined;
+    if (!petryk) return;
+    const { x, z, yaw } = petryk.child;
+    root.position.set(x, terrain(x, z), z);
+    root.rotation.y = yaw;
+  }
+
+  /** Waar het slablaadje los ligt, en of het kindje roept. */
+  showPetryk(leaf: LeafSpot | null, childCalls: boolean): void {
+    this.leafSpot = leaf;
+    this.childCalls = childCalls;
+    if (leaf && !this.leaf) {
+      this.leaf = createLeaf();
+      this.leaf.scale.setScalar(1.4);
+      this.scene.add(this.leaf);
+    }
+    if (this.leaf) this.leaf.visible = leaf !== null;
   }
 
   setShedDoor(open: boolean): void {
@@ -241,15 +279,27 @@ export class SceneView {
   labelPoint(id: number): ScreenPoint | null {
     const model = this.animals.get(id)?.model;
     if (!model) return null;
-    const point = model.root.position.clone();
-    point.y += 0.58;
-    point.project(this.camera);
+    const { x, y, z } = model.root.position;
+    return this.screenPoint(x, y + 0.58, z);
+  }
+
+  /** Waar een plek in de wereld op het scherm staat, of null als die achter de camera zit. */
+  screenPoint(x: number, y: number, z: number): ScreenPoint | null {
+    const point = new THREE.Vector3(x, y, z).project(this.camera);
     if (point.z > 1) return null;
     return { x: (point.x * 0.5 + 0.5) * this.canvas.clientWidth, y: (0.5 - point.y * 0.5) * this.canvas.clientHeight };
   }
 
   render(dt: number): void {
     this.orchard?.update(dt);
+    this.time += dt;
+    if (this.child?.root.visible) this.child.update(dt, this.childCalls);
+    if (this.leaf && this.leafSpot) {
+      // Zweeft net boven het gras en draait rond, zodat het opvalt.
+      const { x, y, z } = this.leafSpot;
+      this.leaf.position.set(x, y + 0.05 + Math.sin(this.time * 2.5) * 0.025, z);
+      this.leaf.rotation.set(-0.45, this.time * 1.2, 0, 'YXZ');
+    }
     this.scene.backgroundRotation.y += dt * 0.003;
     this.renderer.render(this.scene, this.camera);
   }

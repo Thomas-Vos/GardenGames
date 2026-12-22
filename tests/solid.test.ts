@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { garden, layout } from '../src/maps/garden';
 import { cloth } from '../src/maps/gardenThings';
 import { LOOSE } from '../src/maps/loose';
-import { orchard, orchardLayout } from '../src/maps/orchard';
+import { orchard, orchardLayout, petrykOrchard } from '../src/maps/orchard';
 import { block, collidersOf } from '../src/maps/thing';
 import type { Collider, GameMap } from '../src/maps/types';
 import { cameraDistance } from '../src/sim/camera';
@@ -135,6 +135,20 @@ describe('alles is solide', () => {
 
   it('ook in de boomgaard kun je nergens doorheen', () => {
     expect(findGaps(orchardRoot, orchard).join('\n')).toBe('');
+  }, 30000);
+
+  it('ook door het kindje kun je niet heen, of het nu stilstaat of zwaait', async () => {
+    const { createChild } = await import('../src/render/child');
+    const child = createChild();
+    child.root.position.set(orchardLayout.child.x, 0, orchardLayout.child.z);
+    for (const calling of [false, true]) {
+      for (let i = 0; i < 40; i++) {
+        child.update(0.1, calling);
+        // De eerste halve seconde gaat de arm nog omhoog of omlaag.
+        if (i > 5) expect(findGaps(child.root, petrykOrchard).join('\n')).toBe('');
+      }
+    }
+    expect(findGaps(child.root, orchard).join()).toContain('kindje is niet solide');
   }, 30000);
 
   it('merkt ook in de boomgaard elk voorwerp zonder botsvorm op', () => {

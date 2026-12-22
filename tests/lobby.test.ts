@@ -58,6 +58,32 @@ describe('klaar en aftellen', () => {
   });
 });
 
+describe('gamemode kiezen', () => {
+  it('zet iedereen op niet klaar en stopt het aftellen', () => {
+    const lobby = lobbyWith('Thomas', 'Sander');
+    expect(lobby.state().mode).toBe('impostor');
+    lobby.setReady(0, true);
+    lobby.setReady(1, true);
+    lobby.setMode('petryk');
+    expect(lobby.state()).toMatchObject({ mode: 'petryk', phase: 'garden', players: [{ ready: false }, { ready: false }] });
+    expect(lobby.tick(10)).toBe(false);
+  });
+
+  it('verandert niets als het dezelfde is of als de ronde bezig is', () => {
+    const lobby = lobbyWith('Thomas');
+    lobby.setReady(0, true);
+    lobby.setMode('impostor');
+    expect(lobby.state().phase).toBe('countdown');
+    lobby.tick(COUNTDOWN_SECONDS);
+    lobby.setMode('petryk');
+    expect(lobby.state()).toMatchObject({ mode: 'impostor', phase: 'started' });
+    lobby.reset();
+    lobby.setMode('petryk');
+    lobby.reset();
+    expect(lobby.state().mode).toBe('petryk');
+  });
+});
+
 describe('namen', () => {
   it('ruimt namen op', () => {
     expect(cleanName('  Thomas\n\t de   Duif ')).toBe('Thomas de Duif');

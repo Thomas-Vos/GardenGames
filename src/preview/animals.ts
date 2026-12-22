@@ -21,7 +21,7 @@ const walkers = ANIMALS.map((_, i): Walker => {
   const x = -3.2 + (i % 6) * 1.25;
   const z = 1.4 + Math.floor(i / 6) * 1.4;
   return {
-    state: { x, z, y: garden.terrain(x, z), yaw: Math.PI / 2, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0 },
+    state: { x, z, y: garden.terrain(x, z), yaw: Math.PI / 2, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false },
     input: { ...NO_INPUT, yaw: Math.PI / 2 },
     wait: 1 + Math.random() * 2,
   };

@@ -1,8 +1,10 @@
-import { orchard } from '../maps/orchard';
+import { orchard, petrykOrchard } from '../maps/orchard';
 import type { GameMap } from '../maps/types';
 import type { AnimalKind } from '../sim/animals';
-import { ImpostorRound, type RoundInfo } from '../sim/impostor';
+import { ImpostorRound } from '../sim/impostor';
 import { Lobby, type LobbyState } from '../sim/lobby';
+import type { GameMode, RoundInfo } from '../sim/modes';
+import { PetrykRound } from '../sim/petryk';
 import { STEP, spawnPigeon, stepPigeon, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import { PROTOCOL_VERSION, packPigeon, parseClientMessage, type ClientMessage, type HostMessage, type HostReason } from './protocol';
 import { PoseBuffer, SILENCE_LIMIT, STEPS_PER_UPDATE, blendPose, toPose, type Channel, type Pose, type Room } from './room';
@@ -33,7 +35,7 @@ export class HostRoom implements Room {
   lobby: LobbyState;
   round: RoundInfo | null = null;
 
-  private game: ImpostorRound | null = null;
+  private game: ImpostorRound | PetrykRound | null = null;
   private sentVersion = -1;
   private readonly rules: Lobby;
   private readonly guests = new Map<number, Guest>();
@@ -139,6 +141,11 @@ export class HostRoom implements Room {
     this.publishLobby();
   }
 
+  setMode(mode: GameMode): void {
+    this.rules.setMode(mode);
+    this.publishLobby();
+  }
+
   backToGarden(): void {
     this.game = this.round = null;
     this.previous = this.current = spawnPigeon(this.garden, HOST_ID);
@@ -213,7 +220,8 @@ export class HostRoom implements Room {
   }
 
   private startRound(): void {
-    this.game = new ImpostorRound(orchard, this.lobby.players.map(({ id }) => id));
+    const { mode, players } = this.lobby;
+    this.game = mode === 'petryk' ? new PetrykRound(petrykOrchard, players) : new ImpostorRound(orchard, players.map(({ id }) => id));
     this.sentVersion = -1;
     this.previous = this.current = this.game.bodyOf(HOST_ID)!.state;
     this.buffer.clear();

@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { orchard, orchardLayout } from '../src/maps/orchard';
 import { isBird } from '../src/sim/animals';
-import {
-  ANGRY_TIME, ATTACK_REACH, ImpostorRound, LEAVE_TIME, ROUND_ANIMALS, SHED_TIME, type Body,
-} from '../src/sim/impostor';
+import { ANGRY_TIME, ImpostorRound } from '../src/sim/impostor';
 import { NO_INPUT, PIGEON_RADIUS, STEP, WALK_SPEED, resolveCollisions, stepPigeon, type PigeonInput } from '../src/sim/pigeon';
+import { ATTACK_REACH, LEAVE_TIME, ROUND_ANIMALS, SHED_TIME, type Body } from '../src/sim/round';
 
 function seeded(seed: number): () => number {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;

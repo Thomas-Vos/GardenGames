@@ -128,6 +128,10 @@ export class RabbitModel extends AnimalModel {
     }
   }
 
+  protected mouth() {
+    return { parent: this.head, at: [0, -0.008, -0.104] as const };
+  }
+
   protected animate({ air, jump, peck, walking, distance }: Readonly<Motion>): void {
     // Een konijn huppelt: afzetten, zweven en op de voorpoten landen.
     const hop = hopPhase(distance, 1.9);

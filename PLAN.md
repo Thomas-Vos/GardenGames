@@ -15,7 +15,7 @@ De eerste map is een achtertuin met een deel van het huis. Later komen er meer m
 
 Je ziet alles vanaf duifhoogte: een tuinstoel is enorm en een schutting is een muur. De camera kijkt net scheef over de schouder van je dier; je kiest zelf of dat de linker- of rechterschouder is.
 
-De tweede map is de boomgaard, een veel grotere tuin met een rode schuur, appelbomen, een ondiepe vijver, een moestuin met een vogelverschrikker, heggen, hooibalen en een picknicktafel. Hier speel je Impostor Finder.
+De tweede map is de boomgaard, een veel grotere tuin met een rode schuur, appelbomen, een ondiepe vijver, een moestuin met een vogelverschrikker, heggen, hooibalen en een picknicktafel. Hier speel je Impostor Finder en Petryk.
 
 ## Grafische stijl
 Low poly 3D, maar net iets realistischer dan een tekenfilm. Dit geldt voor alles: dieren, voorwerpen en alle maps.
@@ -80,7 +80,7 @@ Je loopt naar een voerbak en pikt erin om hem te gebruiken.
 | Voorwerp | Wat het doet |
 |---|---|
 | **Bordje aan de schutting** | Toont je kamercode en laat je de code van een vriend invullen |
-| **Voerbak Gamemode** | De host kiest de gamemode; iedereen ziet de keuze op de bak |
+| **Voerbak Gamemode** | De host kiest de gamemode; iedereen ziet de keuze op de bak. Na een wijziging moet iedereen opnieuw klaar zijn. Tijdens een ronde kun je niet wisselen |
 | **Voerbak Dier** | Elke speler kiest welk dier hij of zij is; standaard ben je een duif. Je verandert meteen op die plek, in een wolk van opwaaiende veren en stof. Iedereen in de tuin ziet dat, en dit dier ben je ook in het spel, behalve bij Impostor Finder |
 | **Voerbak Instellingen** | Naam, geluid, muisgevoeligheid en over welke schouder je kijkt |
 | **Voerbak Start** | Pikken betekent "klaar". Is iedereen klaar, dan telt het spel af |
@@ -128,10 +128,15 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 - **Alleen oefenen:** ben je de enige speler, dan loop je tussen 14 AI-dieren. Er is dan geen winnaar; je stopt zelf.
 
 ### Petryk
-- **Het slablaadje:** je probeert het slablaadje zo lang mogelijk vast te houden.
-- **Afpakken:** de andere dieren proberen het blaadje van je af te pakken.
-- **Punten:** hoe langer je het blaadje vasthebt, hoe meer punten je krijgt.
-- **Het kindje:** roept het kindje "Petryk, kapustochka!", dan moet je met het slablaadje naar hem toe rennen. Daarmee verdien je extra punten.
+- **De dieren:** je bent het dier dat je bij de voerbak Dier gekozen hebt. AI-dieren vullen de boomgaard aan tot 15 dieren. Niets is geheim: boven elke speler staat zijn naam.
+- **Het slablaadje:** het ligt bij het begin op een open plek midden in de tuin. Je pakt een los blaadje door erover te lopen en probeert het zo lang mogelijk vast te houden. Met het blaadje ben je iets trager, zodat anderen je kunnen inhalen. Iedereen ziet wie het heeft en waar het is.
+- **Afpakken:** de andere spelers pakken het blaadje af door vlak bij je te pikken, met de linkermuisknop. Niemand gaat dood. Wie het net heeft afgepakt, kan het 1 seconde niet kwijtraken.
+- **AI-dieren:** die scharrelen alleen rond. Ze kunnen het blaadje niet krijgen en worden niet boos.
+- **Punten:** elke seconde met het blaadje is 1 punt.
+- **Het kindje:** het staat op een vaste plek achter in de boomgaard en roept om de 20 tot 30 seconden "Petryk, kapustochka!". Daarna wacht het 10 seconden. Kom je op tijd met het blaadje bij hem, dan krijg je 10 extra punten en houd je het blaadje. Per keer roepen is er één beloning. Heeft niemand het blaadje, dan roept het kindje niet.
+- **Een speler vertrekt:** had die het blaadje, dan valt het daar op de grond.
+- **Einde:** de ronde duurt 5 minuten, vanaf het moment dat je zelf bestuurt. De meeste punten wint. Bij een gelijke stand zijn er meer winnaars; heeft niemand punten, dan wint niemand.
+- **Alleen oefenen:** ben je de enige speler, dan duurt de oefenronde ook 5 minuten.
 
 ## Ideeën die nog open zijn
 Deze ideeën worden nu nog niet gemaakt. De code houdt er wel rekening mee, zodat ze later makkelijk toe te voegen zijn.
@@ -140,7 +145,6 @@ Deze ideeën worden nu nog niet gemaakt. De code houdt er wel rekening mee, zoda
 - **Extra's in de tuin:** moestuin, vijver of boom.
 - **Rondes:** hoe lang duurt een ronde Deathmatch?
 - **Weinig spelers:** vullen AI-agenten de ronde aan?
-- **Petryk:** hoe pak je het slablaadje af? Waar ligt het blaadje aan het begin? Waar staat het kindje en hoe vaak roept het? Hoeveel extra punten krijg je bij het kindje, en houd je het blaadje daarna? Wanneer eindigt de ronde? Kunnen AI-dieren het blaadje ook afpakken?
 - **Gamemodes:**
   - **Hide & seek:** de spelers verstoppen zich en een zoeker probeert ze te vinden.
   - **Tikkertje:** één speler is de tikker en probeert de anderen te tikken; wie getikt wordt, is de nieuwe tikker.

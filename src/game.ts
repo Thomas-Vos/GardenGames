@@ -12,13 +12,14 @@ import { animalPortraits } from './render/portraits';
 import { SceneView } from './render/scene';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { DEFAULT_ANIMAL, isBird, type AnimalKind } from './sim/animals';
-import type { RoundInfo } from './sim/impostor';
 import { nearestInteractable } from './sim/interact';
 import { cleanName, type LobbyState } from './sim/lobby';
+import { modeName, type GameMode, type RoundInfo } from './sim/modes';
+import { CHILD_POINTS, type PetrykInfo } from './sim/petryk';
 import { STEP, groundHeight, wrapAngle } from './sim/pigeon';
 import { startTicker } from './ticker';
 import { problems } from './ui/messages';
-import { Ui, startBowlText, type UiState } from './ui/ui';
+import { Ui, startBowlText, type Label, type UiState } from './ui/ui';
 
 const STEP_MS = STEP * 1000;
 /** Zoveel meter per pootstap, voor het geluid. */
@@ -69,6 +70,7 @@ export class Game {
       leaveGarden: () => this.goHome(),
       toggleReady: () => this.toggleReady(),
       backToGarden: () => this.room.backToGarden(),
+      chooseMode: (mode) => this.chooseMode(mode),
       changeSettings: (change) => this.changeSettings(change),
       animalPortraits,
       panelChanged: (open) => {
@@ -141,6 +143,7 @@ export class Game {
     for (const player of before.players) {
       if (!after.players.some((p) => p.id === player.id)) this.ui.toast(`${player.name} is weggevlogen`);
     }
+    if (after.mode !== before.mode) this.ui.toast(`Gamemode: ${modeName(after.mode)}. Iedereen moet opnieuw klaar zijn.`);
     if (after.phase === 'countdown' && after.countdown !== before.countdown) this.sounds.tick();
     this.refresh();
   }
@@ -159,11 +162,14 @@ export class Game {
         if (self) this.controls.look.face(self.yaw);
         this.sounds.start();
         const alone = this.room.lobby.players.length === 1;
-        this.ui.toast(alone ? 'Oefenronde: jij bestuurt nu je dier. Stoppen doe je met Esc.' : 'Jij bestuurt nu je dier. Doe de andere dieren na!');
+        const goal = after.mode === 'petryk' ? 'Pak het slablaadje!' : alone ? 'Stoppen doe je met Esc.' : 'Doe de andere dieren na!';
+        this.ui.toast(`${alone ? 'Oefenronde: jij' : 'Jij'} bestuurt nu je dier. ${goal}`);
       }
     }
-    for (const player of after?.out ?? []) {
-      if (before?.out.includes(player)) continue;
+    this.petrykChanged(before?.mode === 'petryk' ? before : null, after?.mode === 'petryk' ? after : null);
+    const outBefore = before?.mode === 'impostor' ? before.out : [];
+    for (const player of after?.mode === 'impostor' ? after.out : []) {
+      if (outBefore.includes(player)) continue;
       const name = this.lastLobby.players.find((p) => p.id === player)?.name;
       if (player === selfId) this.ui.toast(after?.phase === 'over' ? 'Je ligt eruit.' : 'Je ligt eruit. Je kijkt nu mee; klik om een ander dier te volgen.');
       else if (name) this.ui.toast(`${name} ligt eruit`);
@@ -172,6 +178,37 @@ export class Game {
     this.refresh();
     if (after?.phase === 'over' && before?.phase !== 'over') this.ui.open('over');
     if (!after && this.ui.openPanel === 'over') this.ui.close();
+  }
+
+  /** Laat zien en horen wat er bij Petryk veranderd is. */
+  private petrykChanged(before: PetrykInfo | null, after: PetrykInfo | null): void {
+    this.view.showPetryk(after?.leaf ?? null, (after?.callLeft ?? 0) > 0);
+    if (!after || after.callLeft === 0) this.sounds.stopChildCall();
+    if (!after) return;
+    const { selfId } = this.room;
+    if (after.callLeft > 0 && !before?.callLeft) this.sounds.childCall(after.callLeft, this.childDistance());
+    const { holder } = after;
+    if (holder !== (before?.holder ?? null) && holder !== null) {
+      this.sounds.leaf();
+      if (before?.holder === selfId) this.ui.toast(`${this.nameOf(holder)} pikte het slablaadje van je af!`);
+      if (holder === selfId) this.ui.toast('Jij hebt het slablaadje! Houd het zo lang mogelijk vast.');
+    }
+    for (const { player, visits } of after.scores) {
+      if (visits <= (before?.scores.find((score) => score.player === player)?.visits ?? 0)) continue;
+      this.sounds.reward();
+      this.ui.toast(player === selfId ? `Het kindje is blij: ${CHILD_POINTS} extra punten!` : `${this.nameOf(player)} krijgt ${CHILD_POINTS} punten bij het kindje`);
+    }
+    if (after.phase === 'over' && before?.phase === 'playing') this.sounds.start();
+  }
+
+  private childDistance(): number {
+    const child = this.room.map.petryk?.child;
+    const self = this.lastPose;
+    return child && self ? Math.hypot(child.x - self.x, child.z - self.z) : 0;
+  }
+
+  private nameOf(player: number): string {
+    return this.room.lobby.players.find((p) => p.id === player)?.name ?? 'Iemand';
   }
 
   /** Een andere tuin: alles wat bij de vorige hoorde telt niet meer. */
@@ -213,18 +250,48 @@ export class Game {
     this.view.updateFieldOfView(self.speed, dt);
     this.view.render(dt);
 
-    const labels = new Map<number, { x: number; y: number }>();
-    // In een ronde hangt er nergens een naam, anders is het geheim weg.
-    for (const { id } of round ? [] : poses) {
-      const point = id === self.id ? null : this.view.labelPoint(id);
-      if (point) labels.set(id, point);
-    }
-    this.ui.updateLabels(labels);
+    this.ui.updateLabels(this.labels(self));
+    if (round?.mode === 'petryk') this.guidePetryk(round, self, poses);
 
     this.ui.setPrompt(this.nearby(self));
     this.ui.setHint(!this.controls.locked && !this.ui.openPanel && round?.phase !== 'shed');
     this.ui.setSlow(isControlling(round, selfId) && self.slow);
     this.playMovement(self, poses);
+  }
+
+  private labels(self: Pose): Map<string, Label> {
+    const { round, lobby, map } = this.room;
+    const labels = new Map<string, Label>();
+    if (round?.mode === 'petryk') {
+      for (const { player, body } of round.scores) {
+        const point = body === self.id ? null : this.view.labelPoint(body);
+        if (point) labels.set(`speler ${player}`, { ...point, text: this.nameOf(player), ...(player === round.holder ? { look: 'holder' } : {}) });
+      }
+      const { leaf, callLeft } = round;
+      const leafPoint = leaf && this.view.screenPoint(leaf.x, leaf.y + 0.5, leaf.z);
+      if (leafPoint) labels.set('blaadje', { ...leafPoint, text: 'Slablaadje', look: 'leaf' });
+      const child = map.petryk?.child;
+      const childPoint = child && callLeft > 0 ? this.view.screenPoint(child.x, map.terrain(child.x, child.z) + 1.15, child.z) : null;
+      if (childPoint) labels.set('kindje', { ...childPoint, text: 'Petryk, kapustochka!', look: 'bubble' });
+      return labels;
+    }
+    // Bij Impostor Finder hangt er nergens een naam, anders is het geheim weg.
+    if (round) return labels;
+    for (const { id, name, ready } of lobby.players) {
+      const point = id === self.id ? null : this.view.labelPoint(id);
+      if (point) labels.set(`speler ${id}`, { ...point, text: name, ...(ready ? { look: 'ready' } : {}) });
+    }
+    return labels;
+  }
+
+  /** Wijst naar het slablaadje en het roepende kindje, ook als je die niet ziet. */
+  private guidePetryk({ leaf, callLeft, holder }: PetrykInfo, self: Pose, poses: Pose[]): void {
+    const { cameraYaw } = this.controls.look;
+    const toward = (spot: { x: number; z: number } | null | undefined) =>
+      spot ? wrapAngle(cameraYaw - Math.atan2(self.x - spot.x, self.z - spot.z)) : null;
+    const carrier = holder === this.room.selfId ? null : poses.find((pose) => pose.carries);
+    this.ui.pointPetryk({ leaf: toward(leaf ?? carrier), child: toward(callLeft > 0 ? this.room.map.petryk?.child : null) });
+    if (callLeft > 0) this.sounds.setChildDistance(this.childDistance());
   }
 
   private playMovement(self: Pose, poses: Pose[]): void {
@@ -288,6 +355,10 @@ export class Game {
     this.watching = alive.find((id) => id > (this.watching ?? -1)) ?? alive[0] ?? null;
   }
 
+  private chooseMode(mode: GameMode): void {
+    this.room.setMode(mode);
+  }
+
   private toggleReady(): void {
     const self = this.room.lobby.players.find((p) => p.id === this.room.selfId);
     if (self) this.room.setReady(!self.ready);
@@ -326,6 +397,7 @@ export class Game {
 
   private moveTo(room: Room, visitCode: string | null = null): void {
     this.room.leave();
+    this.sounds.stopChildCall();
     this.room = room;
     this.visitCode = visitCode;
     this.lastLobby = room.lobby;
@@ -365,7 +437,7 @@ export class Game {
   private refresh(): void {
     const state = this.uiState();
     this.ui.update(state);
-    const { sign, startBowl } = this.view.garden;
+    const { sign, modeBowl, startBowl } = this.view.garden;
     const host = state.lobby.players.find((p) => p.id === state.lobby.hostId)?.name ?? '';
     sign.write(
       [
@@ -374,6 +446,7 @@ export class Game {
         ...(state.isHost ? [] : [{ text: `Tuin van ${host}`, size: 0.11 }]),
       ],
     );
+    modeBowl.write([{ text: 'Gamemode', size: 0.24 }, { text: modeName(state.lobby.mode), size: 0.16 }]);
     startBowl.write([{ text: 'Start', size: 0.3 }, { text: startBowlText(state.lobby), size: 0.15 }]);
   }
 }

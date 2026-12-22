@@ -1,5 +1,6 @@
+import type { GameMode } from '../sim/modes';
 import { createTerrain } from './terrain';
-import type { Collider, RoundMap } from './types';
+import type { Collider, PetrykMap, RoundMap } from './types';
 
 const beds = [{ x: -7.4, z: -4.6 }, { x: -7.4, z: -2.9 }, { x: -7.4, z: -1.2 }] as const;
 const bed = { width: 2.6, depth: 0.9, height: 0.3 } as const;
@@ -53,6 +54,9 @@ export const orchardLayout = {
   picnic: { x: 5.4, z: 6.3, width: 1.8, depth: 0.8, top: 0.74, seat: 0.42 },
   barrow: { x: -5, z: -6.4, turn: 0.7 },
   logs: { x: 3.7, z: -7.5, width: 1.8, depth: 0.6, height: 0.6 },
+  /** Alleen bij Petryk: het blaadje midden op het gras, en het kindje bij de achterste schutting. */
+  leaf: { x: 0, z: 0 },
+  child: { x: -1.6, z: 6.3, yaw: 0, r: 0.27, height: 1.1 },
 } as const;
 
 const terrain = createTerrain([
@@ -125,3 +129,18 @@ export const orchard: RoundMap = {
     open: { ...base, colliders },
   },
 };
+
+const { leaf, child } = orchardLayout;
+/** Hoog genoeg voor de zwaaiende arm. */
+const childBody: Collider = { kind: 'circle', x: child.x, z: child.z, r: child.r, height: child.height };
+
+/** Dezelfde boomgaard, met het slablaadje en het kindje erbij. */
+export const petrykOrchard: PetrykMap = {
+  ...orchard,
+  colliders: [...orchard.colliders, childBody],
+  start: { ...orchard.start, open: { ...orchard.start.open, colliders: [...colliders, childBody] } },
+  petryk: { leaf, child },
+};
+
+/** Op welke map je elke gamemode speelt. */
+export const roundMaps: Record<GameMode, RoundMap> = { impostor: orchard, petryk: petrykOrchard };

@@ -115,6 +115,10 @@ export class HedgehogModel extends AnimalModel {
     }
   }
 
+  protected mouth() {
+    return { parent: this.head, at: [0, -0.02, -0.088] as const };
+  }
+
   protected animate({ air, jump, peck, attack, walking, distance }: Readonly<Motion>): void {
     // Snelle kleine pasjes, met een waggelend lijf.
     const stride = distance * 15;
