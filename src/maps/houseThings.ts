@@ -93,6 +93,10 @@ export const kitchenThings: readonly Thing<KitchenLook>[] = [
       ...(['white', 'sky', 'white', 'clay'] as const).map((look, i) => round(look, [0.05, 0.04, 0.1], [-0.32 + i * 0.21, 1.417, 0.01], { sides: 8 })),
     ],
   },
+];
+
+/** Hoort bij de dichte binnendeur, en is dus weg als die open is. */
+export const closedDoorThings: readonly Thing<KitchenLook>[] = [
   {
     name: 'deurknop',
     x: innerDoor.x + innerDoor.width / 2 - 0.15,

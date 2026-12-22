@@ -1,4 +1,3 @@
-import type { GameMode } from '../sim/modes';
 import { createTerrain } from './terrain';
 import type { Collider, PetrykMap, RoundMap } from './types';
 
@@ -142,6 +141,3 @@ export const petrykOrchard: PetrykMap = {
   start: { ...orchard.start, open: { ...orchard.start.open, colliders: [...colliders, childBody] } },
   petryk: { leaf, child },
 };
-
-/** Op welke map je elke gamemode speelt. */
-export const roundMaps: Record<GameMode, RoundMap> = { impostor: orchard, petryk: petrykOrchard };

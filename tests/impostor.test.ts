@@ -46,7 +46,7 @@ describe('begin van de ronde', () => {
       expect([...counts.keys()].filter((kind) => isBird(kind as Body['kind']))).toHaveLength(2);
       expect(new Set([0, 1, 2, 3].map((p) => round.bodyOf(p)!.id)).size).toBe(4);
     }
-  }, 20000);
+  });
 
   it('verklapt niet wie welk dier is', () => {
     const round = playing();
@@ -66,7 +66,7 @@ describe('begin van de ronde', () => {
       expect(round.phase).toBe('playing');
       for (const { state } of round.bodies) expect(state.z).toBeGreaterThan(lawn.minZ + PIGEON_RADIUS - 1e-6);
     }
-  }, 20000);
+  });
 });
 
 describe('AI-dieren', () => {
@@ -115,7 +115,7 @@ describe('AI-dieren', () => {
         expect(still, `op ${state.x.toFixed(2)}, ${state.z.toFixed(2)}`).toBeLessThan(3);
       }
     }
-  }, 60000);
+  });
 });
 
 describe('aanvallen', () => {

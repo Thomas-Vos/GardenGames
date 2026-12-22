@@ -70,8 +70,17 @@ export const STEPS_PER_UPDATE = 2;
 const DRAW_DELAY = 0.13;
 
 /** Of je je dier nu zelf bestuurt. In de tuin altijd, in een ronde alleen zolang je meedoet. */
-export const isControlling = (round: RoundInfo | null, selfId: number): boolean =>
-  !round || (round.phase === 'playing' && !(round.mode === 'impostor' && round.out.includes(selfId)));
+export function isControlling(round: RoundInfo | null, selfId: number): boolean {
+  if (!round) return true;
+  if (round.mode === 'hide' && round.phase === 'hiding') return round.seeker !== selfId;
+  if (round.phase !== 'playing') return false;
+  if (round.mode === 'petryk') return true;
+  return !(round.mode === 'hide' ? round.found : round.out).includes(selfId);
+}
+
+/** Of je de zoeker bent en nu niets mag zien. */
+export const isBlind = (round: RoundInfo | null, selfId: number): boolean =>
+  round?.mode === 'hide' && round.phase === 'hiding' && round.seeker === selfId;
 
 /** Welk dier je bij een nummer ziet. In een ronde zegt de lijst met dieren dat, zonder dat je weet wie een speler is. */
 export function kindOf({ round, lobby }: Pick<Room, 'round' | 'lobby'>, id: number): AnimalKind {

@@ -42,6 +42,22 @@ export interface GameMap {
   spawn: { x: number; z: number; radius: number; yaw: number };
   /** Alleen als er Petryk gespeeld wordt: waar het slablaadje begint en waar het kindje staat. */
   petryk?: { leaf: { x: number; z: number }; child: { x: number; z: number; yaw: number } };
+  /** Alleen als er Hide & seek gespeeld wordt. */
+  hide?: {
+    /** Wie binnen dit vlak staat, is in het huis. */
+    inside: { minX: number; maxX: number; minZ: number; maxZ: number };
+    spots: readonly HidingSpot[];
+  };
+}
+
+/** Een plek waar een dier zich helemaal kan verstoppen. */
+export interface HidingSpot {
+  name: string;
+  room: string;
+  x: number;
+  z: number;
+  /** Hoogte van de poten, bijvoorbeeld boven op een kast. */
+  y: number;
 }
 
 /** Een map waarop een ronde gespeeld kan worden. Iedereen begint in een dichte schuur. */
@@ -57,4 +73,5 @@ export interface RoundMap extends GameMap {
   };
 }
 
+export type HideMap = GameMap & Required<Pick<GameMap, 'hide'>>;
 export type PetrykMap = RoundMap & Required<Pick<GameMap, 'petryk'>>;

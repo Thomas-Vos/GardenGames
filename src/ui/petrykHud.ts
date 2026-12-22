@@ -9,7 +9,7 @@ export interface Directions {
   child: number | null;
 }
 
-const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 /** De stand op volgorde, met de meeste punten bovenaan. */
 export const ranking = ({ scores }: PetrykInfo) => [...scores].sort((a, b) => b.points - a.points);

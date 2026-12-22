@@ -1,4 +1,5 @@
 import { DEFAULT_ANIMAL, isAnimalKind, type AnimalKind } from '../sim/animals';
+import type { HideInfo, HideResult } from '../sim/hide';
 import type { ImpostorInfo } from '../sim/impostor';
 import type { LobbyPlayer, LobbyState, Phase } from '../sim/lobby';
 import { isGameMode, type RoundInfo } from '../sim/modes';
@@ -8,7 +9,7 @@ import type { RoundBasics, RoundPhase } from '../sim/round';
 import { FULL, type Stamina } from '../sim/stamina';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 17;
+export const PROTOCOL_VERSION = 19;
 
 /** Redenen die de host kan geven om je niet (meer) toe te laten. */
 export const HOST_REASONS = ['version', 'full', 'started', 'host-away', 'host-stopped'] as const;
@@ -126,14 +127,15 @@ const isList = (value: unknown): value is unknown[] => Array.isArray(value) && v
 
 function parseRound(data: unknown): RoundInfo | null {
   if (!isObject(data) || !isCount(data.bodyId) || !isList(data.animals)) return null;
-  if (!isOneOf<RoundPhase>(['shed', 'leaving', 'playing', 'over'], data.phase)) return null;
+  if (!isOneOf<RoundPhase>(['shed', 'leaving', 'hiding', 'playing', 'over'], data.phase)) return null;
   const basics: RoundBasics = { phase: data.phase, bodyId: data.bodyId, animals: [] };
   for (const animal of data.animals) {
     if (!isObject(animal) || !isCount(animal.id) || !isAnimalKind(animal.kind)) return null;
     basics.animals.push({ id: animal.id, kind: animal.kind });
   }
   if (data.mode === 'impostor') return parseImpostor(data, basics);
-  return data.mode === 'petryk' ? parsePetryk(data, basics) : null;
+  if (data.mode === 'petryk') return parsePetryk(data, basics);
+  return data.mode === 'hide' ? parseHide(data, basics) : null;
 }
 
 function parseImpostor({ out, winner, reveal }: Data, basics: RoundBasics): RoundInfo | null {
@@ -168,6 +170,19 @@ function parseStamina(data: unknown): Stamina | null | undefined {
   if (!isObject(data) || !isCount(data.left) || data.left > FULL) return undefined;
   if (typeof data.tired !== 'boolean' || !isNumber(data.runTime) || data.runTime <= 0) return undefined;
   return { left: data.left, tired: data.tired, runTime: data.runTime };
+}
+
+function parseHide({ seeker, timeLeft, found, caught, hidden, outside, placed, names, result }: Data, basics: RoundBasics): RoundInfo | null {
+  if (!isCount(seeker) || !isCount(timeLeft) || !isCount(caught) || !isCount(hidden) || typeof placed !== 'boolean') return null;
+  if (outside !== null && !isCount(outside)) return null;
+  if (result !== null && !isOneOf<HideResult>(['found', 'time', 'left'], result)) return null;
+  if (!isList(found) || !found.every(isCount) || !isList(names)) return null;
+  const parsed: HideInfo = { mode: 'hide', ...basics, seeker, timeLeft, found, caught, hidden, outside, placed, names: [], result };
+  for (const entry of names) {
+    if (!isObject(entry) || !isCount(entry.player) || !isCount(entry.body)) return null;
+    parsed.names.push({ player: entry.player, body: entry.body });
+  }
+  return parsed;
 }
 
 function parsePigeon(data: unknown): PigeonEntry | null {

@@ -5,7 +5,9 @@ import { GuestRoom, JoinError } from '../src/net/guestRoom';
 import { HostRoom } from '../src/net/hostRoom';
 import { PROTOCOL_VERSION, packPigeon, parseClientMessage, parseHostMessage } from '../src/net/protocol';
 import { SILENCE_LIMIT, type Channel } from '../src/net/room';
+import { hideHouse } from '../src/maps/hideHouse';
 import { orchardLayout } from '../src/maps/orchard';
+import { HIDE_TIME, SEEK_TIME, type HideInfo, type HideRound } from '../src/sim/hide';
 import type { ImpostorInfo, ImpostorRound } from '../src/sim/impostor';
 import { MAX_PLAYERS } from '../src/sim/lobby';
 import type { PetrykInfo } from '../src/sim/petryk';
@@ -77,7 +79,175 @@ function run(seconds: number, players: [HostRoom | GuestRoom, PigeonInput][]): v
   }
 }
 
+/** Een ronde Hide & seek met deze gasten. Iedereen staat nog op het kleed. */
+async function hideAndSeek(seed: number, ...names: string[]) {
+  channels = [];
+  FakeChannel.time = 0;
+  vi.spyOn(Math, 'random').mockImplementation(seeded(seed));
+  const host = new HostRoom(garden, 'Host', 'frog');
+  const visits = [];
+  for (const name of names) visits.push(await visit(host, name));
+  const guests = visits.map(({ guest }) => guest);
+  host.setMode('hide');
+  deliver();
+  const rooms: (HostRoom | GuestRoom)[] = [host, ...guests];
+  for (const room of rooms) room.setReady(true);
+  const still = rooms.map((room): [HostRoom | GuestRoom, PigeonInput] => [room, NO_INPUT]);
+  run(5.3, still);
+  const game = () => (host as unknown as { game: HideRound }).game;
+  const seeker = rooms.find((room) => room.selfId === game().seeker)!;
+  return { host, guests, visits, rooms, still, game, seeker, hiders: rooms.filter((room) => room !== seeker) };
+}
+const hideInfo = (room: HostRoom | GuestRoom) => room.round as HideInfo;
+
 const reasonOf = (promise: Promise<unknown>) => promise.then(() => 'binnen', (e: JoinError) => e.reason);
+
+describe('Hide & seek met host en gasten', () => {
+  type HideGame = Awaited<ReturnType<typeof hideAndSeek>>;
+  /** Een ronde waarin de host zoekt, of juist een gast. */
+  async function withSeeker(isHost: boolean): Promise<HideGame> {
+    for (let seed = 1; seed < 60; seed++) {
+      const round = await hideAndSeek(seed, 'Sander', 'Lotte');
+      if (round.seeker.isHost === isHost) return round;
+      vi.restoreAllMocks();
+    }
+    throw new Error('geen passende ronde gevonden');
+  }
+  const SEEKERS = [['de host', true], ['een gast', false]] as const;
+
+  it('begint op het kleed, zonder schuur, en iedereen kent dezelfde zoeker', async () => {
+    const { rooms, game, seeker } = await hideAndSeek(3, 'Sander', 'Lotte');
+    for (const room of rooms) {
+      expect(room.map).toBe(hideHouse);
+      expect(hideInfo(room)).toMatchObject({ mode: 'hide', phase: 'hiding', seeker: seeker.selfId, bodyId: game().bodyOf(room.selfId)!.id });
+    }
+  });
+
+  it.each(SEEKERS)('stuurt de zoeker tijdens het verstoppen geen enkele plek van een ander (%s zoekt)', async (_, isHost) => {
+    const { seeker, hiders, still, visits, guests } = await withSeeker(isHost);
+    const heard: string[] = [];
+    const index = guests.indexOf(seeker as GuestRoom);
+    if (index >= 0) {
+      const { guestSide } = visits[index]!;
+      const receive = guestSide.onMessage!;
+      guestSide.onMessage = (message) => {
+        heard.push(JSON.stringify(message));
+        receive(message);
+      };
+    }
+    run(3, still.map(([room, input]) => [room, hiders.includes(room) ? { ...input, moveX: 1, yaw: -Math.PI / 2 } : input]));
+    expect(seeker.poses(FakeChannel.time, 1).map(({ id }) => id)).toEqual([seeker.bodyId]);
+    expect(hideInfo(seeker).names).toEqual([]);
+    for (const hider of hiders) {
+      expect(hider.poses(FakeChannel.time, 1)).toHaveLength(3);
+      for (const text of heard.filter((message) => message.includes('"positions"'))) expect(text).not.toContain(`"id":${hider.bodyId}`);
+    }
+    if (index >= 0) expect(heard.some((message) => message.includes('"positions"'))).toBe(true);
+  });
+
+  it.each(SEEKERS)('laat de zoeker pas na het verstoppen los, en dan ziet die de anderen weer (%s zoekt)', async (_, isHost) => {
+    const { seeker, hiders, still, game } = await withSeeker(isHost);
+    const push = still.map(([room, input]): [HostRoom | GuestRoom, PigeonInput] => [room, room === seeker ? { ...input, moveX: 1, yaw: -Math.PI / 2 } : input]);
+    const x = () => game().bodyOf(seeker.selfId)!.state.x;
+    const before = x();
+    run(5, push);
+    expect(x()).toBe(before);
+    run(HIDE_TIME - 5, push);
+    expect(hideInfo(seeker).phase).toBe('playing');
+    run(1.5, push);
+    expect(x()).toBeGreaterThan(before + 1.5);
+    expect(seeker.poses(FakeChannel.time, 1)).toHaveLength(3);
+    const self = seeker.poses(FakeChannel.time, 1).find(({ id }) => id === seeker.bodyId)!;
+    expect(Math.abs(self.x - x())).toBeLessThan(0.1);
+    // De anderen stonden nog op het kleed en zitten nu allemaal in het huis.
+    for (const hider of hiders) {
+      expect(hideInfo(hider).placed).toBe(true);
+      expect(hider.poses(FakeChannel.time, 1).find(({ id }) => id === hider.bodyId)!.x).toBeGreaterThan(6.2);
+    }
+  });
+
+  it('een verstopper loopt gewoon door als het zoeken begint', async () => {
+    const { hiders, still, game } = await hideAndSeek(3, 'Sander', 'Lotte');
+    const guest = hiders.find((room) => !room.isHost)!;
+    const body = game().bodyOf(guest.selfId)!;
+    body.state = { ...body.state, x: 7.2, z: 0.3, y: 0 };
+    run(HIDE_TIME - 6, still);
+    const walk = still.map(([room, input]): [HostRoom | GuestRoom, PigeonInput] => [room, room === guest ? { ...input, moveX: 0.12 } : input]);
+    let last = guest.poses(FakeChannel.time, 1).find(({ id }) => id === guest.bodyId)!.x;
+    for (let i = 0; i < 8 / STEP; i++) {
+      run(STEP, walk);
+      const { x } = guest.poses(FakeChannel.time, 1).find(({ id }) => id === guest.bodyId)!;
+      expect(x).toBeGreaterThan(last - 0.01);
+      expect(x).toBeLessThan(last + 0.05);
+      last = x;
+    }
+    expect(hideInfo(guest).phase).toBe('playing');
+  });
+
+  it.each(SEEKERS)('speelt een hele ronde uit, en host en gasten zien dezelfde uitslag (%s zoekt)', async (_, isHost) => {
+    const { seeker, hiders, still, game, rooms, host } = await withSeeker(isHost);
+    run(HIDE_TIME, still);
+    for (const hider of hiders) {
+      const place = game().bodyOf(hider.selfId)!.state;
+      const body = game().bodyOf(seeker.selfId)!;
+      body.state = { ...body.state, x: place.x, y: place.y, z: place.z, vx: 0, vz: 0, vy: 0, peckLeft: 0 };
+      run(0.5, still.map(([room, input], i) => [room, room === seeker ? { ...input, peck: true } : still[i]![1]]));
+    }
+    run(0.3, still);
+    for (const room of rooms) expect(hideInfo(room)).toMatchObject({ phase: 'over', result: 'found', hidden: 0, caught: 2, names: expect.any(Array) });
+    expect(hideInfo(seeker).names).toHaveLength(3);
+    host.backToGarden();
+    deliver();
+    for (const room of rooms) expect(room.map).toBe(garden);
+    for (const room of rooms) expect(room.round).toBeNull();
+  }, 20000);
+
+  it('stopt netjes als de zoeker weggaat, en telt een vertrokken verstopper niet mee', async () => {
+    const { seeker, hiders, still, game } = await withSeeker(false);
+    run(HIDE_TIME + 1, still);
+    const guest = hiders.find((room) => !room.isHost)!;
+    guest.leave();
+    run(0.3, still.filter(([room]) => room !== guest));
+    expect(hideInfo(seeker)).toMatchObject({ phase: 'playing', hidden: 1 });
+    expect(game().bodies).toHaveLength(2);
+    seeker.leave();
+    run(0.3, still.filter(([room]) => room.isHost));
+    expect(hideInfo(hiders.find((room) => room.isHost)!)).toMatchObject({ phase: 'over', result: 'left' });
+  });
+
+  it('wisselt de volgende ronde van zoeker', async () => {
+    const { host, rooms, still, seeker } = await hideAndSeek(3, 'Sander');
+    let last = seeker.selfId;
+    for (let i = 0; i < 4; i++) {
+      host.backToGarden();
+      deliver();
+      for (const room of rooms) room.setReady(true);
+      run(5.3, still);
+      expect(hideInfo(host).seeker).not.toBe(last);
+      last = hideInfo(host).seeker;
+    }
+  });
+
+  it('laat de verstoppers winnen als de tijd op is', async () => {
+    const { host, guests, still, game } = await hideAndSeek(3, 'Sander');
+    run(HIDE_TIME, still);
+    (game() as unknown as { timeLeft: number }).timeLeft = 1;
+    expect(SEEK_TIME).toBe(180);
+    run(1.3, still);
+    for (const room of [host, ...guests]) expect(hideInfo(room)).toMatchObject({ phase: 'over', result: 'time', hidden: 1, caught: 0 });
+  });
+
+  it('keurt een kapot bericht over de ronde af', () => {
+    const round = {
+      mode: 'hide', phase: 'hiding', bodyId: 1000, animals: [{ id: 1000, kind: 'frog' }], seeker: 0, timeLeft: 12, found: [], caught: 0, hidden: 2,
+      outside: null, placed: false, names: [{ player: 1, body: 1000 }], result: null,
+    };
+    expect(parseHostMessage({ type: 'round', round })).toEqual({ type: 'round', round });
+    for (const wrong of [{ seeker: -1 }, { timeLeft: 'lang' }, { found: ['x'] }, { hidden: null }, { outside: 'ja' }, { placed: 1 }, { names: [{ player: 1 }] }, { result: 'feest' }, { caught: 0.5 }]) {
+      expect(parseHostMessage({ type: 'round', round: { ...round, ...wrong } }), JSON.stringify(wrong)).toBeNull();
+    }
+  });
+});
 
 describe('samen in een tuin', () => {
   it('laat beide spelers elkaar zien', async () => {
