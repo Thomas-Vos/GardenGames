@@ -85,11 +85,14 @@ export class ImpostorRound extends Round {
     const pecks = body.state.pecks;
     // Vlak bij zijn doel blijft hij staan, anders loopt hij er dwars doorheen.
     const close = distance < BITE_REACH * 0.85;
-    body.state = stepPigeon(
-      body.state,
+    // Een boos dier wordt niet moe. Zijn eigen balkje staat zolang stil.
+    const { stamina } = body.state;
+    const next = stepPigeon(
+      { ...body.state, stamina: null },
       { ...input, ...(close ? { moveX: 0, moveZ: 0 } : {}), peck: near && rage.pause <= 0 },
       this.map,
     );
+    body.state = { ...next, stamina };
     if (body.state.pecks === pecks) return;
     rage.pause = BITE_PAUSE;
     body.attacks++;

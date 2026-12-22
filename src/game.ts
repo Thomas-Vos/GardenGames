@@ -256,6 +256,7 @@ export class Game {
 
     this.ui.setPrompt(this.nearby(self));
     this.ui.setHint(!this.controls.locked && !this.ui.openPanel && round?.phase !== 'shed');
+    this.ui.setStamina(round?.phase === 'playing' && isControlling(round, selfId) ? this.room.stamina : null);
     this.ui.setSlow(isControlling(round, selfId) && self.slow);
     const ear = { body: self, camera: this.view.viewpoint, reach: round ? HEARING.round : HEARING.garden };
     this.gardenSounds.update(animals, self.id, ear, map, dt);

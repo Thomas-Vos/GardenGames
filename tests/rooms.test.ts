@@ -10,6 +10,7 @@ import type { ImpostorInfo, ImpostorRound } from '../src/sim/impostor';
 import { MAX_PLAYERS } from '../src/sim/lobby';
 import type { PetrykInfo } from '../src/sim/petryk';
 import { CARRY_PACE, JUMP_HEIGHT, NO_INPUT, RUN_SPEED, STEP, WALK_SPEED, spawnPigeon, type PigeonInput } from '../src/sim/pigeon';
+import { FULL, freshStamina } from '../src/sim/stamina';
 import { seeded } from './seeded';
 
 /** Een nagebootste lijn. Berichten komen pas aan bij `deliver`, zoals op een echt netwerk. */
@@ -401,6 +402,106 @@ describe('ronde Impostor Finder', () => {
   });
 });
 
+describe('stamina tussen host en gast', () => {
+  /** Een vrije plek waar je rondjes kunt rennen. */
+  const PLACE = { x: 3, z: 0 };
+  const lap = (i: number, sprint = true): PigeonInput => ({ ...NO_INPUT, moveX: Math.cos(i * STEP * 3), moveZ: Math.sin(i * STEP * 3), sprint });
+
+  async function playing() {
+    vi.spyOn(Math, 'random').mockImplementation(seeded(3));
+    const host = new HostRoom(garden, 'Thomas', 'frog');
+    const visitor = await visit(host, 'Sander');
+    const { guest } = visitor;
+    expect([host.stamina, guest.stamina]).toEqual([null, null]);
+    host.setReady(true);
+    guest.setReady(true);
+    run(5.5, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    for (let i = 0; i < 30 && guest.round!.phase !== 'playing'; i++) run(1, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    const { game } = host as unknown as { game: ImpostorRound };
+    const bodies = [game.bodyOf(0)!, game.bodyOf(1)!] as const;
+    bodies.forEach((body, i) => {
+      const [x, z] = [PLACE.x - i * 6, PLACE.z];
+      body.state = { ...body.state, x, z, y: game.map.terrain(x, z), vx: 0, vz: 0, vy: 0, stamina: freshStamina() };
+    });
+    run(1, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    return { ...visitor, host, game, bodies };
+  }
+
+  it.each([0, 0.15])('rekent op beide schermen precies hetzelfde, zonder schok bij leegraken (%d s vertraging)', async (delay) => {
+    const { host, guest, bodies } = await playing();
+    FakeChannel.delay = delay;
+    const own = () => guest.poses(FakeChannel.time, 1).find((p) => p.id === guest.bodyId)!;
+    const mine: string[] = [];
+    const theirs: string[] = [];
+    let last = own();
+    let emptied = false;
+    for (let i = 0; i < 12 / STEP; i++) {
+      run(STEP, [[host, NO_INPUT], [guest, { ...lap(i), jump: i % 97 === 50 }]]);
+      const pose = own();
+      const moved = Math.hypot(pose.x - last.x, pose.z - last.z);
+      expect(moved).toBeLessThan(RUN_SPEED * STEP * 1.05);
+      if (i > 15) expect(moved).toBeGreaterThan(WALK_SPEED * STEP * 0.9);
+      last = pose;
+      mine.push(JSON.stringify(guest.stamina));
+      theirs.push(JSON.stringify(bodies[1].state.stamina));
+      emptied ||= guest.stamina!.tired;
+    }
+    expect(emptied).toBe(true);
+    // De host loopt een vast aantal stappen achter, en verder is elk getal gelijk.
+    const emptyAt = (list: string[]) => list.findIndex((value) => value.includes('true'));
+    const lag = emptyAt(theirs) - emptyAt(mine);
+    expect(lag * STEP).toBeLessThan(delay + 0.1);
+    expect(theirs.slice(lag + 60)).toEqual(mine.slice(60, mine.length - lag));
+    run(1.5, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    expect(own().x).toBeCloseTo(bodies[1].state.x, 2);
+    expect(own().z).toBeCloseTo(bodies[1].state.z, 2);
+  }, 20000);
+
+  it('vertelt een speler alleen zijn eigen stamina', async () => {
+    const { host, guest, hostSide, bodies } = await playing();
+    const sent: { type: string; stamina?: unknown; pigeons?: object[] }[] = [];
+    const send = hostSide.send.bind(hostSide);
+    hostSide.send = (message) => { sent.push(structuredClone(message) as never); send(message); };
+    for (let i = 0; i < 6 / STEP; i++) run(STEP, [[host, lap(i)], [guest, NO_INPUT]]);
+    expect(bodies[0].state.stamina!.left).toBeLessThan(FULL);
+    const positions = sent.filter((m) => m.type === 'positions');
+    expect(positions.length).toBeGreaterThan(50);
+    // De host rent zich moe, maar de gast hoort alleen dat hij zelf uitgerust is.
+    for (const { stamina, pigeons } of positions) {
+      expect(stamina).toEqual(freshStamina());
+      expect(JSON.stringify(pigeons)).not.toMatch(/stamina|tired|runTime/);
+    }
+    for (const pose of guest.poses(FakeChannel.time, 1)) expect(pose).not.toHaveProperty('stamina');
+  });
+
+  it('laat een gast niet langer rennen door extra of verzonnen invoer te sturen', async () => {
+    const { host, guestSide, game, bodies } = await playing();
+    let seq = 100000;
+    let ran = 0;
+    for (let i = 0; i < 5.5 / STEP; i++) {
+      for (let j = 0; j < 4; j++) guestSide.send({ type: 'input', seq: ++seq, input: { ...lap(i), stamina: freshStamina() }, stamina: freshStamina() });
+      run(STEP, [[host, NO_INPUT]]);
+      if (Math.hypot(bodies[1].state.vx, bodies[1].state.vz) > WALK_SPEED + 0.3) ran += STEP;
+    }
+    expect(game.phase).toBe('playing');
+    expect(bodies[1].state.stamina!.tired).toBe(true);
+    expect(ran).toBeLessThan(5.2);
+  });
+
+  it('is in de lobbytuin onbeperkt, ook na een ronde', async () => {
+    const { host, guest } = await playing();
+    expect(host.stamina).not.toBeNull();
+    expect(guest.stamina).not.toBeNull();
+    host.backToGarden();
+    run(0.5, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    for (let i = 0; i < 8 / STEP; i++) run(STEP, [[host, lap(i)], [guest, lap(i)]]);
+    for (const room of [host, guest]) {
+      expect(room.stamina).toBeNull();
+      expect(Math.abs(room.poses(FakeChannel.time, 1).find((p) => p.id === room.bodyId)!.speed)).toBeGreaterThan(WALK_SPEED + 0.5);
+    }
+  });
+});
+
 describe('gamemode kiezen', () => {
   it('kan alleen de host, en iedereen ziet de keuze', async () => {
     const host = new HostRoom(garden, 'Thomas');
@@ -607,8 +708,10 @@ describe('berichten controleren', () => {
 
   it.each([
     { type: 'error', reason: 'verzonnen' },
-    { type: 'positions', ack: 0, pigeons: [{ id: 1 }] },
-    ...[-1, 0.5, '1', undefined].map((life) => ({ type: 'positions', ack: 0, pigeons: [{ ...packPigeon(1, spawnPigeon(garden, 1)), life }] })),
+    { type: 'positions', ack: 0, stamina: null, pigeons: [{ id: 1 }] },
+    ...[undefined, 3, {}, { ...freshStamina(), left: -1 }, { ...freshStamina(), left: FULL + 1 }, { ...freshStamina(), left: 0.5 }, { ...freshStamina(), tired: 1 }, { ...freshStamina(), runTime: 0 }]
+      .map((stamina) => ({ type: 'positions', ack: 0, stamina, pigeons: [] })),
+    ...[-1, 0.5, '1', undefined].map((life) => ({ type: 'positions', ack: 0, stamina: null, pigeons: [{ ...packPigeon(1, spawnPigeon(garden, 1)), life }] })),
     { type: 'lobby', lobby: { hostId: 0, phase: 'feest', mode: 'petryk', countdown: 0, players: [] } },
     { type: 'lobby', lobby: { hostId: 0, phase: 'garden', mode: 'schaken', countdown: 0, players: [] } },
     { type: 'lobby', lobby: { hostId: 0, phase: 'garden', countdown: 0, players: [] } },

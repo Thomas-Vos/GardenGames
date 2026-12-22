@@ -62,6 +62,10 @@ export class HostRoom implements Room {
     return this.game?.map ?? this.garden;
   }
 
+  get stamina() {
+    return this.current.stamina;
+  }
+
   get bodyId(): number {
     return this.game?.bodyOf(HOST_ID)?.id ?? HOST_ID;
   }
@@ -252,7 +256,9 @@ export class HostRoom implements Room {
       ?? this.visitors.all.map(({ id, state, attacks }) => ({ ...FINE, id, state, attacks }));
     this.buffer.push(this.now, animals.filter(({ id }) => id !== this.bodyId).map((animal) => toPose(animal.id, animal.state, animal)));
     const pigeons = animals.map((animal) => packPigeon(animal.id, animal.state, animal));
-    for (const { channel, ack } of this.guests.values()) send(channel, { type: 'positions', ack, pigeons });
+    for (const [id, { channel, ack }] of this.guests) {
+      send(channel, { type: 'positions', ack, stamina: this.game?.bodyOf(id)?.state.stamina ?? null, pigeons });
+    }
   }
 }
 

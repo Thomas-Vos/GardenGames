@@ -5,9 +5,10 @@ import { isGameMode, type RoundInfo } from '../sim/modes';
 import type { PetrykInfo } from '../sim/petryk';
 import type { PigeonInput, PigeonState } from '../sim/pigeon';
 import type { RoundBasics, RoundPhase } from '../sim/round';
+import { FULL, type Stamina } from '../sim/stamina';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 16;
+export const PROTOCOL_VERSION = 17;
 
 /** Redenen die de host kan geven om je niet (meer) toe te laten. */
 export const HOST_REASONS = ['version', 'full', 'started', 'host-away', 'host-stopped'] as const;
@@ -25,8 +26,11 @@ export type HostMessage =
   | { type: 'lobby'; lobby: LobbyState }
   /** Persoonlijk: elke speler hoort alleen welk dier hij zelf is. */
   | { type: 'round'; round: RoundInfo }
-  /** `ack` is het laatste invoernummer van de ontvanger dat de host verwerkt heeft. */
-  | { type: 'positions'; ack: number; pigeons: PigeonEntry[] }
+  /**
+   * `ack` is het laatste invoernummer van de ontvanger dat de host verwerkt heeft. `stamina` is alleen
+   * die van de ontvanger zelf: hoe moe een ander is, zou verraden wie een speler is.
+   */
+  | { type: 'positions'; ack: number; stamina: Stamina | null; pigeons: PigeonEntry[] }
   | { type: 'error'; reason: HostReason };
 
 /** Wat er in een ronde nog meer aan een dier te zien is. */
@@ -38,7 +42,7 @@ export interface Condition {
 
 export const FINE: Condition = { attacks: 0, angry: false, dead: false };
 
-export interface PigeonEntry extends PigeonState, Condition {
+export interface PigeonEntry extends Omit<PigeonState, 'stamina'>, Condition {
   id: number;
 }
 
@@ -94,8 +98,9 @@ export function parseHostMessage(data: unknown): HostMessage | null {
     }
     case 'positions': {
       if (!isCount(data.ack) || !Array.isArray(data.pigeons) || data.pigeons.length > 200) return null;
+      const stamina = parseStamina(data.stamina);
       const pigeons = data.pigeons.map(parsePigeon);
-      return pigeons.every((p) => p !== null) ? { type: 'positions', ack: data.ack, pigeons } : null;
+      return stamina !== undefined && pigeons.every((p) => p !== null) ? { type: 'positions', ack: data.ack, stamina, pigeons } : null;
     }
     case 'error':
       return isOneOf(HOST_REASONS, data.reason) ? { type: 'error', reason: data.reason } : null;
@@ -155,6 +160,14 @@ function parsePetryk({ timeLeft, scores, holder, leaf, callLeft, winners }: Data
     parsed.scores.push({ player: score.player, body: score.body, points: score.points, visits: score.visits });
   }
   return parsed;
+}
+
+/** Null is een geldig antwoord: onbeperkt rennen. Bij onzin komt er undefined uit. */
+function parseStamina(data: unknown): Stamina | null | undefined {
+  if (data === null) return null;
+  if (!isObject(data) || !isCount(data.left) || data.left > FULL) return undefined;
+  if (typeof data.tired !== 'boolean' || !isNumber(data.runTime) || data.runTime <= 0) return undefined;
+  return { left: data.left, tired: data.tired, runTime: data.runTime };
 }
 
 function parsePigeon(data: unknown): PigeonEntry | null {

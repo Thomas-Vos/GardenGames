@@ -11,6 +11,8 @@ import { CODE_LENGTH } from '../net/code';
 import { el, setText } from './dom';
 import { PetrykHud, ranking, type Directions } from './petrykHud';
 import { rules } from './rules';
+import { StaminaBar } from './staminaBar';
+import type { Stamina } from '../sim/stamina';
 
 export type PanelId = 'welcome' | 'menu' | 'sign' | 'mode' | 'rules' | 'animal' | 'settings' | 'over';
 
@@ -90,6 +92,7 @@ export class Ui {
   /** Dekt alles af zolang iedereen in de donkere schuur staat. */
   private readonly shed = el('div', { className: 'shed', hidden: true });
   private readonly slow = el('p', { className: 'slow', hidden: true }, 'Au! Je bent even trager');
+  private readonly stamina = new StaminaBar();
   private readonly petryk = new PetrykHud();
   private readonly labels = new Map<string, HTMLElement>();
   private readonly labelLayer = el('div', { className: 'labels' });
@@ -106,7 +109,7 @@ export class Ui {
     root.append(
       this.labelLayer,
       el('section', { className: 'corner' }, this.codeLine, this.ownerLine, this.players),
-      this.prompt, this.hint, this.slow, this.petryk.root, this.rush, this.countdown, this.shed, this.toasts, this.dialog,
+      this.prompt, this.hint, this.stamina.root, this.slow, this.petryk.root, this.rush, this.countdown, this.shed, this.toasts, this.dialog,
     );
     this.dialog.addEventListener('cancel', (event) => {
       event.preventDefault();
@@ -189,6 +192,10 @@ export class Ui {
 
   setHint(visible: boolean): void {
     this.hint.hidden = !visible;
+  }
+
+  setStamina(stamina: Stamina | null): void {
+    this.stamina.update(stamina);
   }
 
   setSlow(slow: boolean): void {

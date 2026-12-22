@@ -1,5 +1,6 @@
 import type { Collider, GameMap } from '../maps/types';
 import { isOver, toLocal, toWorld } from './shape';
+import { canRun, stepStamina, type Stamina } from './stamina';
 
 /** Het spel rekent in vaste stapjes, zodat host en spelers op hetzelfde uitkomen. */
 export const STEP = 1 / 30;
@@ -30,6 +31,8 @@ const GROUND_MARGIN = 0.001;
 
 const ACCELERATION = 12;
 const TURN_SPEED = 11;
+/** Zoveel sneller dan lopen telt nog als rennen. Ruim genoeg voor de afronding op het netwerk. */
+const COASTING = 0.05;
 
 export interface PigeonInput {
   /** Looprichting in de wereld, niet vanuit de camera. Lengte is hooguit 1. */
@@ -63,6 +66,8 @@ export interface PigeonState {
   carries: boolean;
   /** Hoe vaak het dier na een aanval opnieuw begonnen is. Aan een ander getal zie je dat het niet gelopen heeft, maar ergens anders staat. */
   life: number;
+  /** Hoe lang het dier nog kan rennen. Null is onbeperkt. Alleen de host en de speler zelf weten dit. */
+  stamina: Stamina | null;
 }
 
 export const NO_INPUT: PigeonInput = { moveX: 0, moveZ: 0, yaw: 0, peck: false, jump: false, sprint: false };
@@ -90,7 +95,12 @@ export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap)
   }
 
   const slowLeft = Math.max(0, state.slowLeft - STEP);
-  const pace = (input.sprint ? RUN_SPEED : WALK_SPEED) * (slowLeft > 0 ? SLOW_PACE : 1) * (state.carries ? CARRY_PACE : 1);
+  const moves = length > 0;
+  const runs = input.sprint && moves && canRun(state.stamina);
+  // Uitrennen kost ook kracht. Anders loont het om Shift heel snel los en weer in te drukken.
+  const fast = runs || Math.hypot(state.vx, state.vz) > WALK_SPEED + COASTING;
+  const stamina = stepStamina(state.stamina, fast ? 'running' : moves ? 'walking' : 'standing', jumps);
+  const pace = (runs ? RUN_SPEED : WALK_SPEED) * (slowLeft > 0 ? SLOW_PACE : 1) * (state.carries ? CARRY_PACE : 1);
   const maxChange = ACCELERATION * STEP;
   const dvx = moveX * pace - state.vx;
   const dvz = moveZ * pace - state.vz;
@@ -129,7 +139,7 @@ export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap)
     vy = 0;
   }
 
-  return { x, z, y, yaw, vx, vz, vy, peckLeft, pecks, slowLeft, carries: state.carries, life: state.life };
+  return { x, z, y, yaw, vx, vz, vy, peckLeft, pecks, slowLeft, carries: state.carries, life: state.life, stamina };
 }
 
 export function spawnPigeon(map: GameMap, index: number): PigeonState {
@@ -150,6 +160,7 @@ export function spawnPigeon(map: GameMap, index: number): PigeonState {
     slowLeft: 0,
     carries: false,
     life: 0,
+    stamina: null,
   };
 }
 

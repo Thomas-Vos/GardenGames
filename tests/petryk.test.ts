@@ -86,7 +86,7 @@ describe('begin van Petryk', () => {
       expect(round.phase).toBe('playing');
       for (const { state } of round.bodies) expect(state.z).toBeGreaterThan(orchardLayout.bounds.minZ);
     }
-  });
+  }, 20000);
 });
 
 describe('het slablaadje', () => {

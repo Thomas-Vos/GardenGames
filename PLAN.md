@@ -138,23 +138,29 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 - **Einde:** de ronde duurt 5 minuten, vanaf het moment dat je zelf bestuurt. De meeste punten wint. Bij een gelijke stand zijn er meer winnaars; heeft niemand punten, dan wint niemand. De knop terug naar de tuin verschijnt 5 seconden na het einde, zodat iedereen de eindstand ziet.
 - **Alleen oefenen:** ben je de enige speler, dan duurt de oefenronde ook 5 minuten.
 
-## Voorstel: stamina bij het rennen
-Dit is een voorstel en zit nog niet in het spel. Nu kun je onbeperkt rennen.
+## Stamina bij het rennen
+Dit zit in Impostor Finder en Petryk. Voor de andere gamemodes is het nog een voorstel.
 
 **De basis, voor elke gamemode**
-- Je hebt een balkje onder in beeld. Alleen jij ziet je eigen balkje.
+- Je hebt een balkje onder in beeld. Alleen jij ziet je eigen balkje. Je ziet het alleen als je zelf loopt, dus niet in de lobbytuin, in de schuur, na afloop of als je meekijkt.
 - Een vol balkje is genoeg voor 5 seconden rennen. Een sprong kost evenveel als een halve seconde rennen.
 - Loop je, dan is een leeg balkje na 8 seconden weer vol. Sta je stil, dan na 5 seconden.
-- Is het balkje helemaal leeg, dan kun je pas weer rennen als het voor een derde vol is. Lopen kan altijd.
+- Is het balkje helemaal leeg, dan kun je pas weer rennen als het voor een derde vol is. Het balkje wordt dan rood, met een streepje op een derde. Lopen en springen kan altijd.
 - Elk dier heeft evenveel stamina, zodat je dierkeuze geen voordeel geeft.
+- Iedereen begint een ronde met een vol balkje.
 - In de lobbytuin ren je onbeperkt.
 
-**Per gamemode**
+**Per gamemode, zit in het spel**
+
+| Gamemode | Regels | Waarom |
+|---|---|---|
+| **Impostor Finder** | De basis. AI-dieren hebben dezelfde stamina, en ook aan het dier zelf zie je niet dat het moe is. Een boos AI-dier wordt niet moe | Anders verraadt rennen wie een speler is. Met een vol balkje ontsnap je meestal net aan een boos dier; heb je al een paar seconden gerend, dan bijna nooit |
+| **Petryk** | Met het slablaadje is je balkje na 4 seconden rennen leeg in plaats van 5. Wie het blaadje afpakt, krijgt meteen een half balkje erbij | De drager moet slim lopen in plaats van blijven rennen, en wie net afpakt heeft een kans om weg te komen |
+
+**Per gamemode, nog een voorstel**
 
 | Gamemode | Voorstel | Waarom |
 |---|---|---|
-| **Impostor Finder** | De basis. AI-dieren hebben dezelfde stamina, en ook aan het dier zelf zie je niet dat het moe is. Een boos AI-dier wordt niet moe | Anders verraadt rennen wie een speler is. Met een vol balkje ontsnap je net aan een boos dier; heb je al gerend, dan niet |
-| **Petryk** | Met het slablaadje is je balkje na 4 seconden rennen leeg in plaats van 5. Wie het blaadje afpakt, krijgt meteen een half balkje erbij | De drager moet slim lopen in plaats van blijven rennen, en wie net afpakt heeft een kans om weg te komen |
 | **Deathmatch** | De basis. Een speler uitschakelen vult je balkje, en na terugkomen begin je vol | Beloont aanvallen en houdt het tempo hoog |
 | **Free for All** | De basis, maar het balkje vult half zo snel | Je hebt maar één leven, dus wegrennen moet een echte keuze zijn |
 | **Hide & seek** | De zoeker kan 7 seconden rennen, verstoppers 4 | Verstoppen moet beter werken dan wegrennen |

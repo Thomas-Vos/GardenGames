@@ -2,6 +2,7 @@ import { DEFAULT_ANIMAL, type AnimalKind } from '../sim/animals';
 import type { GameMap } from '../maps/types';
 import type { LobbyState } from '../sim/lobby';
 import type { GameMode, RoundInfo } from '../sim/modes';
+import type { Stamina } from '../sim/stamina';
 import { wrapAngle, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import { FINE, type Condition } from './protocol';
 
@@ -43,6 +44,8 @@ export interface Room {
   readonly round: RoundInfo | null;
   /** Waar je nu rondloopt: de tuin of de map van de ronde. */
   readonly map: GameMap;
+  /** Hoe lang jij nog kunt rennen, of null als dat onbeperkt is. */
+  readonly stamina: Stamina | null;
   /** Eén vaste stap van het spel. `now` is in seconden. */
   step(input: PigeonInput, now: number): void;
   /** Waar elke duif getekend moet worden. `alpha` is hoe ver we tussen twee stappen zitten. */
@@ -76,7 +79,7 @@ export function kindOf({ round, lobby }: Pick<Room, 'round' | 'lobby'>, id: numb
   return animal ?? DEFAULT_ANIMAL;
 }
 
-export function toPose(id: number, state: PigeonState, { attacks, angry, dead }: Condition = FINE): Pose {
+export function toPose(id: number, state: Omit<PigeonState, 'stamina'>, { attacks, angry, dead }: Condition = FINE): Pose {
   const { x, y, z, yaw, vx, vz, pecks, slowLeft, life, carries } = state;
   const speed = Math.hypot(vx, vz);
   const forward = -Math.sin(yaw) * vx - Math.cos(yaw) * vz;
