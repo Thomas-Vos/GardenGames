@@ -25,6 +25,8 @@ const HIDE_DISTANCE = 0.5;
 /** Zo lang duurt het voor het stof dicht genoeg is om het nieuwe dier neer te zetten. */
 const SWAP_TIME = 0.16;
 const GROW_TIME = 0.28;
+/** Zoveel seconden na het begin staat het nieuwe dier er helemaal. */
+export const CHANGE_TIME = SWAP_TIME + GROW_TIME;
 
 interface Animal {
   kind: AnimalKind;
@@ -226,6 +228,12 @@ export class SceneView {
     for (const { root } of [...this.animals.values()].map(({ model }) => model)) {
       root.visible = Math.hypot(position.x - root.position.x, position.y - root.position.y - 0.2, position.z - root.position.z) > HIDE_DISTANCE;
     }
+  }
+
+  /** Waar de camera staat en waar hij heen kijkt, ook om vanaf daar te luisteren. */
+  get viewpoint(): { x: number; y: number; z: number; yaw: number } {
+    const { x, y, z } = this.camera.position;
+    return { x, y, z, yaw: this.camera.rotation.y };
   }
 
   /** Kijkt iets wijder als je rent, wat sneller aanvoelt. Niet voor wie beweging in zijn systeem heeft uitgezet. */

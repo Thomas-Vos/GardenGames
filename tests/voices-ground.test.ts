@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { frog, hedgehog, rabbit } from '../src/audio/voices/ground';
-import type { Random, Render, Voice } from '../src/audio/voices/voice';
+import type { Render, Voice } from '../src/audio/voices/voice';
+import { seeded } from './seeded';
 
 const RATES = [44100, 48000];
 const SEEDS = Array.from({ length: 12 }, (_, i) => i * 977 + 1);
@@ -18,17 +19,6 @@ const SOUNDS = Object.entries(VOICES).flatMap(([animal, voice]) =>
     voice[kind].map((render, i) => ({ name: `${animal} ${kind} ${i + 1}`, render, longest: KINDS[kind] })),
   ),
 );
-
-/** Een vaste willekeurige reeks. */
-function seeded(seed: number): Random {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 const highest = (samples: Float32Array): number => samples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
 const loudness = (samples: Float32Array): number => Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length);

@@ -1,21 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { hen, pigeon, rooster } from '../src/audio/voices/birds';
-import type { Random, Render, Voice } from '../src/audio/voices/voice';
-
-/** Vaste willekeurige reeks, zodat elke test hetzelfde geluid hoort. */
-function seeded(seed: number): Random {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+import type { Render, Voice } from '../src/audio/voices/voice';
+import { seeded } from './seeded';
 
 const RATES = [44100, 48000];
 const SEEDS = [1, 2, 3, 4, 5];
-const KINDS = ['calls', 'eat', 'startle', 'step'] as const;
+const KINDS = ['calls', 'eat', 'startle', 'jump', 'step'] as const;
 const VOICES: Record<string, Voice> = {
   duif: pigeon,
   'bruine kip': hen('brown'),
@@ -72,7 +62,7 @@ describe.each(sounds)('$name', ({ kind, render }) => {
       expect(peakOf(samples.subarray(-edge))).toBeLessThan(0.02);
       expect(Math.abs(samples.reduce((sum, value) => sum + value, 0) / samples.length)).toBeLessThan(0.001);
       const seconds = samples.length / rate;
-      expect(seconds).toBeLessThanOrEqual({ calls: 4, eat: 0.35, startle: 1.2, step: 0.12 }[kind]);
+      expect(seconds).toBeLessThanOrEqual({ calls: 4, eat: 0.35, startle: 1.2, jump: 1, step: 0.12 }[kind]);
     }
   });
 

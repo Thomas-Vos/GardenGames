@@ -1,3 +1,4 @@
+import { Cavity, between, finish } from './synth';
 import type { Random, Render, Voice } from './voice';
 
 /** Een verloop als punten [moment van 0 tot 1, waarde], vloeiend verbonden. */
@@ -40,8 +41,6 @@ interface Gust {
 /** Zoveel punten achter elkaar houden de resonanties dezelfde stand. */
 const BLOCK = 32;
 
-const between = (random: Random, low: number, high: number): number => low + (high - low) * random();
-
 function at(curve: Curve, time: number): number {
   let i = 1;
   while (i < curve.length - 1 && time > curve[i]![0]) i++;
@@ -69,33 +68,6 @@ function wander(random: Random, rate: number): (seconds: number) => number {
     const x = seconds * rate - step;
     return from + (to - from) * x * x * (3 - 2 * x);
   };
-}
-
-/** Filter dat één holte laat meeklinken en tijdens het geluid kan bewegen. */
-class Cavity {
-  private low = 0;
-  private band = 0;
-  private a = 0;
-  private b = 0;
-  private damping = 1;
-
-  constructor(private readonly rate: number) {}
-
-  tune(hz: number, sharpness: number): void {
-    const g = Math.tan(Math.PI * Math.min(0.45, hz / this.rate));
-    this.damping = 1 / sharpness;
-    this.a = 1 / (1 + g * (g + this.damping));
-    this.b = g * this.a;
-  }
-
-  pass(input: number): number {
-    const high = input - this.low;
-    const band = this.a * this.band + this.b * high;
-    const low = this.low + (this.b / this.a) * band;
-    this.band = 2 * band - this.band;
-    this.low = 2 * low - this.low;
-    return band * this.damping;
-  }
 }
 
 function sing(out: Float32Array, rate: number, random: Random, note: Note): void {
@@ -182,21 +154,7 @@ function sound(peak: number, build: (random: Random) => { notes?: Note[]; gusts?
     for (const note of notes) sing(out, rate, random, note);
     for (const gust of gusts) blow(out, rate, random, gust);
 
-    const keep = Math.exp((-2 * Math.PI * 70) / rate);
-    let before = 0;
-    let level = 0;
-    let highest = 1e-9;
-    for (let i = 0; i < out.length; i++) {
-      const input = out[i]!;
-      level = keep * (level + input - before);
-      before = input;
-      const edge = Math.min(1, i / (0.0015 * rate), (out.length - 1 - i) / (0.008 * rate));
-      out[i] = level * edge;
-      highest = Math.max(highest, Math.abs(out[i]!));
-    }
-    const gain = (peak * between(random, 0.92, 1)) / highest;
-    for (let i = 0; i < out.length; i++) out[i]! *= gain;
-    return out;
+    return finish(out, rate, peak * between(random, 0.92, 1), 70, 0.0015, 0.008);
   };
 }
 
@@ -248,6 +206,10 @@ function flaps(random: Random, start: number, count: number, rate: number, gain:
   }
   return gusts;
 }
+
+/** Een gewone sprong: alleen de vleugels. */
+const wings = (weight: number): Render =>
+  sound(0.42, (random) => ({ gusts: flaps(random, 0, 4, between(random, 8.5, 10) / Math.sqrt(weight), 1, weight) }));
 
 // Een duif koert met dichte snavel. De opgeblazen krop laat vooral de grondtoon door.
 const CROP: readonly Resonance[] = [
@@ -314,16 +276,17 @@ const cooLow = sound(0.42, (random) => ({
   ],
 }));
 
-const pigeonFlight = (count: number, grunt: boolean): Render =>
-  sound(0.42, (random) => ({
-    gusts: flaps(random, 0, count, between(random, 8.5, 10), 1, 1),
-    notes: grunt ? [coo(random, 0.01, 0.13, [[0, 300], [0.3, 390], [1, 260]], [[0, 0], [0.2, 0.9], [1, 0]])] : [],
-  }));
+/** Schrikken: opvliegen met een kort kreuntje. */
+const flushed = sound(0.42, (random) => ({
+  gusts: flaps(random, 0, 5, between(random, 8.5, 10), 1, 1),
+  notes: [coo(random, 0.01, 0.13, [[0, 300], [0.3, 390], [1, 260]], [[0, 0], [0.2, 0.9], [1, 0]])],
+}));
 
 export const pigeon: Voice = {
   calls: [cooOnce, cooTwice, cooOnce, cooLow],
   eat: [peck(0.32, 0.85, 1), peck(0.32, 0.8, 2)],
-  startle: [pigeonFlight(4, false), pigeonFlight(5, true)],
+  startle: [flushed],
+  jump: [wings(1)],
   step: [footstep(0.22, 0.85), footstep(0.22, 0.95)],
   pause: [6, 16],
 };
@@ -452,6 +415,7 @@ export function hen(size: 'brown' | 'white' | 'black'): Voice {
     calls: [few, many, few, long, few, many, few, long, many, cackle(fowl)],
     eat: [peck(0.36, fowl.slow, 1), peck(0.36, fowl.slow, 2)],
     startle: [alarm(fowl, 3), alarm(fowl, 4)],
+    jump: [wings(1.3 * fowl.slow)],
     step: [footstep(0.23, 1.1 * fowl.slow), footstep(0.23, 1.2 * fowl.slow)],
     pause: [4, 12],
   };
@@ -486,6 +450,7 @@ export const rooster: Voice = {
   calls: [cockFew, cockMany, cockFew, cockMany, cockFew, cockMany, cockFew, crow],
   eat: [peck(0.38, 1.25, 1), peck(0.38, 1.3, 2)],
   startle: [alarm(COCK, 3), alarm(COCK, 4)],
+  jump: [wings(1.3 * COCK.slow)],
   step: [footstep(0.25, 1.45), footstep(0.25, 1.55)],
   pause: [5, 14],
 };

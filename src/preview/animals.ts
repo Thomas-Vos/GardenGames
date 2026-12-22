@@ -1,5 +1,8 @@
 // Bekijkpagina voor tijdens het bouwen: alle dieren lopen rond in de tuin.
 // Openen via /dieren.html. Deze pagina zit niet in de versie voor spelers.
+import { Sounds } from '../audio/sounds';
+import { VOICES } from '../audio/voices';
+import type { Moment } from '../audio/voices/recording';
 import { garden } from '../maps/garden';
 import { toPose } from '../net/room';
 import { SceneView } from '../render/scene';
@@ -9,6 +12,9 @@ import { NO_INPUT, STEP, stepPigeon, type PigeonInput, type PigeonState } from '
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = element<HTMLCanvasElement>('game');
 const view = new SceneView(canvas, garden);
+const sounds = new Sounds();
+/** Welke knop welk geluid laat horen. Elke klik geeft de volgende opname. */
+const SOUND_BUTTONS: Record<string, Moment> = { calls: 'calls', eat: 'eat', startle: 'startle', flutter: 'jump', step: 'step' };
 
 interface Walker {
   state: PigeonState;
@@ -35,7 +41,9 @@ let pitch = 0.22;
 
 function select(index: number): void {
   selected = (index + ANIMALS.length) % ANIMALS.length;
-  element('name').textContent = ANIMALS[selected]!.name;
+  const { kind, name } = ANIMALS[selected]!;
+  element('name').textContent = name;
+  for (const [id, moment] of Object.entries(SOUND_BUTTONS)) element<HTMLButtonElement>(id).disabled = VOICES[kind][moment].length === 0;
 }
 
 function think(walker: Walker): void {
@@ -65,6 +73,9 @@ element('pause').addEventListener('click', () => {
   element('pause').textContent = paused ? 'Laat lopen' : 'Stilstaan';
 });
 element('jump').addEventListener('click', () => (jump = true));
+for (const [id, moment] of Object.entries(SOUND_BUTTONS)) {
+  element(id).addEventListener('click', () => sounds.animals.sample(ANIMALS[selected]!.kind, moment));
+}
 canvas.addEventListener('pointermove', (event) => {
   if (!event.buttons) return;
   yaw -= event.movementX * 0.006;

@@ -1,17 +1,17 @@
-import type { Random, Render, Voice } from './voice';
+import { Cavity, between, finish } from './synth';
+import type { Random, Render, Samples, Voice } from './voice';
 
 /** Een waarde die verandert in de tijd, bijvoorbeeld een toonhoogte of sterkte. De tijd is in seconden. */
 type Curve = (time: number) => number;
 
 /** Een holte die een deel van het geluid versterkt, zoals een bek, neus of keelzak. */
-interface Cavity {
+interface Hollow {
   hz: number | Curve;
   /** Hoger is smaller en zingt langer na. */
   q: number;
   gain: number;
 }
 
-const between = (random: Random, low: number, high: number): number => low + random() * (high - low);
 const vary = (random: Random, value: number, part: number): number => value * between(random, 1 - part, 1 + part);
 const count = (random: Random, low: number, high: number): number => low + Math.floor(random() * (high - low + 1));
 const mix = (from: number, to: number, part: number): number => from + (to - from) * Math.min(1, Math.max(0, part));
@@ -36,7 +36,7 @@ function drift(random: Random, perSecond: number, amount: number): Curve {
 
 /** Eén geluid in opbouw: eerst lucht, pulsen en tikjes, en die klinken daarna door holtes. */
 class Sketch {
-  private readonly out: Float32Array;
+  private readonly out: Samples;
 
   constructor(
     private readonly rate: number,
@@ -103,7 +103,7 @@ class Sketch {
   }
 
   /** Laat een bron door holtes klinken en voegt het resultaat toe aan het geluid. Boven `dull` wordt de bron doffer. */
-  through(source: Float32Array, dull: number, cavities: readonly Cavity[]): void {
+  through(source: Float32Array, dull: number, cavities: readonly Hollow[]): void {
     const speed = 1 - Math.exp((-2 * Math.PI * dull) / this.rate);
     let first = 0;
     let second = 0;
@@ -113,45 +113,18 @@ class Sketch {
       source[i] = second;
     }
     for (const { hz, q, gain } of cavities) {
-      let low = 0;
-      let band = 0;
-      let g = 0;
-      let scale = 0;
+      const cavity = new Cavity(this.rate);
       for (let i = 0; i < source.length; i++) {
-        if (i % 16 === 0) {
-          const wanted = typeof hz === 'number' ? hz : hz(i / this.rate);
-          g = Math.tan((Math.PI * Math.min(wanted, this.rate * 0.42)) / this.rate);
-          scale = 1 / (1 + g * (g + 1 / q));
-        }
-        const input = source[i]! - low;
-        const v1 = scale * (band + g * input);
-        const v2 = low + g * v1;
-        band = 2 * v1 - band;
-        low = 2 * v2 - low;
-        this.out[i]! += (v1 / q) * gain;
+        if (i % 16 === 0) cavity.tune(typeof hz === 'number' ? hz : hz(i / this.rate), q);
+        this.out[i]! += cavity.pass(source[i]!) * gain;
       }
     }
   }
 
-  /** Haalt gerommel onder de `floor` weg, maakt begin en eind stil en zet de sterkte goed. */
-  finish(level: number, floor = 50): Float32Array {
+  /** Het geluid is klaar. Gerommel onder de `floor` gaat eruit en `level` is de sterkte. */
+  finish(level: number, floor = 50): Samples {
     const { out, rate } = this;
-    const keep = Math.exp((-2 * Math.PI * floor) / rate);
-    let before = 0;
-    let smooth = 0;
-    let peak = 1e-9;
-    const fadeIn = rate * 0.002;
-    const fadeOut = Math.min(rate * 0.03, out.length * 0.25);
-    for (let i = 0; i < out.length; i++) {
-      const now = out[i]!;
-      smooth = keep * (smooth + now - before);
-      before = now;
-      out[i] = smooth * Math.min(1, i / fadeIn) * Math.min(1, (out.length - 1 - i) / fadeOut);
-      peak = Math.max(peak, Math.abs(out[i]!));
-    }
-    const gain = vary(this.random, level, 0.08) / peak;
-    for (let i = 0; i < out.length; i++) out[i]! *= gain;
-    return out;
+    return finish(out, rate, vary(this.random, level, 0.08), floor, 0.002, Math.min(0.03, (out.length * 0.25) / rate));
   }
 
   private each(start: number, length: number, visit: (index: number, time: number) => void): void {
@@ -208,7 +181,7 @@ const rabbitGrunt = (pitch: number): Render => (rate, random) => {
     at += length + between(random, 0.05, 0.08);
   }
   const wander = drift(random, 12, 0.08);
-  const cavities: Cavity[] = [
+  const cavities: Hollow[] = [
     { hz: (t) => 330 * pitch * wander(t), q: 3, gain: 1 },
     { hz: (t) => 820 * pitch * wander(t + 1), q: 4, gain: 0.9 },
     { hz: 1900 * pitch, q: 4, gain: 0.4 },
@@ -309,6 +282,7 @@ export function rabbit(kind: RabbitKind): Voice {
     calls: [rabbitSniff(pitch), rabbitGrunt(pitch), rabbitTeeth(pitch)],
     eat: [rabbitNibble(pitch)],
     startle: [rabbitThump(pitch, 2, 2), rabbitThump(pitch, 3, 4)],
+    jump: [],
     step: [rabbitHop(pitch)],
     pause: [14, 40],
   };
@@ -476,6 +450,7 @@ export const hedgehog: Voice = {
   calls: [hedgehogSnuffle, hedgehogGrumble, hedgehogSearch],
   eat: [hedgehogSmack],
   startle: [hedgehogPuff, hedgehogHiss],
+  jump: [],
   step: [hedgehogPatter],
   pause: [6, 18],
 };
@@ -607,6 +582,7 @@ export const frog: Voice = {
   calls: [frogQuack, frogCroak, frogChorus],
   eat: [frogTongue],
   startle: [frogYelp],
+  jump: [],
   step: [frogPlop],
   pause: [7, 22],
 };

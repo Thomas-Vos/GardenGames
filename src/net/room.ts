@@ -1,4 +1,4 @@
-import type { AnimalKind } from '../sim/animals';
+import { DEFAULT_ANIMAL, type AnimalKind } from '../sim/animals';
 import type { GameMap } from '../maps/types';
 import type { RoundInfo } from '../sim/impostor';
 import type { LobbyState } from '../sim/lobby';
@@ -63,6 +63,12 @@ const DRAW_DELAY = 0.13;
 /** Of je je dier nu zelf bestuurt. In de tuin altijd, in een ronde alleen zolang je meedoet. */
 export const isControlling = (round: RoundInfo | null, selfId: number): boolean =>
   !round || (round.phase === 'playing' && !round.out.includes(selfId));
+
+/** Welk dier je bij een nummer ziet. In een ronde zegt de lijst met dieren dat, zonder dat je weet wie een speler is. */
+export function kindOf({ round, lobby }: Pick<Room, 'round' | 'lobby'>, id: number): AnimalKind {
+  const animal = round ? round.animals.find((other) => other.id === id)?.kind : lobby.players.find((player) => player.id === id)?.animal;
+  return animal ?? DEFAULT_ANIMAL;
+}
 
 export function toPose(id: number, state: PigeonState, { attacks, angry, dead }: Condition = FINE): Pose {
   const { x, y, z, yaw, vx, vz, pecks, slowLeft } = state;

@@ -1,7 +1,7 @@
 import type { NetworkStatus } from '../net/network';
 import type { InteractableId } from '../maps/types';
 import type { AnimalPortraits } from '../render/portraits';
-import { ANIMALS, animalName } from '../sim/animals';
+import { ANIMALS, animalName, type AnimalKind } from '../sim/animals';
 import { ANGRY_TIME, ROUND_ANIMALS, type RoundInfo } from '../sim/impostor';
 import { MAX_NAME_LENGTH, type LobbyState } from '../sim/lobby';
 import { SENSITIVITY, type Settings } from '../settings';
@@ -30,6 +30,8 @@ export interface UiActions {
   changeSettings(change: Partial<Settings>): void;
   /** Bewegende plaatjes van alle dieren. */
   animalPortraits(): AnimalPortraits;
+  /** Laat horen hoe een dier klinkt. */
+  hearAnimal(kind: AnimalKind): void;
   panelChanged(open: boolean): void;
 }
 
@@ -361,7 +363,7 @@ export class Ui {
     const tiles = new Map(ANIMALS.map(({ kind, name }) => {
       const input = el('input', {
         type: 'radio', name: 'animal', value: kind, checked: kind === chosen,
-        onchange: () => { chosen = kind; showChoice(); portraits.hop(kind); },
+        onchange: () => { chosen = kind; showChoice(); portraits.hop(kind); this.actions.hearAnimal(kind); },
       });
       if (input.checked) input.dataset.focus = '';
       const picture = portraits.canvas(kind);
