@@ -111,13 +111,13 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 |---|---|---|
 | **Deathmatch** | Na een uitschakeling kom je terug als een ander dier. Een speler raken levert een punt op, een AI-dier raken kost een punt | De meeste punten als de tijd op is |
 | **Free for All** | Eén leven, ieder voor zich | De laatste speler |
-| **Impostor Finder** | Een of meer spelers verstoppen zich als een willekeurig dier, de rest zoekt. Je keuze bij de voerbak Dier telt hier niet. Van elk dier lopen er evenveel rond, spelers meegeteld, zodat niemand weet wie welk dier is. Zoekers hebben weinig kogels, en een AI-dier raken kost er één extra. Daarna wisselen de rollen | De zoekers als ze iedereen vinden, anders de impostors |
+| **Impostor Finder** | Iedereen is een impostor en krijgt een willekeurig dier; je keuze bij de voerbak Dier telt hier niet. Van elk dier lopen er evenveel rond, spelers meegeteld, zodat niemand weet wie welk dier is. Je zoekt de andere spelers en wijst ze aan met een wapen of iets dergelijks. Wie als speler wordt aangewezen, ligt eruit | De laatste speler die overblijft |
 
 ## Ideeën die nog open zijn
 Deze ideeën worden nu nog niet gemaakt. De code houdt er wel rekening mee, zodat ze later makkelijk toe te voegen zijn.
 
 - **Huis:** keuken en woonkamer, met een open tuindeur en een kattenluik als ingangen. Binnen zijn meer schuilplekken maar minder duiven, dus val je sneller op.
 - **Extra's in de tuin:** moestuin, vijver of boom.
-- **Impostor Finder:** zijn de zoekers herkenbaar, en hoeveel kogels krijgen ze? En waar krijg je je willekeurige dier, zonder dat iemand het ziet?
+- **Impostor Finder:** waarmee wijs je iemand aan, en wat gebeurt er als je een AI-dier aanwijst? En waar krijg je je willekeurige dier, zonder dat iemand het ziet?
 - **Rondes:** hoe lang duurt een ronde?
 - **Weinig spelers:** vullen AI-agenten de ronde aan?
