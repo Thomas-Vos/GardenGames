@@ -604,7 +604,7 @@ function hideResult(state: UiState, { seeker, found, caught, hidden, result }: H
   const hidersWin = result === 'time';
   const intro = result === 'left' ? (lobby.players.some(({ id }) => id === seeker) ? 'Er zit niemand meer verstopt.' : 'De zoeker is vertrokken.')
     : practice ? `Je vond ${caught} van de ${caught + hidden} dieren.`
-    : seekerWins ? 'Iedereen is gevonden.' : 'De tijd is op. Deze dieren zijn niet allemaal gevonden:';
+    : seekerWins ? 'Iedereen is gevonden.' : `De tijd is op. Niet gevonden: ${hidden} van de ${caught + hidden}.`;
   return {
     title: result === 'left' ? 'De ronde stopt'
       : practice ? (seekerWins ? 'Alles gevonden!' : 'De tijd is op')

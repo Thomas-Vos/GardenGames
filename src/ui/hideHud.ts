@@ -1,4 +1,5 @@
 import type { HideInfo } from '../sim/hide';
+import { isBlind } from '../net/room';
 import { el, setText } from './dom';
 import { clock } from './petrykHud';
 
@@ -16,7 +17,8 @@ export class HideHud {
   }
 
   update(round: HideInfo | null, selfId: number): void {
-    this.root.hidden = round?.phase !== 'hiding' && round?.phase !== 'playing';
+    // De zoeker heeft tijdens het verstoppen een eigen scherm.
+    this.root.hidden = isBlind(round, selfId) || (round?.phase !== 'hiding' && round?.phase !== 'playing');
     if (!round) return;
     const { phase, timeLeft, seeker, found, hidden, caught, outside } = round;
     const left = `Nog ${hidden} van ${hidden + caught} verstopt`;

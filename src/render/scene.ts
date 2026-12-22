@@ -9,6 +9,7 @@ import { runShare, type AnimalModel, type AnimalPose, type Slope } from './anima
 import { createChild, type ChildView } from './child';
 import { Fallen } from './fallen';
 import { buildGarden, type GardenView } from './garden';
+import { bake } from './bake';
 import { buildHideHouse } from './hideHouse';
 import { buildOrchard, type OrchardView } from './orchard';
 import { createLeaf } from './leaf';
@@ -49,6 +50,8 @@ interface Animal {
 /** Hoe ver de zon rond het midden van een map schaduw geeft. */
 const SHADOW_AREA = {
   garden: { left: -9, right: 9.5, top: 8, bottom: -9, near: 1, far: 28 },
+  /** Ook over de kamers achterin, anders schijnt de zon daar dwars door het dak. */
+  house: { left: -9, right: 14.5, top: 8, bottom: -10, near: -4, far: 28 },
   orchard: { left: -14, right: 14, top: 12, bottom: -11, near: -6, far: 32 },
 };
 
@@ -126,7 +129,7 @@ export class SceneView {
     this.garden.root.visible = !inOrchard;
     const inHouse = map.hide !== undefined;
     if (inHouse && !this.hideHouse) {
-      this.hideHouse = buildHideHouse();
+      this.hideHouse = bake(buildHideHouse());
       this.scene.add(this.hideHouse);
     }
     if (this.hideHouse) this.hideHouse.visible = inHouse;
@@ -134,7 +137,7 @@ export class SceneView {
     this.placeChild(map);
     this.showPetryk(null, false);
     const { camera } = this.sun.shadow;
-    Object.assign(camera, inOrchard ? SHADOW_AREA.orchard : SHADOW_AREA.garden);
+    Object.assign(camera, inOrchard ? SHADOW_AREA.orchard : inHouse ? SHADOW_AREA.house : SHADOW_AREA.garden);
     camera.updateProjectionMatrix();
     this.clearAnimals();
   }

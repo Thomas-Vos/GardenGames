@@ -226,7 +226,7 @@ export class Game {
       const fresh = found.filter((player) => !before?.found.includes(player));
       if (fresh.includes(selfId) && before?.outside) this.ui.toast('Je bleef te lang buiten en ligt eruit.');
       else if (fresh.includes(selfId)) this.ui.toast(phase === 'over' ? 'Je bent gevonden.' : 'Je bent gevonden. Je kijkt nu mee; klik om een ander dier te volgen.');
-      else this.ui.toast(`${fresh.length ? `${fresh.map((player) => this.nameOf(player)).join(' en ')} is gevonden.` : 'Gevonden!'} Nog ${hidden} te gaan.`);
+      else this.ui.toast(`${fresh.length ? `${fresh.map((player) => this.nameOf(player)).join(' en ')} is gevonden.` : 'Gevonden!'}${hidden ? ` Nog ${hidden} te gaan.` : ''}`);
     }
     if (phase === 'over' && before && before.phase !== 'over') this.sounds.start();
   }
