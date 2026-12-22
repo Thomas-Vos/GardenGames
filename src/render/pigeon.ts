@@ -79,7 +79,7 @@ function createLeg(): THREE.BufferGeometry {
       .rotateX(-Math.PI / 2)
       .translate(0, 0, -length / 2)
       .rotateY(angle)
-      .translate(0, -0.095, 0);
+      .translate(0, -0.0915, 0);
   return merge(
     painted(thigh, BELLY),
     painted(shin, LEG),
@@ -182,7 +182,7 @@ export class PigeonModel {
     this.root.position.set(pose.x, air * LANDING_HEIGHT, pose.z);
     this.root.rotation.y = pose.yaw;
     // De schaduw blijft op de grond en wordt kleiner als de duif hoog zit.
-    this.shadow.position.y = 0.016 - this.root.position.y;
+    this.shadow.position.y = 0.006 - this.root.position.y;
     this.shadow.scale.setScalar(Math.max(0.01, 1 - air));
 
     if (this.lastPecks !== null && pose.pecks > this.lastPecks) this.peckTime = PECK_TIME;

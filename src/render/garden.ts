@@ -333,11 +333,12 @@ export function buildGarden(): GardenView {
   const { rug } = layout;
   const rugTexture = tex.rug();
   rugTexture.repeat.set(rug.width / 0.9, rug.depth / 0.9);
-  add(box(rug.width, 0.012, rug.depth), lambert('#ffffff', rugTexture), rug.x, 0.006, rug.z).castShadow = false;
+  // Bijna gelijk met het gras, anders zakken poten erin weg.
+  add(box(rug.width, 0.012, rug.depth), lambert('#ffffff', rugTexture), rug.x, -0.003, rug.z).castShadow = false;
   const fringe = box(0.02, 0.008, 0.09);
   for (let i = 0; i <= 20; i++) {
     for (const side of [-1, 1]) {
-      add(fringe, frame, rug.x - rug.width / 2 + (i * rug.width) / 20, 0.005, rug.z + side * (rug.depth / 2 + 0.04)).castShadow = false;
+      add(fringe, frame, rug.x - rug.width / 2 + (i * rug.width) / 20, 0, rug.z + side * (rug.depth / 2 + 0.04)).castShadow = false;
     }
   }
 
