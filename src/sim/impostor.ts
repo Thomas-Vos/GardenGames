@@ -1,6 +1,6 @@
 import type { RoundMap } from '../maps/types';
 import { PIGEON_HEIGHT, SLOW_TIME, STEP, stepPigeon } from './pigeon';
-import { ROUND_ANIMALS, Round, aim, crowdKinds, shuffled, type Actor, type Role, type RoundBasics } from './round';
+import { ROUND_ANIMALS, Round, crowdKinds, findVictim, shuffled, type Actor, type Role, type RoundBasics } from './round';
 
 export const ANGRY_TIME = 5;
 const BITE_REACH = 0.42;
@@ -98,13 +98,8 @@ export class ImpostorRound extends Round {
 
   /** Pikken vlak bij een ander dier is een aanval. Anders was het gewoon een kruimel. */
   protected pecked(attacker: Actor): void {
-    let victim: Actor | null = null;
-    let best = Infinity;
-    for (const other of this.actors) {
-      if (other === attacker || other.body.dead) continue;
-      const score = aim(attacker.body.state, other.body.state);
-      if (score !== null && score < best) [victim, best] = [other, score];
-    }
+    const others = this.actors.filter((other) => other !== attacker && !other.body.dead);
+    const victim = findVictim(attacker.body.state, others, ({ body }) => body.state);
     if (!victim) return;
     attacker.body.attacks++;
     if (this.isPlayer(victim)) {

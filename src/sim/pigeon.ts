@@ -61,6 +61,8 @@ export interface PigeonState {
   slowLeft: number;
   /** Of het dier het slablaadje van Petryk heeft. */
   carries: boolean;
+  /** Hoe vaak het dier na een aanval opnieuw begonnen is. Aan een ander getal zie je dat het niet gelopen heeft, maar ergens anders staat. */
+  life: number;
 }
 
 export const NO_INPUT: PigeonInput = { moveX: 0, moveZ: 0, yaw: 0, peck: false, jump: false, sprint: false };
@@ -127,7 +129,7 @@ export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap)
     vy = 0;
   }
 
-  return { x, z, y, yaw, vx, vz, vy, peckLeft, pecks, slowLeft, carries: state.carries };
+  return { x, z, y, yaw, vx, vz, vy, peckLeft, pecks, slowLeft, carries: state.carries, life: state.life };
 }
 
 export function spawnPigeon(map: GameMap, index: number): PigeonState {
@@ -147,6 +149,7 @@ export function spawnPigeon(map: GameMap, index: number): PigeonState {
     pecks: 0,
     slowLeft: 0,
     carries: false,
+    life: 0,
   };
 }
 

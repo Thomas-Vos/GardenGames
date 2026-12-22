@@ -17,6 +17,7 @@ import { cleanName, type LobbyState } from './sim/lobby';
 import { modeName, type GameMode, type RoundInfo } from './sim/modes';
 import { CHILD_POINTS, type PetrykInfo } from './sim/petryk';
 import { STEP, wrapAngle } from './sim/pigeon';
+import { gardenVictim } from './sim/visitors';
 import { startTicker } from './ticker';
 import { problems } from './ui/messages';
 import { Ui, startBowlText, type Label, type UiState } from './ui/ui';
@@ -41,6 +42,8 @@ export class Game {
   private lastRound: RoundInfo | null = null;
   /** Het dier dat je volgt als je eruit ligt. */
   private watching: number | null = null;
+  /** Hoe vaak je in deze tuin al opnieuw begonnen bent. */
+  private life = 0;
   /** De code waarmee je op bezoek bent. Zo kun jij ook vrienden uitnodigen. */
   private visitCode: string | null = null;
   private joining = false;
@@ -242,6 +245,8 @@ export class Game {
     // Zolang je dier vanzelf loopt, kijkt de camera met hem mee.
     if (round?.phase === 'shed' || round?.phase === 'leaving') look.face(look.heading + wrapAngle(self.yaw - look.heading) * Math.min(1, dt * 4));
     look.update(dt);
+    if (self.life !== this.life) this.view.jumpCamera(self.y);
+    this.life = self.life;
     this.view.updateCamera(self.x, self.y, self.z, look.cameraYaw, look.cameraPitch, this.settings.shoulder === 'left' ? -1 : 1, dt);
     this.view.updateFieldOfView(self.speed, dt);
     this.view.render(dt);
@@ -303,9 +308,17 @@ export class Game {
     this.peck = true;
     const self = this.selfPose();
     const near = self ? this.nearby(self) : null;
+    // Wie bij een voerbak iemand anders aanvalt, gebruikt de bak niet.
+    if (self && near && this.attacks(self)) return;
     if (near === 'start') this.toggleReady();
     else if (near === 'petryk') this.choosePetryk();
     else if (near) this.ui.open(near);
+  }
+
+  /** Of je nu iemand raakt, voor zover je dat hier kunt zien. De host beslist. */
+  private attacks(self: Pose): boolean {
+    const others = this.room.poses(performance.now() / 1000, 1).filter(({ id }) => id !== self.id);
+    return gardenVictim(this.room.map, self, others, (pose) => pose) !== null;
   }
 
   /** Wie eruit ligt, kijkt steeds met een ander levend dier mee. */

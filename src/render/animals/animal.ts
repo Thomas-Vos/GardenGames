@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PECK_TIME, RUN_SPEED, WALK_SPEED, wrapAngle } from '../../sim/pigeon';
+import { GRAVITY, PECK_TIME, RUN_SPEED, WALK_SPEED, wrapAngle } from '../../sim/pigeon';
 import { createLeaf } from '../leaf';
 import { contactShadow } from '../textures';
 
@@ -17,6 +17,8 @@ export interface AnimalPose {
   dead?: boolean;
   /** Heeft het slablaadje van Petryk in zijn bek. */
   carries?: boolean;
+  /** Verandert als het dier omviel en ergens anders opnieuw begint. */
+  life?: number;
 }
 
 /** Wat een dier op dit moment doet. Elk dier vertaalt dit naar zijn eigen beweging. */
@@ -143,6 +145,8 @@ export abstract class AnimalModel {
   private attackTime = 0;
   private lastAttacks: number | null = null;
   private fallTime = 0;
+  /** Hoe hoog het dier zat toen het geraakt werd. */
+  private fallsFrom = 0;
   private points: THREE.Vector3[] | null = null;
   private resting: Rest | null = null;
   private mark: THREE.Group | null = null;
@@ -180,9 +184,9 @@ export abstract class AnimalModel {
     return this.root.position.y;
   }
 
-  /** Laat het dier opnieuw uit de lucht komen, bijvoorbeeld in een andere tuin. */
-  land(): void {
-    this.landing = LANDING_TIME;
+  /** Laat het dier opnieuw uit de lucht komen, bijvoorbeeld in een andere tuin. Korter is ook van minder hoog. */
+  land(seconds = LANDING_TIME): void {
+    this.landing = seconds;
   }
 
   /** Staat er meteen, zonder uit de lucht te komen. */
@@ -252,6 +256,7 @@ export abstract class AnimalModel {
     const { root, motion, shadow } = this;
     this.showMark(false);
     if (this.fallTime >= FALL_TIME) return;
+    if (this.fallTime === 0) this.fallsFrom = Math.max(0, root.position.y - floor);
     this.fallTime = Math.min(FALL_TIME, this.fallTime + dt);
     shadow.visible = false;
     Object.assign(motion, { air: 0, jump: 0, flying: 0, peck: 0, attack: 0, walking: 0 });
@@ -263,7 +268,8 @@ export abstract class AnimalModel {
     root.rotation.set(rest.pitch * turn, pose.yaw, rest.roll * turn, 'YXZ');
     // Precies zo hoog dat het laagste punt de grond raakt, hoe het dier ook gebouwd is.
     const { lowest } = extent(this.outline(), rest.pitch * turn, rest.roll * turn);
-    root.position.set(pose.x, floor - lowest * root.scale.y, pose.z);
+    const above = Math.max(0, this.fallsFrom - (GRAVITY * this.fallTime ** 2) / 2);
+    root.position.set(pose.x, floor + above - lowest * root.scale.y, pose.z);
   }
 
   /** Alle punten van het dier, gezien vanuit het dier zelf. */

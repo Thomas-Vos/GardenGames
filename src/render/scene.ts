@@ -7,6 +7,7 @@ import { groundHeight } from '../sim/pigeon';
 import { createAnimal } from './animals';
 import { runShare, type AnimalModel, type AnimalPose, type Slope } from './animals/animal';
 import { createChild, type ChildView } from './child';
+import { Fallen } from './fallen';
 import { buildGarden, type GardenView } from './garden';
 import { buildOrchard, type OrchardView } from './orchard';
 import { createLeaf } from './leaf';
@@ -31,12 +32,17 @@ const GROW_TIME = 0.28;
 /** Zoveel seconden na het begin staat het nieuwe dier er helemaal. */
 export const CHANGE_TIME = SWAP_TIME + GROW_TIME;
 
+/** Wie na een aanval opnieuw begint, komt van minder hoog en staat er dus sneller. */
+const RESTART_TIME = 0.6;
+
 interface Animal {
   kind: AnimalKind;
   model: AnimalModel;
   /** Seconden sinds het veranderen begon, of null als het dier gewoon rondloopt. */
   changing: number | null;
   swapped: boolean;
+  /** Hoe het dier er bij het vorige beeld bij stond. */
+  pose: AnimalView;
 }
 
 /** Hoe ver de zon rond het midden van een map schaduw geeft. */
@@ -69,6 +75,7 @@ export class SceneView {
   private time = 0;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private puffs: Puff[] = [];
+  private fallen: Fallen[] = [];
   private distance = CAMERA_DISTANCE;
   private cameraLift = 0;
   /** Negatief is links van het dier, positief is rechts. */
@@ -167,22 +174,33 @@ export class SceneView {
       const kind = pose.kind ?? 'pigeon';
       present.add(pose.id);
       let animal = this.animals.get(pose.id);
+      const restarts = animal !== undefined && animal.pose.life !== pose.life;
+      if (animal && restarts) {
+        // Dit dier valt om waar je het net nog zag. De speler gaat verder met een nieuw dier.
+        this.fallen.push(new Fallen(animal.model, animal.pose, groundHeight(animal.pose.x, animal.pose.z, animal.pose.y, this.map)));
+        animal = undefined;
+      }
       if (!animal) {
-        animal = { kind, model: createAnimal(kind), changing: null, swapped: false };
+        animal = { kind, model: createAnimal(kind), changing: null, swapped: false, pose };
         this.animals.set(pose.id, animal);
         // In een ronde landt niemand: iedereen staat al in de schuur.
         if (this.map.id === 'orchard') animal.model.settle();
+        else if (restarts) animal.model.land(RESTART_TIME);
         this.scene.add(animal.model.root);
       } else if (animal.kind !== kind) {
         Object.assign(animal, { kind, changing: 0, swapped: false });
-        const puff = new Puff(pose.x, pose.y, pose.z, (x, z) => groundHeight(x, z, pose.y + 0.2, this.map));
-        this.puffs.push(puff);
-        this.scene.add(puff.root);
+        this.puff(pose);
       }
       if (animal.changing !== null) this.change(animal, dt);
       const floor = groundHeight(pose.x, pose.z, pose.y, this.map);
       animal.model.update(pose, floor, dt, this.slope(pose.x, pose.z, floor));
+      animal.pose = pose;
     }
+    this.fallen = this.fallen.filter((fallen) => {
+      if (fallen.update(dt)) this.puff(fallen.pose);
+      if (fallen.isGone) this.scene.remove(fallen.model.root);
+      return !fallen.isGone;
+    });
     this.puffs = this.puffs.filter((puff) => {
       const visible = puff.update(dt);
       if (!visible) puff.dispose();
@@ -193,6 +211,13 @@ export class SceneView {
       this.scene.remove(model.root);
       this.animals.delete(id);
     }
+  }
+
+  /** Een wolk van stof en veren op de plek van een dier. */
+  private puff({ x, y, z }: AnimalView): void {
+    const puff = new Puff(x, y, z, (atX, atZ) => groundHeight(atX, atZ, y + 0.2, this.map));
+    this.puffs.push(puff);
+    this.scene.add(puff.root);
   }
 
   /** Hoe scheef het gras is. Boven op een voorwerp sta je altijd recht. */
@@ -229,8 +254,16 @@ export class SceneView {
   clearAnimals(): void {
     for (const { model } of this.animals.values()) this.scene.remove(model.root);
     this.animals.clear();
+    for (const { model } of this.fallen) this.scene.remove(model.root);
+    this.fallen = [];
     for (const puff of this.puffs) puff.dispose();
     this.puffs = [];
+  }
+
+  /** Voor als je ineens ergens anders staat: de camera komt niet rustig bij, maar is er meteen. */
+  jumpCamera(y: number): void {
+    this.cameraLift = y;
+    this.distance = CAMERA_DISTANCE;
   }
 
   /** `side` is de schouder waar je overheen kijkt: -1 is links, 1 is rechts en 0 is recht erachter. */
@@ -263,7 +296,7 @@ export class SceneView {
 
     // Klem in een hoek zit de camera bijna in een dier. Dan zie je liever de tuin.
     const { position } = this.camera;
-    for (const { root } of [...this.animals.values()].map(({ model }) => model)) {
+    for (const { model: { root } } of [...this.animals.values(), ...this.fallen]) {
       root.visible = Math.hypot(position.x - root.position.x, position.y - root.position.y - 0.2, position.z - root.position.z) > HIDE_DISTANCE;
     }
   }

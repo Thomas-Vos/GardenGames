@@ -119,10 +119,11 @@ export class Sounds {
     for (let i = 0; i < 3; i++) this.tone(420 + i * 60, 260, 0.09, 0.16, 'sawtooth', i * 0.1);
   }
 
-  /** Een speler ligt eruit. */
-  fall(): void {
-    this.tone(480, 120, 0.55, 0.18, 'triangle');
-    setTimeout(() => this.noise(0.12, 260, 0.4), 480);
+  /** Een speler ligt eruit, of valt in de lobbytuin om. In een ronde zou de richting te veel verraden. */
+  fall(heard?: Heard): void {
+    const output = heard ? this.place(heard) : this.output;
+    this.tone(480, 120, 0.55, 0.18, 'triangle', 0, output);
+    this.noise(0.12, 260, 0.4, output, 0.48);
   }
 
   /** De schuurdeur gaat open. */

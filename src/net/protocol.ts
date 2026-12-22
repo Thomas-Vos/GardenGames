@@ -7,7 +7,7 @@ import type { PigeonInput, PigeonState } from '../sim/pigeon';
 import type { RoundBasics, RoundPhase } from '../sim/round';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 15;
+export const PROTOCOL_VERSION = 16;
 
 /** Redenen die de host kan geven om je niet (meer) toe te laten. */
 export const HOST_REASONS = ['version', 'full', 'started', 'host-away', 'host-stopped'] as const;
@@ -159,12 +159,12 @@ function parsePetryk({ timeLeft, scores, holder, leaf, callLeft, winners }: Data
 
 function parsePigeon(data: unknown): PigeonEntry | null {
   if (!isObject(data)) return null;
-  const { id, x, z, y, yaw, vx, vz, vy, peckLeft, pecks, slowLeft, carries, attacks, angry, dead } = data;
-  if (!isCount(id) || !isCount(pecks)) return null;
+  const { id, x, z, y, yaw, vx, vz, vy, peckLeft, pecks, slowLeft, life, carries, attacks, angry, dead } = data;
+  if (!isCount(id) || !isCount(pecks) || !isCount(life)) return null;
   if (!isNumber(y) || !isNumber(vy) || !isNumber(slowLeft) || !isCount(attacks)) return null;
   if (typeof angry !== 'boolean' || typeof dead !== 'boolean' || typeof carries !== 'boolean') return null;
   if (!isNumber(x) || !isNumber(z) || !isNumber(yaw) || !isNumber(vx) || !isNumber(vz) || !isNumber(peckLeft)) return null;
-  return { id, x, z, y, yaw, vx, vz, vy, peckLeft, pecks, slowLeft, carries, attacks, angry, dead };
+  return { id, x, z, y, yaw, vx, vz, vy, peckLeft, pecks, slowLeft, life, carries, attacks, angry, dead };
 }
 
 /** Kortere getallen op de lijn. Een tiende millimeter is nauwkeurig genoeg. */
@@ -183,6 +183,7 @@ export function packPigeon(id: number, state: PigeonState, { attacks, angry, dea
     pecks: state.pecks,
     slowLeft: round(state.slowLeft),
     carries: state.carries,
+    life: state.life,
     attacks,
     angry,
     dead,

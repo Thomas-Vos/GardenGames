@@ -180,7 +180,7 @@ export class GuestRoom implements Room {
   }
 
   private reconcile(ack: number, pigeons: PigeonEntry[]): void {
-    if (this.now !== null) this.buffer.push(this.now, pigeons.map((p) => toPose(p.id, p)));
+    if (this.now !== null) this.buffer.push(this.now, pigeons.map((p) => toPose(p.id, p, p)));
     const self = pigeons.find((p) => p.id === this.bodyId);
     if (!self) return;
 
@@ -200,6 +200,12 @@ export class GuestRoom implements Room {
       return;
     }
     for (const { input } of this.pending) state = stepPigeon(state, input, this.map);
+    if (state.life !== this.current.life) {
+      // Geraakt: je staat meteen op je nieuwe plek, zonder erheen te schuiven.
+      this.previous = this.current = state;
+      this.offsetX = this.offsetZ = this.offsetY = 0;
+      return;
+    }
 
     const shiftX = state.x - this.current.x;
     const shiftZ = state.z - this.current.z;

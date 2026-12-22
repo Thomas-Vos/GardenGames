@@ -27,6 +27,8 @@ export interface Pose extends Condition {
   slow: boolean;
   /** Heeft het slablaadje van Petryk. */
   carries: boolean;
+  /** Een ander getal dan net: dit dier viel om en staat nu op een startplek. */
+  life: number;
 }
 
 /** De tuin waar je nu in staat: die van jezelf of die van een ander. */
@@ -75,13 +77,15 @@ export function kindOf({ round, lobby }: Pick<Room, 'round' | 'lobby'>, id: numb
 }
 
 export function toPose(id: number, state: PigeonState, { attacks, angry, dead }: Condition = FINE): Pose {
-  const { x, y, z, yaw, vx, vz, pecks, slowLeft, carries } = state;
+  const { x, y, z, yaw, vx, vz, pecks, slowLeft, life, carries } = state;
   const speed = Math.hypot(vx, vz);
   const forward = -Math.sin(yaw) * vx - Math.cos(yaw) * vz;
-  return { id, x, y, z, yaw, speed: forward < -0.3 * speed ? -speed : speed, pecks, slow: slowLeft > 0, carries, attacks, angry, dead };
+  return { id, x, y, z, yaw, speed: forward < -0.3 * speed ? -speed : speed, pecks, slow: slowLeft > 0, life, carries, attacks, angry, dead };
 }
 
 export function blendPose(from: Pose, to: Pose, t: number): Pose {
+  // Niet van de plek waar hij omviel naar de startplek schuiven.
+  if (from.life !== to.life) return { ...(t < 1 ? from : to) };
   return {
     id: to.id,
     x: from.x + (to.x - from.x) * t,
@@ -92,6 +96,7 @@ export function blendPose(from: Pose, to: Pose, t: number): Pose {
     pecks: from.pecks,
     slow: from.slow,
     carries: from.carries,
+    life: to.life,
     attacks: from.attacks,
     angry: from.angry,
     dead: from.dead,

@@ -69,7 +69,12 @@ export class GardenSounds {
     const { sounds } = this;
     const { id } = pose;
     const flying = pose.y - groundHeight(pose.x, pose.z, pose.y, map) > 0.03;
-    const before = this.trails.get(id) ?? { pose, flying, walked: 0 };
+    let before = this.trails.get(id) ?? { pose, flying, walked: 0, heard };
+    if (pose.life !== before.pose.life) {
+      // Omgevallen waar hij net nog was. Het nieuwe dier begint zonder iets van daarvoor.
+      if (before.heard.gain > 0) sounds.fall(before.heard);
+      before = { pose, flying, walked: 0, heard };
+    }
     if (pose.dead && !before.pose.dead) sounds.animals.forget(id);
     if (heard.gain > 0) {
       if (pose.attacks > before.pose.attacks) sounds.hit();

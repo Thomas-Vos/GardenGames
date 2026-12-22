@@ -72,14 +72,28 @@ export function crowdKinds(random: () => number): AnimalKind[] {
   return shuffled(Array.from({ length: ROUND_ANIMALS }, (_, i) => kinds[i % ROUND_KINDS]!), random);
 }
 
+/** Waar een dier staat en waar het heen kijkt. */
+export type Place = Pick<PigeonState, 'x' | 'y' | 'z' | 'yaw'>;
+
 /** Hoe goed een pik op een ander dier gericht is: lager is beter, en null is mis. */
-export function aim(from: PigeonState, to: PigeonState): number | null {
+export function aim(from: Place, to: Place): number | null {
   const distance = Math.hypot(to.x - from.x, to.z - from.z);
   if (distance > ATTACK_REACH || Math.abs(to.y - from.y) > PIGEON_HEIGHT) return null;
   const angle = Math.abs(wrapAngle(Math.atan2(from.x - to.x, from.z - to.z) - from.yaw));
   // Wie precies op je staat, raak je altijd.
   if (angle > ATTACK_ANGLE && distance > 0.15) return null;
   return distance + angle * 0.25;
+}
+
+/** Het dier dat je raakt als je nu pikt, of null als er niemand dicht genoeg voor je staat. */
+export function findVictim<T>(attacker: Place, others: Iterable<T>, placeOf: (other: T) => Place): T | null {
+  let victim: T | null = null;
+  let best = Infinity;
+  for (const other of others) {
+    const score = aim(attacker, placeOf(other));
+    if (score !== null && score < best) [victim, best] = [other, score];
+  }
+  return victim;
 }
 
 /**
@@ -104,7 +118,7 @@ export abstract class Round {
       const bot = new Bot(random);
       bot.follow([...map.start.exit, spots[i]!]);
       const state: PigeonState = {
-        x, z, y: map.terrain(x, z), yaw: map.start.yaw, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false,
+        x, z, y: map.terrain(x, z), yaw: map.start.yaw, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0,
       };
       return { body: { id: FIRST_BODY + i, kind, state, attacks: 0, angry: false, dead: false }, player, bot, delay: 0 };
     });

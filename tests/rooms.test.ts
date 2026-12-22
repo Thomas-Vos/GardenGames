@@ -3,13 +3,13 @@ import { garden } from '../src/maps/garden';
 import { createCode, parseCode } from '../src/net/code';
 import { GuestRoom, JoinError } from '../src/net/guestRoom';
 import { HostRoom } from '../src/net/hostRoom';
-import { PROTOCOL_VERSION, parseClientMessage, parseHostMessage } from '../src/net/protocol';
+import { PROTOCOL_VERSION, packPigeon, parseClientMessage, parseHostMessage } from '../src/net/protocol';
 import { SILENCE_LIMIT, type Channel } from '../src/net/room';
 import { orchardLayout } from '../src/maps/orchard';
-import type { ImpostorInfo } from '../src/sim/impostor';
+import type { ImpostorInfo, ImpostorRound } from '../src/sim/impostor';
 import { MAX_PLAYERS } from '../src/sim/lobby';
 import type { PetrykInfo } from '../src/sim/petryk';
-import { CARRY_PACE, JUMP_HEIGHT, NO_INPUT, RUN_SPEED, STEP, WALK_SPEED, type PigeonInput } from '../src/sim/pigeon';
+import { CARRY_PACE, JUMP_HEIGHT, NO_INPUT, RUN_SPEED, STEP, WALK_SPEED, spawnPigeon, type PigeonInput } from '../src/sim/pigeon';
 import { seeded } from './seeded';
 
 /** Een nagebootste lijn. Berichten komen pas aan bij `deliver`, zoals op een echt netwerk. */
@@ -180,6 +180,134 @@ describe('samen in een tuin', () => {
   });
 });
 
+describe('aanvallen in de lobbytuin', () => {
+  const at = (room: HostRoom | GuestRoom, id: number) => room.poses(FakeChannel.time, 1).find((p) => p.id === id)!;
+  const north: PigeonInput = { ...NO_INPUT, moveZ: -1 };
+  const peck: PigeonInput = { ...NO_INPUT, peck: true };
+
+  /** De gast en een toeschouwer kijken toe terwijl de host naar de gast loopt, of andersom. Beiden staan op het gras achter de voerbakken. */
+  async function duel(delay = 0.1) {
+    const host = new HostRoom(garden, 'Thomas', 'frog');
+    const { guest } = await visit(host, 'Sander');
+    const { guest: witness } = await visit(host, 'Derde');
+    const rooms = [host, guest, witness] as const;
+    FakeChannel.delay = delay;
+    const all = (seconds: number, inputs: [PigeonInput, PigeonInput], each = () => {}) => {
+      for (let i = 0; i < Math.round(seconds / STEP); i++) {
+        run(STEP, [[host, inputs[0]], [guest, inputs[1]], [witness, NO_INPUT]]);
+        each();
+      }
+    };
+    // De gast gaat vooruit en de host komt erachteraan tot hij er vlak achter staat.
+    all(1.2, [NO_INPUT, north]);
+    const target = () => Math.hypot(at(host, 1).x - at(host, 0).x, at(host, 1).z - at(host, 0).z);
+    for (let i = 0; i < 300 && target() > 0.45; i++) {
+      const [me, you] = [at(host, 0), at(host, 1)];
+      const yaw = Math.atan2(me.x - you.x, me.z - you.z);
+      all(STEP, [{ ...NO_INPUT, yaw, moveX: -Math.sin(yaw), moveZ: -Math.cos(yaw) }, NO_INPUT]);
+    }
+    const [me, you] = [at(host, 0), at(host, 1)];
+    const yaw = Math.atan2(me.x - you.x, me.z - you.z);
+    all(1, [{ ...NO_INPUT, yaw }, { ...NO_INPUT, yaw: yaw + Math.PI }]);
+    return { host, guest, witness, rooms, all, yaw };
+  }
+  const onRug = ({ x, z }: { x: number; z: number }) => Math.hypot(x - garden.spawn.x, z - garden.spawn.z) < garden.spawn.radius + 0.01;
+
+  it.each([['de host', 0, 1], ['de gast', 1, 0]])('%s raakt de ander, en niemand ziet die door de tuin schuiven', async (_, attacker, victim) => {
+    const { guest, rooms, all, yaw } = await duel();
+    const facing = [yaw, yaw + Math.PI] as const;
+    const inputs = (action: PigeonInput): [PigeonInput, PigeonInput] => [
+      { ...(attacker === 0 ? action : NO_INPUT), yaw: facing[0] }, { ...(attacker === 1 ? action : NO_INPUT), yaw: facing[1] },
+    ];
+    const start = at(rooms[0], victim);
+    const jumps = rooms.map(() => 0);
+    const last = rooms.map((room) => at(room, victim));
+    const follow = () => rooms.forEach((room, i) => {
+      const pose = at(room, victim);
+      const moved = Math.hypot(pose.x - last[i]!.x, pose.z - last[i]!.z);
+      // Of hij staat nog bijna op zijn plek, of hij is in één keer op het kleed. Nooit ergens ertussen.
+      if (pose.life === last[i]!.life) expect(moved).toBeLessThan(0.1);
+      else {
+        jumps[i]!++;
+        expect(Math.hypot(last[i]!.x - start.x, last[i]!.z - start.z)).toBeLessThan(0.1);
+        expect(onRug(pose)).toBe(true);
+      }
+      last[i] = pose;
+    });
+    all(STEP, inputs(peck), follow);
+    all(1, inputs(NO_INPUT), follow);
+    expect(jumps).toEqual([1, 1, 1]);
+    for (const room of rooms) {
+      expect(at(room, victim).life).toBe(1);
+      expect(at(room, attacker)).toMatchObject({ life: 0, attacks: 1 });
+      expect(at(room, victim).x).toBeCloseTo(at(guest, victim).x, 2);
+    }
+  });
+
+  it('trekt een gast die wegrent niet terug naar zijn oude plek', async () => {
+    const { host, guest, all, yaw } = await duel(0.15);
+    let last = at(guest, 1);
+    let restarted = false;
+    const away: PigeonInput = { ...NO_INPUT, moveX: 1, sprint: true };
+    const follow = () => {
+      const pose = at(guest, 1);
+      if (pose.life > last.life) restarted = true;
+      else if (restarted) expect(Math.hypot(pose.x - last.x, pose.z - last.z)).toBeLessThan(0.12);
+      last = pose;
+    };
+    all(STEP, [{ ...peck, yaw }, NO_INPUT], follow);
+    all(0.8, [NO_INPUT, away], follow);
+    all(1, [NO_INPUT, NO_INPUT], follow);
+    expect(restarted).toBe(true);
+    expect(at(host, 1).x).toBeCloseTo(at(guest, 1).x, 2);
+    expect(at(host, 1).z).toBeCloseTo(at(guest, 1).z, 2);
+    // Vanaf het kleed gelopen, niet vanaf het gras.
+    expect(at(guest, 1).z).toBeGreaterThan(garden.spawn.z - garden.spawn.radius - 0.1);
+  });
+
+  it('laat klaar-status, naam, dier, gamemode en aftellen met rust', async () => {
+    const { host, guest, all, yaw } = await duel();
+    guest.setAnimal('hedgehog');
+    guest.setReady(true);
+    all(0.5, [{ ...NO_INPUT, yaw }, NO_INPUT]);
+    const before = structuredClone(host.lobby);
+    all(STEP, [{ ...peck, yaw }, NO_INPUT]);
+    all(0.5, [NO_INPUT, NO_INPUT]);
+    expect(at(host, 1).life).toBe(1);
+    expect(host.lobby).toEqual(before);
+    expect(guest.lobby).toEqual(before);
+  });
+
+  it('kan tegen weggaan vlak na een treffer', async () => {
+    const { host, guest, witness, all, yaw } = await duel();
+    all(STEP, [{ ...peck, yaw }, NO_INPUT]);
+    guest.leave();
+    run(1, [[host, { ...peck, yaw }], [witness, NO_INPUT]]);
+    for (const room of [host, witness]) expect(room.poses(FakeChannel.time, 1).map((p) => p.id).sort()).toEqual([0, 2]);
+  });
+
+  it('begint een ronde gewoon, ook als er net iemand geraakt is, en daarna is de tuin weer als nieuw', async () => {
+    const { host, guest, witness, all, yaw } = await duel();
+    for (const room of [host, guest, witness]) room.setReady(true);
+    all(4.9, [{ ...NO_INPUT, yaw }, NO_INPUT]);
+    expect(host.lobby.phase).toBe('countdown');
+    all(STEP, [{ ...peck, yaw }, NO_INPUT]);
+    all(0.6, [NO_INPUT, NO_INPUT]);
+    for (const room of [host, guest]) {
+      expect(room.round!.phase).toBe('shed');
+      for (const pose of room.poses(FakeChannel.time, 1)) expect(pose).toMatchObject({ life: 0, attacks: 0, dead: false });
+    }
+    host.backToGarden();
+    all(0.5, [NO_INPUT, NO_INPUT]);
+    for (const room of [host, guest]) {
+      for (const pose of room.poses(FakeChannel.time, 1)) {
+        expect(pose).toMatchObject({ life: 0, attacks: 0 });
+        expect(onRug(pose)).toBe(true);
+      }
+    }
+  });
+});
+
 describe('ronde Impostor Finder', () => {
   async function started() {
     const host = new HostRoom(garden, 'Thomas', 'frog');
@@ -231,6 +359,19 @@ describe('ronde Impostor Finder', () => {
     const onHost = host.poses(FakeChannel.time, 1).find((p) => p.id === guest.bodyId)!;
     expect(onHost.x).toBeCloseTo(after.x, 2);
     expect(onHost.z).toBeCloseTo(after.z, 2);
+  });
+
+  it('laat ook de gast zien dat hij geraakt wordt en omvalt', async () => {
+    const { host, guest } = await started();
+    run(17, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    const { game } = host as unknown as { game: ImpostorRound };
+    const [attacker, victim] = [game.bodyOf(0)!, game.bodyOf(1)!];
+    const { x, y, z } = victim.state;
+    attacker.state = { ...attacker.state, x, y, z: z + 0.2, yaw: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0 };
+    run(STEP, [[host, { ...NO_INPUT, peck: true }], [guest, NO_INPUT]]);
+    run(0.5, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    expect(own(guest).dead).toBe(true);
+    expect(guest.poses(FakeChannel.time, 1).find((p) => p.id === attacker.id)!.attacks).toBe(1);
   });
 
   it('eindigt als de ander weggaat, en brengt je daarna terug naar de tuin', async () => {
@@ -466,6 +607,7 @@ describe('berichten controleren', () => {
   it.each([
     { type: 'error', reason: 'verzonnen' },
     { type: 'positions', ack: 0, pigeons: [{ id: 1 }] },
+    ...[-1, 0.5, '1', undefined].map((life) => ({ type: 'positions', ack: 0, pigeons: [{ ...packPigeon(1, spawnPigeon(garden, 1)), life }] })),
     { type: 'lobby', lobby: { hostId: 0, phase: 'feest', mode: 'petryk', countdown: 0, players: [] } },
     { type: 'lobby', lobby: { hostId: 0, phase: 'garden', mode: 'schaken', countdown: 0, players: [] } },
     { type: 'lobby', lobby: { hostId: 0, phase: 'garden', countdown: 0, players: [] } },
