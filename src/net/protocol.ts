@@ -10,7 +10,7 @@ import type { RoundBasics, RoundPhase } from '../sim/round';
 import { FULL, type Stamina } from '../sim/stamina';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 19;
+export const PROTOCOL_VERSION = 20;
 
 /** Redenen die de host kan geven om je niet (meer) toe te laten. */
 export const HOST_REASONS = ['version', 'full', 'started', 'host-away', 'host-stopped'] as const;
@@ -183,7 +183,8 @@ function parseStamina(data: unknown): Stamina | null | undefined {
   if (data === null) return null;
   if (!isObject(data) || !isCount(data.left) || data.left > FULL) return undefined;
   if (typeof data.tired !== 'boolean' || !isNumber(data.runTime) || data.runTime <= 0) return undefined;
-  return { left: data.left, tired: data.tired, runTime: data.runTime };
+  if (!isNumber(data.refillPace) || data.refillPace <= 0) return undefined;
+  return { left: data.left, tired: data.tired, runTime: data.runTime, refillPace: data.refillPace };
 }
 
 function parseHide({ seeker, timeLeft, found, caught, hidden, outside, placed, names, result }: Data, basics: RoundBasics): RoundInfo | null {

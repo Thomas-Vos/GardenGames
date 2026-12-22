@@ -15,6 +15,7 @@ import type { PetrykInfo } from '../src/sim/petryk';
 import { CARRY_PACE, JUMP_HEIGHT, NO_INPUT, RUN_SPEED, STEP, WALK_SPEED, spawnPigeon, type PigeonInput } from '../src/sim/pigeon';
 import { FULL, freshStamina } from '../src/sim/stamina';
 import { seeded } from './seeded';
+import { openSpots } from './spots';
 
 /** Een nagebootste lijn. Berichten komen pas aan bij `deliver`, zoals op een echt netwerk. */
 class FakeChannel implements Channel {
@@ -867,7 +868,10 @@ describe('Free for All met host en gast', () => {
     };
     // Ver genoeg van de AI-dieren, die nu als standbeelden staan.
     game.bodies.filter(({ id }) => id !== host.bodyId && id !== guest.bodyId)
-      .forEach((body, i) => (body.state = { ...body.state, x: -9 + i, z: 7, y: game.map.terrain(-9 + i, 7) }));
+      .forEach((body, i) => {
+        const { x, z } = openSpots(game.map, 6)[i]!;
+        body.state = { ...body.state, x, z, y: game.map.terrain(x, z) };
+      });
     put(0, 0, 0);
     put(1, 0, 0.4);
     run(0.3, still);
@@ -1060,7 +1064,7 @@ describe('berichten controleren', () => {
   it.each([
     { type: 'error', reason: 'verzonnen' },
     { type: 'positions', ack: 0, stamina: null, pigeons: [{ id: 1 }] },
-    ...[undefined, 3, {}, { ...freshStamina(), left: -1 }, { ...freshStamina(), left: FULL + 1 }, { ...freshStamina(), left: 0.5 }, { ...freshStamina(), tired: 1 }, { ...freshStamina(), runTime: 0 }]
+    ...[undefined, 3, {}, { ...freshStamina(), left: -1 }, { ...freshStamina(), left: FULL + 1 }, { ...freshStamina(), left: 0.5 }, { ...freshStamina(), tired: 1 }, { ...freshStamina(), runTime: 0 }, { ...freshStamina(), refillPace: 0 }, { ...freshStamina(), refillPace: '1' }]
       .map((stamina) => ({ type: 'positions', ack: 0, stamina, pigeons: [] })),
     ...[-1, 0.5, '1', undefined].map((life) => ({ type: 'positions', ack: 0, stamina: null, pigeons: [{ ...packPigeon(1, spawnPigeon(garden, 1)), life }] })),
     { type: 'lobby', lobby: { hostId: 0, phase: 'feest', mode: 'petryk', countdown: 0, players: [] } },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { orchard } from '../src/maps/orchard';
 import { roundMaps } from '../src/maps/rounds';
+import { yardLayout } from '../src/maps/yardLayout';
 import type { AnimalKind } from '../src/sim/animals';
 import { Bot, isClear, type Spot } from '../src/sim/bot';
 import {
@@ -9,9 +9,15 @@ import {
 import { nextStep } from '../src/sim/path';
 import { NO_INPUT, PIGEON_RADIUS, STEP, groundHeight, resolveCollisions, spawnPigeon, stepPigeon, type PigeonInput } from '../src/sim/pigeon';
 import { LEAVE_TIME, SHED_TIME, type Body } from '../src/sim/round';
+import { FULL, REFILL, RUN_TIME } from '../src/sim/stamina';
 import { seeded } from './seeded';
+import { openSpots } from './spots';
 
 const map = roundMaps.ffa;
+/** Hier staan de spelers los van elkaar, aan de kant. */
+const PARKED = openSpots(map, FIGHTERS);
+const park = (body: Body, id: number) => put(body, PARKED[id]!.x, PARKED[id]!.z);
+const inShed = ({ x, z }: Spot, { minX, maxX, minZ, maxZ } = yardLayout.start) => x > minX && x < maxX && z > minZ && z < maxZ;
 const KINDS: AnimalKind[] = ['frog', 'rooster', 'pigeon', 'hedgehog', 'rabbit-lop'];
 const PECK: PigeonInput = { ...NO_INPUT, peck: true };
 
@@ -32,7 +38,7 @@ function fighting(count = FIGHTERS, seed = 5): FreeForAllRound {
   const round = toFight(start(count, seed));
   expect(round.phase).toBe('playing');
   run(START_SAFE_TIME + 0.1, () => round.tick());
-  for (let id = 0; id < count; id++) put(round.bodyOf(id)!, -9 + id * 1.1, 6.5);
+  for (let id = 0; id < count; id++) park(round.bodyOf(id)!, id);
   return round;
 }
 
@@ -49,10 +55,10 @@ function hit(round: FreeForAllRound, attacker: number, victim: number, wait = tr
   put(to, 0, 0);
   put(from, 0, 0.4);
   round.control(attacker, PECK);
-  put(from, -9 + attacker * 1.1, 6.5);
+  park(from, attacker);
   if (!wait) return;
   run(SAFE_TIME + 0.1, () => round.tick());
-  put(to, -9 + victim * 1.1, 6.5);
+  park(to, victim);
 }
 
 const knockOut = (round: FreeForAllRound, attacker: number, victim: number) => {
@@ -84,7 +90,7 @@ describe('begin van Free for All', () => {
       for (const { attacks } of round.bodies) expect(attacks).toBe(0);
       toFight(round);
       expect(round.phase).toBe('playing');
-      for (const { state } of round.bodies) expect(state.z).toBeGreaterThan(-8);
+      for (const { state } of round.bodies) expect(inShed(state)).toBe(false);
       for (const { hearts } of round.info(0).fighters) expect(hearts).toBe(HEARTS);
     }
   });
@@ -121,13 +127,14 @@ describe('harten', () => {
   it('raakt alleen wie dichtbij en voor je staat', () => {
     const round = fighting();
     const [from, to] = [round.bodyOf(0)!, round.bodyOf(1)!];
+    const { pecks } = from.state;
     for (const [x, z, yaw] of [[0, 0.8, 0], [0, 0.4, Math.PI]] as const) {
       put(to, 0, 0);
       put(from, x, z, yaw);
       round.control(0, { ...PECK, yaw });
       run(0.5, () => round.control(0, { ...NO_INPUT, yaw }));
     }
-    expect(from.state.pecks).toBe(2);
+    expect(from.state.pecks).toBe(pecks + 2);
     expect(fighterOf(round, 1).hearts).toBe(HEARTS);
   });
 
@@ -154,6 +161,17 @@ describe('harten', () => {
     knockOut(round, 0, 1);
     const { x, y, z } = round.bodyOf(1)!.state;
     expect(y).toBeCloseTo(groundHeight(x, z, y, map));
+  });
+});
+
+describe('stamina bij Free for All', () => {
+  it('vult half zo snel, voor spelers en voor AI-dieren', () => {
+    const round = toFight(start(2));
+    for (const { state } of round.bodies) expect(state.stamina).toEqual({ left: FULL, tired: false, runTime: RUN_TIME, refillPace: 0.5 });
+    const body = round.bodyOf(0)!;
+    body.state = { ...body.state, stamina: { ...body.state.stamina!, left: 0, tired: true } };
+    run(REFILL.standing, () => round.control(0, NO_INPUT));
+    expect(body.state.stamina!.left).toBe(FULL / 2);
   });
 });
 
@@ -257,24 +275,24 @@ describe('AI-dieren in het gevecht', () => {
   it('vindt vanaf elke vrije plek lopend de weg naar elke andere plek', { timeout: 20000 }, () => {
     const random = seeded(8);
     const spot = (): Spot => {
-      const { minX, maxX, maxZ } = orchard.bounds;
+      const { minX, maxX, minZ, maxZ } = map.bounds;
       for (;;) {
-        const found = { x: minX + random() * (maxX - minX), z: -8 + random() * (maxZ + 8) };
-        const free = resolveCollisions(found.x, found.z, PIGEON_RADIUS + 0.1, orchard, orchard.terrain(found.x, found.z));
-        if (Math.hypot(free.x - found.x, free.z - found.z) < 1e-6) return found;
+        const found = { x: minX + random() * (maxX - minX), z: minZ + random() * (maxZ - minZ) };
+        const free = resolveCollisions(found.x, found.z, PIGEON_RADIUS + 0.1, map, map.terrain(found.x, found.z));
+        if (Math.hypot(free.x - found.x, free.z - found.z) < 1e-6 && !inShed(found)) return found;
       }
     };
     let around = 0;
     for (let i = 0; i < 60; i++) {
       const [from, to] = [spot(), spot()];
-      if (!isClear(orchard, from, to)) around++;
+      if (!isClear(map, from, to)) around++;
       const bot = new Bot(random);
-      let state = { ...spawnPigeon(orchard, 0), ...from, y: orchard.terrain(from.x, from.z) };
+      let state = { ...spawnPigeon(map, 0), ...from, y: map.terrain(from.x, from.z) };
       let step: Spot | null = null;
       let time = 0;
       while (Math.hypot(state.x - to.x, state.z - to.z) > 0.4 && time < 40) {
-        if (Math.round(time / STEP) % 12 === 0) step = nextStep(orchard, state, to);
-        state = stepPigeon(state, bot.chase(state, step ?? to), orchard);
+        if (Math.round(time / STEP) % 12 === 0) step = nextStep(map, state, to);
+        state = stepPigeon(state, bot.chase(state, step ?? to), map);
         time += STEP;
       }
       expect(time, `van ${JSON.stringify(from)} naar ${JSON.stringify(to)}`).toBeLessThan(20);
@@ -301,7 +319,7 @@ describe('AI-dieren in het gevecht', () => {
   it('vindt ook een speler die zich in een hoek verstopt', { timeout: 20000 }, () => {
     for (let seed = 1; seed <= 6; seed++) {
       const round = toFight(start(1, seed));
-      put(round.bodyOf(0)!, -9.6, 7.6);
+      put(round.bodyOf(0)!, 8.6, -2);
       let time = 0;
       while (round.phase === 'playing') {
         round.tick();

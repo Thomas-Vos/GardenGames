@@ -2,10 +2,10 @@ import type { GameMap } from '../maps/types';
 import { isClear, type Spot } from './bot';
 import { PIGEON_RADIUS, resolveCollisions } from './pigeon';
 
-/** Zijde van een vakje in meters. */
-const CELL = 0.35;
+/** Zijde van een vakje in meters. Klein genoeg voor een gangetje waar één dier door past. */
+const CELL = 0.2;
 /** Zoveel vakjes verderop zoekt hij nog naar vrij gras, voor wie ergens bovenop of tegenaan staat. */
-const NEARBY = 5;
+const NEARBY = 8;
 
 /** Een map in vakjes. Per vakje staat vast of een dier er op de grond kan staan. */
 interface Grid {
@@ -24,7 +24,7 @@ function gridOf(map: GameMap): Grid {
   const rows = Math.ceil((maxZ - minZ) / CELL);
   const free = Uint8Array.from({ length: columns * rows }, (_, i) => {
     const { x, z } = middleOf(map, columns, i);
-    const pushed = resolveCollisions(x, z, PIGEON_RADIUS + 0.05, map, map.terrain(x, z));
+    const pushed = resolveCollisions(x, z, PIGEON_RADIUS + 0.03, map, map.terrain(x, z));
     return Math.hypot(pushed.x - x, pushed.z - z) < 1e-6 ? 1 : 0;
   });
   const grid = { columns, rows, free };

@@ -1,8 +1,8 @@
-import { ARROW_AFTER, FIGHTERS, FIGHT_TIME, HEARTS, SAFE_TIME, START_SAFE_TIME } from '../sim/freeForAll';
+import { ARROW_AFTER, FIGHTERS, FIGHT_TIME, HEARTS, REFILL_PACE, SAFE_TIME, START_SAFE_TIME } from '../sim/freeForAll';
 import { HIDER_RUN_TIME, HIDE_TIME, OUTSIDE_TIME, PRACTICE_ANIMALS, SEEKER_RUN_TIME, SEEK_TIME } from '../sim/hide';
 import { ANGRY_TIME } from '../sim/impostor';
 import type { GameMode } from '../sim/modes';
-import { RUN_TIME } from '../sim/stamina';
+import { REFILL, RUN_TIME } from '../sim/stamina';
 import { CARRY_RUN_TIME, CALL_TIME, CHILD_POINTS, POINTS_PER_SECOND, ROUND_TIME } from '../sim/petryk';
 import { ROUND_ANIMALS } from '../sim/round';
 
@@ -34,6 +34,7 @@ export const rules: Record<GameMode, readonly string[]> = {
     'Klik vlak bij een ander om die te raken. Blijf niet staan: na een pik ben je zelf een makkelijk doel.',
     `Wie geraakt is, knippert en kan ${SAFE_TIME} seconde niet nog eens geraakt worden. De eerste ${START_SAFE_TIME} seconden is niemand te raken.`,
     `Je bent het dier dat je zelf gekozen hebt. AI-dieren vechten mee tot er ${FIGHTERS} vechters zijn. Bij hen staat AI voor de naam.`,
+    `Rennen (Shift) kan ${RUN_TIME} seconden achter elkaar, ook voor AI-dieren. Een leeg balkje is pas na ${REFILL.walking / REFILL_PACE} seconden lopen of ${REFILL.standing / REFILL_PACE} seconden stilstaan weer vol. Alleen jij ziet je balkje.`,
     `Na ${ARROW_AFTER / 60} minuut wijst een pijl naar je dichtstbijzijnde tegenstander. Verstoppen helpt dan niet meer.`,
     `Na ${FIGHT_TIME / 60} minuten wint wie de meeste harten heeft. Is dat gelijk, dan tellen de treffers.`,
     'Liggen alle spelers eruit, dan winnen de AI-dieren.',

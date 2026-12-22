@@ -17,7 +17,7 @@ npm run dev
 
 Open daarna het adres dat in de terminal verschijnt, meestal http://localhost:5173.
 
-Alle dieren bekijken kan op http://localhost:5173/dieren.html. Met de knoppen onderaan hoor je ook hoe elk dier klinkt. Die pagina is alleen voor het bouwen en zit niet in de versie voor spelers.
+Door de schuurtjestuin lopen kan op http://localhost:5173/tuin.html; die map zit nog niet in het spel zelf. Alle dieren bekijken kan op http://localhost:5173/dieren.html. Met de knoppen onderaan hoor je ook hoe elk dier klinkt. Die pagina's zijn alleen voor het bouwen en zitten niet in de versie voor spelers.
 
 ## Andere opdrachten
 

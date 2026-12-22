@@ -47,6 +47,8 @@ export interface Role {
   player: number | null;
   /** Seconden rennen met een vol balkje, als deze rol anders is dan de rest. */
   runTime?: number;
+  /** Hoe snel het balkje bijvult, als dat anders is dan gewoon. */
+  refillPace?: number;
 }
 
 export interface Actor {
@@ -125,12 +127,12 @@ export abstract class Round {
   constructor(readonly map: RoundMap, roles: readonly Role[], protected readonly random: () => number) {
     const slots = shuffled(map.start.slots, random);
     const spots = this.scatter();
-    this.actors = roles.map(({ kind, player, runTime }, i) => {
+    this.actors = roles.map(({ kind, player, runTime, refillPace }, i) => {
       const { x, z } = slots[i]!;
       const bot = new Bot(random);
       bot.follow([...map.start.exit, spots[i]!]);
       const state: PigeonState = {
-        x, z, y: map.terrain(x, z), yaw: map.start.yaw, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0, stamina: freshStamina(runTime),
+        x, z, y: map.terrain(x, z), yaw: map.start.yaw, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0, stamina: freshStamina(runTime, refillPace),
       };
       return { body: { id: FIRST_BODY + i, kind, state, attacks: 0, angry: false, dead: false }, player, bot, delay: 0 };
     });

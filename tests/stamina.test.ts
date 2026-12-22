@@ -11,7 +11,7 @@ import { seeded } from './seeded';
 
 const steps = (seconds: number) => Math.round(seconds / STEP);
 const speed = ({ vx, vz }: PigeonState) => Math.hypot(vx, vz);
-const EMPTY: Stamina = { left: 0, tired: true, runTime: RUN_TIME };
+const EMPTY: Stamina = { left: 0, tired: true, runTime: RUN_TIME, refillPace: 1 };
 
 /** Hoeveel seconden het duurt tot het balkje aan de voorwaarde voldoet. */
 function timeUntil(stamina: Stamina, effort: Effort, done: (now: Stamina) => boolean): number {
@@ -231,8 +231,8 @@ describe('Petryk', () => {
     put(thief, 3, 1.4, { left, tired });
     round.control(0, { ...NO_INPUT, peck: true });
     expect(round.info(0).holder).toBe(0);
-    expect(thief.state.stamina).toEqual({ left: Math.round(expected + rest), tired: false, runTime: CARRY_RUN_TIME });
+    expect(thief.state.stamina).toEqual({ left: Math.round(expected + rest), tired: false, runTime: CARRY_RUN_TIME, refillPace: 1 });
     // De vorige drager houdt wat hij had, maar rent er weer gewoon 5 seconden op.
-    expect(holder.state.stamina).toEqual({ left: 5000, tired: false, runTime: RUN_TIME });
+    expect(holder.state.stamina).toEqual({ left: 5000, tired: false, runTime: RUN_TIME, refillPace: 1 });
   });
 });

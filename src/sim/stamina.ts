@@ -9,10 +9,12 @@ export interface Stamina {
   tired: boolean;
   /** Zoveel seconden rennen zitten er in een vol balkje. */
   runTime: number;
+  /** Hoe snel het balkje bijvult: 1 is gewoon, een half is twee keer zo langzaam. */
+  refillPace: number;
 }
 
 /** Een vol balkje. Bij dit getal zijn alle kosten per stap hele punten. */
-export const FULL = 8400;
+export const FULL = 16800;
 export const TIRED_UNTIL = FULL / 3;
 /** Seconden rennen met een vol balkje, als de gamemode niets anders zegt. */
 export const RUN_TIME = 5;
@@ -25,7 +27,7 @@ export const JUMP_COST = 0.5;
 const STEPS = 30;
 const perStep = (seconds: number) => Math.max(1, Math.round(FULL / (seconds * STEPS)));
 
-export const freshStamina = (runTime = RUN_TIME): Stamina => ({ left: FULL, tired: false, runTime });
+export const freshStamina = (runTime = RUN_TIME, refillPace = 1): Stamina => ({ left: FULL, tired: false, runTime, refillPace });
 
 /** Zonder stamina, zoals in de lobbytuin, kun je onbeperkt rennen. */
 export const canRun = (stamina: Stamina | null): boolean => !stamina?.tired;
@@ -36,7 +38,7 @@ export type Effort = 'running' | 'walking' | 'standing';
 export function stepStamina(stamina: Stamina | null, effort: Effort, jumps: boolean): Stamina | null {
   if (!stamina) return null;
   const run = perStep(stamina.runTime);
-  const change = (effort === 'running' ? -run : perStep(REFILL[effort])) - (jumps ? run * STEPS * JUMP_COST : 0);
+  const change = (effort === 'running' ? -run : perStep(REFILL[effort] / stamina.refillPace)) - (jumps ? run * STEPS * JUMP_COST : 0);
   return withLeft(stamina, stamina.left + change);
 }
 

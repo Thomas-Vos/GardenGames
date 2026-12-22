@@ -11,10 +11,11 @@ import { Fallen } from './fallen';
 import { buildGarden, type GardenView } from './garden';
 import { bake } from './bake';
 import { buildHideHouse } from './hideHouse';
-import { buildOrchard, type OrchardView } from './orchard';
+import { buildOrchard } from './orchard';
 import { createLeaf } from './leaf';
 import { Puff } from './puff';
 import { SKY_HORIZON, sky } from './textures';
+import { buildYard } from './yard';
 
 const FIELD_OF_VIEW = 62;
 /** Zoveel graden wijder kijkt de camera op volle rensnelheid. */
@@ -52,7 +53,19 @@ const SHADOW_AREA = {
   /** Ook over de kamers achterin, anders schijnt de zon daar dwars door het dak. */
   house: { left: -9, right: 14.5, top: 8, bottom: -10, near: -4, far: 28 },
   orchard: { left: -14, right: 14, top: 12, bottom: -11, near: -6, far: 32 },
+  yard: { left: -15, right: 15, top: 13, bottom: -12, near: -6, far: 34 },
 };
+
+/** Een tuin voor een ronde, met een schuur waarvan de deur open kan. */
+interface RoundGarden {
+  root: THREE.Group;
+  setDoor(open: boolean): void;
+  update(dt: number): void;
+}
+
+/** Hoe je de tuin van een ronde bouwt, op het id van de map. Alle andere maps gebruiken de lobbytuin. */
+const ROUND_GARDENS = { orchard: buildOrchard, yard: buildYard } satisfies Record<string, () => RoundGarden>;
+const isRoundGarden = (id: string): id is keyof typeof ROUND_GARDENS => id in ROUND_GARDENS;
 
 /** Zonder `kind` is het een duif. */
 export type AnimalView = AnimalPose & { id: number; kind?: AnimalKind };
@@ -69,7 +82,9 @@ export class SceneView {
   private readonly camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.03, 90);
   private readonly animals = new Map<number, Animal>();
   private readonly sun = new THREE.DirectionalLight('#ffebcb', 3.6);
-  private orchard: OrchardView | null = null;
+  /** De tuinen die al gebouwd zijn, en die waar nu gespeeld wordt. */
+  private readonly roundGardens = new Map<string, RoundGarden>();
+  private roundGarden: RoundGarden | null = null;
   /** De kamers achter de binnendeur, alleen bij Hide & seek. */
   private hideHouse: THREE.Group | null = null;
   private child: ChildView | null = null;
@@ -118,13 +133,15 @@ export class SceneView {
   setMap(map: GameMap): void {
     if (map.id === this.map.id) return;
     this.map = map;
-    const inOrchard = map.id === 'orchard';
-    if (inOrchard && !this.orchard) {
-      this.orchard = buildOrchard();
-      this.scene.add(this.orchard.root);
+    const { id } = map;
+    if (isRoundGarden(id) && !this.roundGardens.has(id)) {
+      const built = ROUND_GARDENS[id]();
+      this.roundGardens.set(id, built);
+      this.scene.add(built.root);
     }
-    if (this.orchard) this.orchard.root.visible = inOrchard;
-    this.garden.root.visible = !inOrchard;
+    this.roundGarden = this.roundGardens.get(id) ?? null;
+    for (const other of this.roundGardens.values()) other.root.visible = other === this.roundGarden;
+    this.garden.root.visible = !this.roundGarden;
     const inHouse = map.hide !== undefined;
     if (inHouse && !this.hideHouse) {
       this.hideHouse = bake(buildHideHouse());
@@ -135,7 +152,7 @@ export class SceneView {
     this.placeChild(map);
     this.showPetryk(null, false);
     const { camera } = this.sun.shadow;
-    Object.assign(camera, inOrchard ? SHADOW_AREA.orchard : inHouse ? SHADOW_AREA.house : SHADOW_AREA.garden);
+    Object.assign(camera, isRoundGarden(id) ? SHADOW_AREA[id] : inHouse ? SHADOW_AREA.house : SHADOW_AREA.garden);
     camera.updateProjectionMatrix();
     this.clearAnimals();
   }
@@ -179,7 +196,7 @@ export class SceneView {
   }
 
   setShedDoor(open: boolean): void {
-    this.orchard?.setDoor(open);
+    this.roundGarden?.setDoor(open);
   }
 
   private resize(): void {
@@ -339,7 +356,7 @@ export class SceneView {
   }
 
   render(dt: number): void {
-    this.orchard?.update(dt);
+    this.roundGarden?.update(dt);
     this.time += dt;
     if (this.child?.root.visible) this.child.update(dt, this.childCalls);
     if (this.leaf && this.leafSpot) {

@@ -15,9 +15,11 @@ De eerste map is een achtertuin met een deel van het huis. Later komen er meer m
 
 Je ziet alles vanaf duifhoogte: een tuinstoel is enorm en een schutting is een muur. De camera kijkt net scheef over de schouder van je dier; je kiest zelf of dat de linker- of rechterschouder is.
 
-De tweede map is de boomgaard, een veel grotere tuin met een rode schuur, appelbomen, een ondiepe vijver, een moestuin met een vogelverschrikker, heggen, hooibalen en een picknicktafel. Hier speel je Impostor Finder en Petryk, en voorlopig ook Free for All; die verhuist naar een eigen, nieuwe tuin.
+De tweede map is de boomgaard, een veel grotere tuin met een rode schuur, appelbomen, een ondiepe vijver, een moestuin met een vogelverschrikker, heggen, hooibalen en een picknicktafel. Hier speel je Impostor Finder en Petryk.
 
 De derde map is het huis zelf: dezelfde tuin en keuken als in de lobby, maar met de binnendeur open en vier kamers erachter. Dat huis is alleen open bij Hide & seek.
+
+De vierde map is de schuurtjestuin, tussen de achtertuin en de boomgaard in qua grootte. Rond het gras staan een lange schuur, een klein schuurtje, een stenen bijgebouw en een groot huis. Een licht pad slingert van het schuurtje naar het terras, met een lange tafel en twee ligbedden. Achterin liggen donkere tegels met een ondiepe vijver en stapstenen. Er zijn veel sluipweggetjes: achter de lange schuur langs en door het gangetje naast het huis, onder de overkapping door, en door een gat in de heg. Je kunt springen op de bank rond de boom, het muurtje, de kratten en de houtstapel. Elke ronde begint in de lange schuur. Hier speel je Free for All.
 
 ## Grafische stijl
 Low poly 3D, maar net iets realistischer dan een tekenfilm. Dit geldt voor alles: dieren, voorwerpen en alle maps.
@@ -142,7 +144,7 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 - **Alleen oefenen:** ben je de enige speler, dan duurt de oefenronde ook 5 minuten.
 
 ### Free for All
-- **De vechters:** je bent het dier dat je bij de voerbak Dier gekozen hebt. AI-dieren vullen aan tot 8 vechters; elk AI-dier is een andere soort. Er lopen geen vreedzame dieren rond. Niets is geheim: boven iedereen staan zijn naam en harten, en bij een AI-dier staat er "AI" voor.
+- **De vechters:** je bent het dier dat je bij de voerbak Dier gekozen hebt. Je vecht in de schuurtjestuin. AI-dieren vullen aan tot 8 vechters; elk AI-dier is een andere soort. Er lopen geen vreedzame dieren rond. Niets is geheim: boven iedereen staan zijn naam en harten, en bij een AI-dier staat er "AI" voor.
 - **Harten:** je hebt één leven met 3 harten. Elke treffer kost er een, en harten komen niet terug.
 - **Aanvallen:** vlak bij een ander pikken, met de linkermuisknop. Wie geraakt is, springt een stukje achteruit, knippert en is 1,5 seconde niet te raken. De eerste 3 seconden van het gevecht is niemand te raken.
 - **AI-dieren:** die rennen op iemand in de buurt af, mikken even, pikken en lopen weer weg. Daarna scharrelen ze een tijdje rond, tenzij ze geraakt worden: dan nemen ze meestal wraak. Ze kiezen niet met meer dan twee tegelijk hetzelfde doel, en vallen elkaar net zo goed aan als spelers.
@@ -177,7 +179,7 @@ De hal ligt achter de keuken en komt uit op alle andere kamers. Tussen de woonka
 | **Badkamer** | In de wasmand, in het bad, achter het douchegordijn, boven op de linnenkast (via de krat en de wasmachine) |
 
 ## Stamina bij het rennen
-Dit zit in Impostor Finder, Petryk en Hide & seek. Voor de andere gamemodes is het nog een voorstel.
+Dit zit in Impostor Finder, Petryk, Hide & seek en Free for All. Voor de andere gamemodes is het nog een voorstel.
 
 **De basis, voor elke gamemode**
 - Je hebt een balkje onder in beeld. Alleen jij ziet je eigen balkje. Je ziet het alleen als je zelf loopt, dus niet in de lobbytuin, in de schuur, na afloop, als je meekijkt of als je als zoeker nog moet wachten.
@@ -195,13 +197,13 @@ Dit zit in Impostor Finder, Petryk en Hide & seek. Voor de andere gamemodes is h
 | **Impostor Finder** | De basis. AI-dieren hebben dezelfde stamina, en ook aan het dier zelf zie je niet dat het moe is. Een boos AI-dier wordt niet moe | Anders verraadt rennen wie een speler is. Met een vol balkje ontsnap je meestal net aan een boos dier; heb je al een paar seconden gerend, dan bijna nooit |
 | **Petryk** | Met het slablaadje is je balkje na 4 seconden rennen leeg in plaats van 5. Wie het blaadje afpakt, krijgt meteen een half balkje erbij | De drager moet slim lopen in plaats van blijven rennen, en wie net afpakt heeft een kans om weg te komen |
 | **Hide & seek** | De zoeker kan 7 seconden rennen, verstoppers en AI-dieren 4. Verstoppers beginnen vol en worden niet bijgevuld als het zoeken begint; de zoeker begint het zoeken met een vol balkje. Wie te laat is en op een plek wordt gezet, houdt zijn balkje | Verstoppen moet beter werken dan wegrennen, en wie zijn plek op tijd kiest, is uitgerust als de zoeker komt |
+| **Free for All** | De basis, maar het balkje vult half zo snel: 16 seconden als je loopt en 10 als je stilstaat. Dat geldt ook voor AI-dieren | Je hebt maar één leven, dus wegrennen moet een echte keuze zijn |
 
 **Per gamemode, nog een voorstel**
 
 | Gamemode | Voorstel | Waarom |
 |---|---|---|
 | **Deathmatch** | De basis. Een speler uitschakelen vult je balkje, en na terugkomen begin je vol | Beloont aanvallen en houdt het tempo hoog |
-| **Free for All** | De basis, maar het balkje vult half zo snel | Je hebt maar één leven, dus wegrennen moet een echte keuze zijn |
 | **Tikkertje** | De tikker kan 7 seconden rennen, de anderen 5. Wie getikt wordt, begint met een vol balkje | Zo blijft niet steeds dezelfde speler de tikker |
 | **Red light, green light** | De basis, maar bij rood licht vult het balkje niet | Anders is stilstaan gratis uitrusten; nu verdeel je je krachten |
 | **Race met RC-auto's** | Geen stamina maar een turbo van 2 seconden, die je bijvult door over accu's op de baan te rijden | Een auto wordt niet moe, maar zo is er wel iets te kiezen |

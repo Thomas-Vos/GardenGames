@@ -229,7 +229,7 @@ describe('stamina', () => {
     const [inside, late] = hidersOf(round, 3);
     put(round.bodyOf(inside!)!, spots[0]!);
     seconds(HIDE_TIME - STEP, () => round.tick());
-    const used = { left: 1000, tired: true, runTime: HIDER_RUN_TIME };
+    const used = { left: 1000, tired: true, runTime: HIDER_RUN_TIME, refillPace: 1 };
     for (const id of [inside!, late!]) {
       const body = round.bodyOf(id)!;
       body.state = { ...body.state, stamina: used };
@@ -238,7 +238,7 @@ describe('stamina', () => {
     expect(round.phase).toBe('playing');
     expect(round.info(late!).placed).toBe(true);
     for (const id of [inside!, late!]) expect(round.bodyOf(id)!.state.stamina).toEqual(used);
-    expect(round.bodyOf(round.seeker)!.state.stamina).toEqual({ left: FULL, tired: false, runTime: SEEKER_RUN_TIME });
+    expect(round.bodyOf(round.seeker)!.state.stamina).toEqual({ left: FULL, tired: false, runTime: SEEKER_RUN_TIME, refillPace: 1 });
   });
 });
 

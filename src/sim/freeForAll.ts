@@ -16,6 +16,8 @@ export const START_SAFE_TIME = 3;
 export const FIGHT_TIME = 3 * 60;
 /** Na zoveel seconden wijst een pijl naar de dichtstbijzijnde tegenstander. */
 export const ARROW_AFTER = 60;
+/** Het balkje vult half zo snel als anders. Met één leven moet wegrennen een echte keuze zijn. */
+export const REFILL_PACE = 0.5;
 /** Zo hard word je weggeduwd door een treffer. */
 const PUSH_SPEED = RUN_SPEED;
 /** Je schrikt ook even op: zo zie je goed wie er geraakt is, en kun je niet meteen terugpikken. */
@@ -100,7 +102,7 @@ export class FreeForAllRound extends Round {
 
   constructor(map: RoundMap, players: readonly FreeForAllPlayer[], random: () => number = Math.random) {
     const kinds = shuffled(ANIMALS.map(({ kind }) => kind), random).slice(0, Math.max(0, FIGHTERS - players.length));
-    super(map, openRoles(players, kinds, random), random);
+    super(map, openRoles(players, kinds, random).map((role) => ({ ...role, refillPace: REFILL_PACE })), random);
     for (const actor of this.actors) {
       this.fighters.set(actor, {
         hearts: HEARTS, hits: 0, safeLeft: START_SAFE_TIME, out: 0,

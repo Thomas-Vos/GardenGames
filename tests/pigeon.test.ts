@@ -393,9 +393,9 @@ describe('voorwerpen gebruiken', () => {
     const { animal, settings, start } = layout.bowls;
     const modes = MODES.map(({ mode }) => layout.bowls[mode].x).sort((a, b) => a - b);
     const last = modes.at(-1)!;
-    expect(last).toBeLessThan(layout.rug.x);
+    expect(last).toBeLessThan(layout.rug.x - layout.rug.width / 4);
     const widest = Math.max(...modes.slice(1).map((x, i) => x - modes[i]!));
-    for (const other of [animal, settings, start]) expect(other.x - last).toBeGreaterThan(widest * 1.4);
+    for (const other of [animal, settings, start]) expect(other.x - last).toBeGreaterThan(widest * 2);
   });
 
   it('heeft vlakke grond onder de voerbakken en hun bordjes', () => {
