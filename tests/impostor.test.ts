@@ -132,7 +132,7 @@ describe('aanvallen', () => {
     expect(a.state.pecks).toBeGreaterThan(0);
   });
 
-  it('maakt een AI-dier twintig seconden boos; dat pikt je en maakt je trager', () => {
+  it('maakt een AI-dier vijf seconden boos; dat pikt je en maakt je trager', () => {
     const round = playing([0, 1], 3);
     const a = round.bodyOf(0)!;
     const bots = wildBodies(round, [0, 1]);

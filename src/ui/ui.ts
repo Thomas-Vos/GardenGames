@@ -2,7 +2,7 @@ import type { NetworkStatus } from '../net/network';
 import type { InteractableId } from '../maps/types';
 import type { AnimalPortraits } from '../render/portraits';
 import { ANIMALS, animalName } from '../sim/animals';
-import { ROUND_ANIMALS, type RoundInfo } from '../sim/impostor';
+import { ANGRY_TIME, ROUND_ANIMALS, type RoundInfo } from '../sim/impostor';
 import { MAX_NAME_LENGTH, type LobbyState } from '../sim/lobby';
 import { SENSITIVITY, type Settings } from '../settings';
 import { CODE_LENGTH } from '../net/code';
@@ -341,7 +341,7 @@ export class Ui {
           el('li', {}, 'In de schuur word je een willekeurig dier. Alleen jij weet welk.'),
           el('li', {}, 'Doe de AI-dieren na: loop rond, pik en kijk om je heen. Stilstaan valt op.'),
           el('li', {}, 'Klik vlak bij een dier om het aan te vallen. Een speler ligt er dan uit.'),
-          el('li', {}, 'Was het een AI-dier? Dan achtervolgt het je 20 seconden, en een pik maakt je trager.'),
+          el('li', {}, `Was het een AI-dier? Dan achtervolgt het je ${ANGRY_TIME} seconden, en een pik maakt je trager.`),
           el('li', {}, 'De laatste speler die overblijft, wint.'),
           el('li', {}, 'Ben je alleen? Dan is het een oefenronde zonder einde. Stoppen doe je met Esc.'),
         ),

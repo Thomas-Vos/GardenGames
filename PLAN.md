@@ -123,7 +123,7 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 - **Niet opvallen:** de AI-dieren staan niet stil, maar lopen rond, pikken een paar keer, kijken om zich heen en rennen of springen soms. Dat doe je zo goed mogelijk na. Wie stilstaat of zich anders gedraagt, valt op.
 - **Aanvallen:** met de linkermuisknop, dezelfde knop als gewoon pikken. Je moet dichtbij staan. Elk dier doet het op zijn eigen manier: een duif en een kip pikken, een kikker gebruikt zijn tong, een konijn bijt en een egel stoot met zijn stekels.
 - **Een speler geraakt:** het dier gaat dood en valt natuurlijk neer, bijvoorbeeld op zijn rug. Dat ziet iedereen. Die speler ligt eruit en kijkt daarna mee met de dieren die nog leven.
-- **Een AI-dier geraakt:** het dier wordt boos, krijgt een rood uitroepteken boven zijn kop en achtervolgt je 20 seconden. Haalt het je in, dan pikt het je en ben je 5 seconden een kwart trager.
+- **Een AI-dier geraakt:** het dier wordt boos, krijgt een rood uitroepteken boven zijn kop en achtervolgt je 5 seconden. Haalt het je in, dan pikt het je en ben je 5 seconden een kwart trager.
 - **Einde:** er is geen tijdslimiet. De ronde duurt tot er één speler over is. Daarna zie je wie welk dier was.
 - **Alleen oefenen:** ben je de enige speler, dan loop je tussen 14 AI-dieren. Er is dan geen winnaar; je stopt zelf.
 

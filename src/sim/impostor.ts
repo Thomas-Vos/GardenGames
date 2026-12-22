@@ -11,7 +11,7 @@ export const ROUND_KINDS = 5;
 export const SHED_TIME = 4;
 /** Zo lang loopt iedereen vanzelf, van de schuurdeur tot midden tussen de andere dieren. */
 export const LEAVE_TIME = 12;
-export const ANGRY_TIME = 20;
+export const ANGRY_TIME = 5;
 /** Ruim, want een gast ziet de anderen iets later dan de host. */
 export const ATTACK_REACH = 0.65;
 /** Hoe ver opzij je nog raakt, in radialen. */
