@@ -101,6 +101,14 @@ export function merge(...geometries: THREE.BufferGeometry[]): THREE.BufferGeomet
   return mergeGeometries(geometries);
 }
 
+/** Losse driehoeken met een kleur per hoek. */
+export function triangles(points: readonly THREE.Vector3[], colors: readonly THREE.Color[]): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry().setFromPoints([...points]);
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors.flatMap(({ r, g, b }) => [r, g, b]), 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 /** Onregelmatige bol, voor boomkruinen en struiken. */
 export function lumpy(radius: number, detail: number, amount: number): THREE.BufferGeometry {
   const geometry = new THREE.IcosahedronGeometry(radius, detail);

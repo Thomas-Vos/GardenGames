@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { merge } from './shapes';
+import { merge, triangles } from './shapes';
 import { seededRandom } from './textures';
 
 /** Alles wat het uiterlijk van de heg bepaalt. Maten in meters. */
@@ -49,14 +49,6 @@ function createNoise(random: () => number): (x: number, y: number) => number {
     const [tx, ty] = [smoothstep(x - x0, 0, 1), smoothstep(y - y0, 0, 1)];
     return lerp(lerp(at(x0, y0), at(x0 + 1, y0), tx), lerp(at(x0, y0 + 1), at(x0 + 1, y0 + 1), tx), ty);
   };
-}
-
-/** Losse driehoeken met een kleur per hoek. */
-function triangles(points: readonly THREE.Vector3[], colors: readonly THREE.Color[]): THREE.BufferGeometry {
-  const geometry = new THREE.BufferGeometry().setFromPoints([...points]);
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors.flatMap(({ r, g, b }) => [r, g, b]), 3));
-  geometry.computeVertexNormals();
-  return geometry;
 }
 
 const grey = (light: number) => new THREE.Color(light, light, light);

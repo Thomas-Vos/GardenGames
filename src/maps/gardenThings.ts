@@ -42,6 +42,9 @@ const hammock: Thing<GardenLook> = {
   ],
 };
 
+/** De bak van een plant: straal van de rand, straal onderaan en hoogte. */
+export const tub = { top: 0.32, bottom: 0.24, height: 0.42 };
+
 const plants = layout.plants.map(({ x, z }): Thing<GardenLook> => ({
   name: 'plant',
   x,
@@ -49,9 +52,10 @@ const plants = layout.plants.map(({ x, z }): Thing<GardenLook> => ({
   turn: x,
   shadow: [1, 1],
   parts: [
-    round('planter', [0.32, 0.24, 0.42], [0, 0, 0]),
+    // Bak en bladeren worden getekend in src/render/plants.ts.
+    round('planter', [tub.top, tub.bottom, tub.height], [0, 0, 0], { hidden: true }),
     // Alleen het hart van de plant houdt je tegen, niet de losse bladeren eromheen.
-    round('leaf', [0.12, 0.12, 0.6], [0, 0.42, 0], { hidden: true }),
+    round('leaf', [0.12, 0.12, 0.6], [0, tub.height, 0], { hidden: true }),
   ],
 }));
 
