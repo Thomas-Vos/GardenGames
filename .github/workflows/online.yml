@@ -1,4 +1,4 @@
-# Zet na elke push naar main de nieuwste versie op https://thomas-vos.github.io/GardenGames/
+# Zet na elke push naar main de nieuwste versie op https://selfhostsander.github.io/GardenGames/
 # Mislukt een test of de build, dan blijft de vorige versie online.
 name: Online zetten
 
