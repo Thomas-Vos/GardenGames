@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { house, tableLegs } from '../maps/house';
+import { kitchenThings, type KitchenLook } from '../maps/houseThings';
 import { box, lambert } from './shapes';
 import * as tex from './textures';
+import { buildThing, type Looks } from './things';
 
 /** De keuken achter de keukendeur. Maten komen uit de map, zodat je botst op wat je ziet. */
 export function buildKitchen(): THREE.Group {
@@ -87,7 +89,6 @@ export function buildKitchen(): THREE.Group {
   add(box(innerDoor.width, innerDoor.height, 0.03), white, innerDoor.x, innerDoor.height / 2, minZ + 0.015);
   add(box(innerDoor.width - 0.16, innerDoor.height - 0.1, 0.03), wood(1, 1, '#d8b48c'), innerDoor.x, innerDoor.height / 2 - 0.05, minZ + 0.03);
   for (const y of [0.55, 1.45]) add(box(innerDoor.width - 0.4, 0.7, 0.02), wood(1, 0.5, '#c39f78'), innerDoor.x, y, minZ + 0.05);
-  add(new THREE.SphereGeometry(0.035, 8, 6), brass, innerDoor.x + innerDoor.width / 2 - 0.15, 1, minZ + 0.08);
 
   // --- Aanrecht en bovenkastjes langs de achterwand ---
   const counterLength = counter.endZ - minZ;
@@ -112,24 +113,15 @@ export function buildKitchen(): THREE.Group {
     add(new THREE.SphereGeometry(0.02, 6, 5), brass, face - 0.015, 0.74, z);
     add(new THREE.SphereGeometry(0.02, 6, 5), brass, maxX - cupboards.depth - 0.015, cupboards.bottom + 0.1, z);
   }
-  // Fornuis met een pan
+  // Fornuis
   add(box(0.03, 0.74, 0.62), steel, face - 0.012, 0.49, stoveZ);
   add(box(0.02, 0.4, 0.48), dark, face - 0.032, 0.42, stoveZ);
   add(box(0.03, 0.03, 0.5), steel, face - 0.05, 0.68, stoveZ);
   for (let i = 0; i < 4; i++) add(new THREE.CylinderGeometry(0.022, 0.022, 0.03, 8).rotateZ(Math.PI / 2), dark, face - 0.035, 0.79, stoveZ - 0.2 + i * 0.13);
   add(box(0.5, 0.012, 0.58), dark, maxX - 0.33, counter.top + 0.006, stoveZ);
-  add(new THREE.CylinderGeometry(0.13, 0.12, 0.16, 12), red, maxX - 0.24, counter.top + 0.09, stoveZ - 0.13);
-  add(new THREE.CylinderGeometry(0.135, 0.135, 0.02, 12), red, maxX - 0.24, counter.top + 0.18, stoveZ - 0.13);
-  add(new THREE.SphereGeometry(0.022, 6, 5), dark, maxX - 0.24, counter.top + 0.205, stoveZ - 0.13);
-  // Gootsteen met kraan
+  // Gootsteen
   add(box(0.4, 0.014, 0.52), steel, maxX - 0.34, counter.top + 0.007, sinkZ);
   add(box(0.32, 0.006, 0.42), lit('#5d6466'), maxX - 0.34, counter.top + 0.016, sinkZ);
-  add(new THREE.CylinderGeometry(0.018, 0.022, 0.26, 8), steel, maxX - 0.09, counter.top + 0.13, sinkZ);
-  add(box(0.2, 0.028, 0.028), steel, maxX - 0.18, counter.top + 0.26, sinkZ);
-  // Potjes op het aanrecht
-  for (const [i, color] of ['#c9b27a', '#8c5f4a', '#6f8aa0'].entries()) {
-    add(new THREE.CylinderGeometry(0.055, 0.055, 0.15 + i * 0.03, 8), lit(color), maxX - 0.13, counter.top + 0.075 + i * 0.015, counter.endZ - 0.2 - i * 0.15);
-  }
 
   // --- Koelkast ---
   const fridgeX = maxX - fridge.depth / 2;
@@ -145,11 +137,6 @@ export function buildKitchen(): THREE.Group {
   add(box(table.width, table.thickness, table.depth), tableWood, table.x, table.top - table.thickness / 2, table.z);
   add(box(table.width - 0.2, 0.07, table.depth - 0.2), tableWood, table.x, table.top - table.thickness - 0.03, table.z);
   for (const { x, z } of tableLegs()) add(box(0.07, table.top - table.thickness, 0.07), tableWood, x, (table.top - table.thickness) / 2, z);
-  // Fruitschaal
-  add(new THREE.CylinderGeometry(0.17, 0.09, 0.07, 12), white, table.x, table.top + 0.035, table.z);
-  for (const [x, z, color] of [[-0.06, 0.02, '#b0503c'], [0.06, 0.05, '#c79a3f'], [0.01, -0.07, '#8aa04a']] as const) {
-    add(new THREE.IcosahedronGeometry(0.055, 1), lit(color), table.x + x, table.top + 0.095, table.z + z);
-  }
   const { size, seat, back } = chair;
   const chairWood = wood(0.6, 0.6, '#d3a678');
   for (const { x, z, turn } of kitchen.chairs) {
@@ -168,13 +155,7 @@ export function buildKitchen(): THREE.Group {
     add(box(size - 0.08, 0.03, 0.025), chairWood, 0, 0.2, leg, g);
   }
 
-  // --- Lamp boven de tafel ---
-  add(new THREE.CylinderGeometry(0.006, 0.006, 0.75, 4), dark, table.x, height - 0.375, table.z);
-  const shade = lambert('#a4483a');
-  shade.side = THREE.DoubleSide;
-  shade.emissive.set('#5a231a');
-  add(new THREE.CylinderGeometry(0.07, 0.24, 0.2, 12, 1, true), shade, table.x, height - 0.8, table.z).castShadow = false;
-  add(new THREE.IcosahedronGeometry(0.06, 1), glow, table.x, height - 0.85, table.z).castShadow = false;
+  // --- Licht van de lamp boven de tafel ---
   // Kort bereik, zodat het licht binnen blijft.
   const light = new THREE.PointLight('#ffcf8f', 2.2, 3, 1.4);
   light.position.set(table.x, height - 0.95, table.z);
@@ -185,14 +166,20 @@ export function buildKitchen(): THREE.Group {
   add(new THREE.CylinderGeometry(bin.r, bin.r * 0.88, bin.height - 0.06, 12), steel, bin.x, (bin.height - 0.06) / 2, bin.z);
   add(new THREE.CylinderGeometry(bin.r * 0.8, bin.r, 0.06, 12), dark, bin.x, bin.height - 0.03, bin.z);
 
-  // --- Klok en plank aan de muur ---
+  // --- Klok aan de muur ---
   add(new THREE.CylinderGeometry(0.17, 0.17, 0.03, 16).rotateX(Math.PI / 2), dark, table.x, 1.95, maxZ - 0.035);
   add(new THREE.CylinderGeometry(0.145, 0.145, 0.01, 16).rotateX(Math.PI / 2), white, table.x, 1.95, maxZ - 0.052);
   add(box(0.012, 0.1, 0.006), dark, table.x, 1.99, maxZ - 0.06);
   add(box(0.075, 0.012, 0.006), dark, table.x - 0.035, 1.95, maxZ - 0.06);
-  add(box(0.9, 0.035, 0.16), chairWood, 9.2, 1.4, minZ + 0.08);
-  for (const [i, color] of ['#d9d4c8', '#7fa3b8', '#d9d4c8', '#b5705c'].entries()) {
-    add(new THREE.CylinderGeometry(0.05, 0.04, 0.1, 8), lit(color), 8.88 + i * 0.21, 1.467, minZ + 0.09);
-  }
+
+  // --- Losse spullen uit de map, met hun botsvorm ---
+  const shade = lambert('#a4483a');
+  shade.emissive.set('#5a231a');
+  const looks: Looks<KitchenLook> = {
+    wood: chairWood, white, brass, steel, dark, red, glow, shade,
+    yellow: lit('#c9b27a'), brown: lit('#8c5f4a'), blue: lit('#6f8aa0'), clay: lit('#b5705c'), sky: lit('#7fa3b8'),
+    apple: lit('#b0503c'), orange: lit('#c79a3f'), lime: lit('#8aa04a'),
+  };
+  for (const thing of kitchenThings) root.add(buildThing(thing, looks));
   return root;
 }

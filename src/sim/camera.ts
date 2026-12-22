@@ -1,6 +1,9 @@
 import type { GameMap } from '../maps/types';
+import { isOver } from './shape';
 
 const WALL_MARGIN = 0.12;
+/** Doek is dun. Zo blijft je dier ook onder de hangmat in beeld. */
+const CLOTH_MARGIN = 0.05;
 const MIN_HEIGHT = 0.12;
 const SAMPLES = 24;
 
@@ -25,9 +28,9 @@ export function cameraDistance(
     if (z < minZ + WALL_MARGIN || z > maxZ - WALL_MARGIN) break;
     if (y < map.terrain(x, z) + MIN_HEIGHT) break;
     const blocked = map.colliders.some((c) => {
-      if (y > c.height + WALL_MARGIN || y < (c.base ?? 0) - WALL_MARGIN) return false;
-      if (c.kind === 'circle') return Math.hypot(x - c.x, z - c.z) < c.r + WALL_MARGIN;
-      return Math.abs(x - c.x) < c.halfW + WALL_MARGIN && Math.abs(z - c.z) < c.halfD + WALL_MARGIN;
+      const margin = c.cloth ? CLOTH_MARGIN : WALL_MARGIN;
+      if (y > c.height + margin || y < (c.base ?? 0) - margin) return false;
+      return isOver(c, x, z, margin);
     });
     if (blocked) break;
     safe = distance;

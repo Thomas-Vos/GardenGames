@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { doorLeaf, house } from '../maps/house';
+import { facadeThings } from '../maps/houseThings';
 import { buildKitchen } from './kitchen';
 import { box, lambert } from './shapes';
 import * as tex from './textures';
+import { buildThing } from './things';
 
 const WALL = house.wall;
 /** Zoveel meter gevel past er in één texture met bakstenen. */
@@ -113,7 +115,8 @@ export function buildHouse(): THREE.Group {
       add(new THREE.PlaneGeometry(paneWidth, h - 0.18).rotateY(-Math.PI / 2), pane, front + 0.13, y + h / 2, at);
     }
     if (h < 1.5) add(box(0.03, 0.05, w - 0.1), white, front + 0.125, y + h * 0.66, z);
-    add(box(0.3, 0.07, w + 0.2), stone, front - 0.02, y - 0.035, z);
+    // De onderste vensterbank zit binnen bereik en komt uit de map.
+    if (y > 1) add(box(0.3, 0.07, w + 0.2), stone, front - 0.02, y - 0.035, z);
     add(box(0.05, 0.16, w + 0.24), stone, front - 0.025, y + h + 0.08, z);
     if (!shutters) continue;
     for (const side of [-1, 1]) {
@@ -142,17 +145,17 @@ export function buildHouse(): THREE.Group {
   add(box(0.8, 2, 0.8), brick, front + 3.2, ridge + 0.1, middle + 1.7);
   add(box(0.95, 0.12, 0.95), darkStone, front + 3.2, ridge + 1.15, middle + 1.7);
   add(new THREE.CylinderGeometry(0.14, 0.17, 0.4, 8), lambert('#97604a'), front + 3.2, ridge + 1.4, middle + 1.7);
-  // Regenpijp op de hoek bij de heg.
-  add(new THREE.CylinderGeometry(0.045, 0.045, eaves, 6), metal, front - 0.06, eaves / 2, maxZ - 0.35);
 
-  root.add(buildDoor(add, doorWood, white, pane, metal, tiles));
+  root.add(buildDoor(add, doorWood, white, pane, metal));
+  const looks = { stone, white, metal, tiles, glow: new THREE.MeshBasicMaterial({ color: '#ffe2a0' }) };
+  for (const thing of facadeThings) root.add(buildThing(thing, looks));
   root.add(buildKitchen());
   return root;
 }
 
 type Add = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, parent?: THREE.Object3D) => THREE.Mesh;
 
-function buildDoor(add: Add, wood: THREE.Material, white: THREE.Material, pane: THREE.Material, metal: THREE.Material, tiles: THREE.Material): THREE.Group {
+function buildDoor(add: Add, wood: THREE.Material, white: THREE.Material, pane: THREE.Material, metal: THREE.Material): THREE.Group {
   const { front, door } = house;
   // Kozijn
   const { post } = door;
@@ -173,17 +176,7 @@ function buildDoor(add: Add, wood: THREE.Material, white: THREE.Material, pane: 
     add(new THREE.SphereGeometry(0.035, 8, 6), metal, face * 0.075, 1, -w + 0.09, hinge);
   }
 
-  // Afdakje, lamp en deurmat
-  const shelter = add(box(0.75, 0.07, door.width + 0.5), tiles, front - 0.33, door.height + 0.3, door.z);
-  shelter.rotation.z = 0.32;
-  for (const side of [-1, 1]) {
-    const brace = add(box(0.5, 0.05, 0.05), white, front - 0.2, door.height + 0.12, door.z + side * (door.width / 2 + 0.12));
-    brace.rotation.z = -0.75;
-  }
-  const lampZ = door.z - door.width / 2 - 0.35;
-  add(box(0.06, 0.2, 0.1), metal, front - 0.03, 1.75, lampZ);
-  add(new THREE.CylinderGeometry(0.06, 0.045, 0.16, 6), new THREE.MeshBasicMaterial({ color: '#ffe2a0' }), front - 0.13, 1.72, lampZ).castShadow = false;
-  add(new THREE.ConeGeometry(0.1, 0.09, 6), metal, front - 0.13, 1.84, lampZ);
+  // Deurmat
   add(box(door.mat.depth, 0.014, door.mat.width), lambert('#75603f'), front - door.mat.depth / 2 - 0.04, 0.001, door.z).castShadow = false;
   return hinge;
 }

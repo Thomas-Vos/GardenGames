@@ -1,4 +1,5 @@
 import type { Collider, GameMap } from '../maps/types';
+import { isOver, toLocal, toWorld } from './shape';
 
 /** Het spel rekent in vaste stapjes, zodat host en spelers op hetzelfde uitkomen. */
 export const STEP = 1 / 30;
@@ -17,6 +18,9 @@ export const JUMP_HEIGHT = 0.68;
 const JUMP_SPEED = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT);
 /** Zo weinig lager dan een voorwerp telt nog als erbovenop. */
 const STEP_UP = 0.02;
+/** Doek geeft mee, dus in de hangmat loop je zo het volgende, hogere stuk op. */
+const CLOTH_STEP_UP = 0.1;
+const stepUp = (c: Collider) => (c.cloth ? CLOTH_STEP_UP : STEP_UP);
 /** Zoveel mag de grond per stapje zakken voordat een duif loskomt. Zo huppelt hij niet de heuvel af. */
 const STEP_DOWN = 0.05;
 /** Hoogtes komen afgerond over het netwerk, dus precies gelijk is te streng. */
@@ -146,12 +150,8 @@ export function groundHeight(x: number, z: number, y: number, map: GameMap): num
   const margin = PIGEON_RADIUS * 0.6;
   let ground = map.terrain(x, z);
   for (const c of map.colliders) {
-    if (c.height > y + STEP_UP || c.height <= ground) continue;
-    const above =
-      c.kind === 'circle'
-        ? Math.hypot(x - c.x, z - c.z) < c.r + margin
-        : Math.abs(x - c.x) < c.halfW + margin && Math.abs(z - c.z) < c.halfD + margin;
-    if (above) ground = c.height;
+    if (c.height > y + stepUp(c) || c.height <= ground) continue;
+    if (isOver(c, x, z, margin)) ground = c.height;
   }
   return ground;
 }
@@ -172,7 +172,7 @@ export function resolveCollisions(x: number, z: number, radius: number, map: Gam
   // Twee rondes, zodat je niet van het ene voorwerp in het andere geduwd wordt.
   for (let round = 0; round < 2; round++) {
     for (const collider of map.colliders) {
-      const above = y + STEP_UP >= collider.height;
+      const above = y + stepUp(collider) >= collider.height;
       const below = y + PIGEON_HEIGHT <= (collider.base ?? 0) + STEP_UP;
       if (!above && !below) ({ x, z } = pushOut(x, z, radius, collider));
     }
@@ -184,31 +184,35 @@ export function resolveCollisions(x: number, z: number, radius: number, map: Gam
 }
 
 function pushOut(x: number, z: number, radius: number, c: Collider): { x: number; z: number } {
-  const dx = x - c.x;
-  const dz = z - c.z;
+  const { dx, dz } = toLocal(c, x, z);
+  const free = c.kind === 'circle' ? outOfCircle(dx, dz, c.r + radius) : outOfBox(dx, dz, c.halfW, c.halfD, radius);
+  return free ? toWorld(c, free.dx, free.dz) : { x, z };
+}
 
-  if (c.kind === 'circle') {
-    const reach = c.r + radius;
-    const distance = Math.hypot(dx, dz);
-    if (distance >= reach) return { x, z };
-    if (distance < 1e-6) return { x: c.x + reach, z };
-    return { x: c.x + (dx / distance) * reach, z: c.z + (dz / distance) * reach };
-  }
+type Offset = { dx: number; dz: number };
 
-  const insideX = c.halfW - Math.abs(dx);
-  const insideZ = c.halfD - Math.abs(dz);
+function outOfCircle(dx: number, dz: number, reach: number): Offset | null {
+  const distance = Math.hypot(dx, dz);
+  if (distance >= reach) return null;
+  if (distance < 1e-6) return { dx: reach, dz: 0 };
+  return { dx: (dx / distance) * reach, dz: (dz / distance) * reach };
+}
+
+function outOfBox(dx: number, dz: number, halfW: number, halfD: number, radius: number): Offset | null {
+  const insideX = halfW - Math.abs(dx);
+  const insideZ = halfD - Math.abs(dz);
   if (insideX > 0 && insideZ > 0) {
     // Middelpunt zit in de doos: naar de dichtstbijzijnde kant.
-    if (insideX < insideZ) return { x: c.x + Math.sign(dx || 1) * (c.halfW + radius), z };
-    return { x, z: c.z + Math.sign(dz || 1) * (c.halfD + radius) };
+    if (insideX < insideZ) return { dx: Math.sign(dx || 1) * (halfW + radius), dz };
+    return { dx, dz: Math.sign(dz || 1) * (halfD + radius) };
   }
-  const edgeX = Math.min(c.halfW, Math.max(-c.halfW, dx));
-  const edgeZ = Math.min(c.halfD, Math.max(-c.halfD, dz));
+  const edgeX = Math.min(halfW, Math.max(-halfW, dx));
+  const edgeZ = Math.min(halfD, Math.max(-halfD, dz));
   const gapX = dx - edgeX;
   const gapZ = dz - edgeZ;
   const distance = Math.hypot(gapX, gapZ);
-  if (distance >= radius || distance < 1e-9) return { x, z };
-  return { x: c.x + edgeX + (gapX / distance) * radius, z: c.z + edgeZ + (gapZ / distance) * radius };
+  if (distance >= radius || distance < 1e-9) return null;
+  return { dx: edgeX + (gapX / distance) * radius, dz: edgeZ + (gapZ / distance) * radius };
 }
 
 /** Brengt een hoek terug naar -π tot π. */
