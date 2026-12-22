@@ -13,8 +13,9 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #8ecbf0; }
-#game { display: block; width: 100vw; height: 100vh; outline: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #8ecbf0; overscroll-behavior: none; }
+/* dvh telt de adresbalk van een telefoon mee. Vegen en knijpen zijn hier van het spel, niet van de browser. */
+#game { display: block; width: 100vw; height: 100vh; height: 100dvh; outline: none; touch-action: none; }
 #ui { position: fixed; inset: 0; pointer-events: none; }
 h2, p, ul { margin: 0; padding: 0; }
 ul { list-style: none; }
@@ -94,7 +95,9 @@ kbd {
 }
 @keyframes wijzen { to { translate: 0 -7px; } }
 @media (prefers-reduced-motion: reduce) { .label::before { animation: none !important; } }
+/* De tekstballon blijft onder de balk met de tijd, ook als je vlak voor het kindje staat. */
 .label.bubble {
+  --bubble-top: 195px;
   padding: 9px 15px; margin-top: -14px; font-size: 19px; color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 16px;
 }
 .label.bubble::after {
@@ -119,9 +122,75 @@ kbd {
 .players .holder { font-weight: bold; }
 .players .holder small { color: var(--green); }
 
+/* --- Touchscherm --- */
+html:not(.touch) :is(.for-touch, .touch-hud), .touch .for-mouse { display: none !important; }
+.touch { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+.touch #game, .touch #ui { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.touch :is(.code, input) { -webkit-user-select: text; user-select: text; }
+/* Alles blijft binnen de inkeping en de thuisbalk, behalve wat het hele scherm vult. */
+.touch #ui {
+  --edge: 10px;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.touch :is(.labels, .shed, .stick) { position: fixed; }
+
+.touch-menu { position: absolute; top: var(--edge); right: var(--edge); pointer-events: auto; touch-action: manipulation; background: var(--paper); }
+.stick { top: 0; left: 0; }
+.stick::before, .stick i {
+  content: ""; position: absolute; border-radius: 50%; translate: -50% -50%; border: 3px solid var(--paper);
+}
+.stick::before { width: calc(var(--radius) * 2); height: calc(var(--radius) * 2); background: rgb(58 42 28 / 0.28); }
+.stick i { width: 52px; height: 52px; background: var(--paper); border-color: var(--wood); }
+.stick.running::before { border-color: #ffd84a; }
+.stick.running i { background: #ffd84a; }
+
+.thumb-buttons { position: absolute; right: var(--edge); bottom: var(--edge); width: 184px; height: 184px; }
+.waiting :is(.thumb-buttons, .stick) { display: none; }
+.thumb {
+  position: absolute; display: grid; place-items: center; padding: 0; border-radius: 50%; pointer-events: auto; touch-action: none;
+  line-height: 1.1; text-align: center; background: rgb(251 243 223 / 0.86);
+}
+/* Na een tik denkt de telefoon dat er nog een muis boven hangt. Dan niet verkleuren. */
+.touch .thumb:hover:not(:disabled) { background: rgb(251 243 223 / 0.86); }
+.touch .thumb:active:not(:disabled) { background: #ffd84a; }
+.thumb.peck { right: 0; bottom: 0; width: 96px; height: 96px; font-size: 20px; }
+.thumb.jump { right: 104px; bottom: 6px; width: 76px; height: 76px; }
+.thumb.around { right: 12px; bottom: 106px; width: 72px; height: 72px; padding: 0 12px; font-size: 15px; }
+
+.touch .corner { top: var(--edge); left: var(--edge); min-width: 0; max-width: min(230px, 44vw); padding: 6px 10px; font-size: 14px; }
+.touch .toasts { top: calc(var(--edge) + 54px); right: var(--edge); width: min(290px, 48vw); font-size: 14px; }
+.touch .toast { padding: 7px 10px; }
+.touch .petryk { top: var(--edge); padding: 5px 12px 6px; font-size: 14px; max-width: calc(100vw - 500px); }
+.touch .petryk .time { font-size: 24px; }
+.touch .prompt { pointer-events: auto; touch-action: none; bottom: var(--edge); min-height: 46px; }
+.touch .slow { bottom: 74px; }
+.touch .countdown { font-size: 100px; }
+.touch .rush strong { font-size: min(44px, 10vw); }
+.touch .rush span { font-size: 14px; }
+@media (orientation: portrait) {
+  .touch .corner { max-width: min(230px, calc(100vw - 110px)); }
+  .touch .prompt { bottom: 208px; max-width: calc(100vw - 2 * var(--edge)); }
+  .touch .slow { bottom: 270px; }
+  /* Naast elkaar past het niet, dus de balk van Petryk komt onder de stand. */
+  .touch .petryk { top: 190px; max-width: calc(100vw - 2 * var(--edge)); }
+  .touch .petryk:not([hidden]) ~ .toasts { top: calc(var(--edge) + 54px); }
+  .touch .label.bubble { --bubble-top: 350px; }
+}
+/* Liggend staan meldingen naast de knoppen, anders vallen ze eroverheen. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .touch .toasts { top: var(--edge); right: calc(var(--edge) + 90px); }
+  .touch .petryk:not([hidden]) ~ .toasts { top: calc(var(--edge) + 72px); right: calc(var(--edge) + 194px); }
+  .touch .label.bubble { --bubble-top: 160px; font-size: 16px; }
+}
+@media (orientation: landscape) and (max-width: 700px) {
+  .touch .corner { max-width: 165px; }
+  .touch .petryk { max-width: calc(100vw - 350px); font-size: 13px; }
+  .touch .toasts { width: min(290px, calc(100vw - 290px)); }
+}
+
 /* --- Menu's --- */
 .panel {
-  pointer-events: auto; width: min(430px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
+  pointer-events: auto; width: min(430px, calc(100vw - 32px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain;
   padding: 24px; color: var(--ink); background: var(--paper); border: 5px solid var(--wood); box-shadow: var(--shadow);
   line-height: 1.45;
 }
@@ -178,3 +247,13 @@ input[type="range"] { width: 100%; height: 28px; margin: 0; accent-color: var(--
 .controls span { display: flex; gap: 3px; }
 
 .fatal { position: absolute; inset: 0; margin: auto; width: min(420px, 90vw); height: fit-content; padding: 24px; background: var(--paper); border: 5px solid var(--wood); }
+
+/* Een liggende telefoon is breed en laag: dan liever twee kolommen. */
+.touch .panel { padding: 16px; outline: none; touch-action: manipulation; max-width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)); max-height: calc(100dvh - 20px); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .touch .panel { width: 640px; }
+  .touch .menu { grid-template-columns: 1fr 1fr; }
+  .touch .menu > :is(h2, div) { grid-column: 1 / -1; }
+}
+.touch .panel.typing { top: var(--typing-top); bottom: auto; margin-block: 4px; max-height: calc(var(--typing-height) - 8px); }
+@media (max-width: 500px) { .touch .controls { grid-template-columns: 1fr; } }
