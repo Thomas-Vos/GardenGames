@@ -16,6 +16,7 @@ export interface Pose {
   z: number;
   y: number;
   yaw: number;
+  /** Negatief als de duif achteruit loopt. */
   speed: number;
   pecks: number;
 }
@@ -43,7 +44,10 @@ export const STEPS_PER_UPDATE = 2;
 const DRAW_DELAY = 0.13;
 
 export function toPose(id: number, state: PigeonState): Pose {
-  return { id, x: state.x, z: state.z, y: state.y, yaw: state.yaw, speed: Math.hypot(state.vx, state.vz), pecks: state.pecks };
+  const { x, y, z, yaw, vx, vz, pecks } = state;
+  const speed = Math.hypot(vx, vz);
+  const forward = -Math.sin(yaw) * vx - Math.cos(yaw) * vz;
+  return { id, x, y, z, yaw, speed: forward < -0.3 * speed ? -speed : speed, pecks };
 }
 
 export function blendPose(from: Pose, to: Pose, t: number): Pose {

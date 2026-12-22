@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { loft, lumpy, merge, painted, type Ring } from '../shapes';
 import { fur } from '../textures';
-import { AnimalModel, type Motion } from './animal';
+import { AnimalModel, hopPhase, type Motion } from './animal';
 
 interface Coat {
   /** Achterlijf, schouders en kop. */
@@ -130,12 +130,13 @@ export class RabbitModel extends AnimalModel {
 
   protected animate({ air, jump, peck, walking, distance }: Readonly<Motion>): void {
     // Een konijn huppelt: afzetten, zweven en op de voorpoten landen.
-    const hop = (distance * 1.9) % 1;
+    const hop = hopPhase(distance, 1.9);
     const lift = Math.sin(hop * Math.PI) * walking;
     const lean = Math.cos(hop * Math.PI) * walking;
     const crouch = peck * 0.02;
     const stretch = Math.max(air, jump);
-    this.body.position.y = lift * 0.075 - crouch;
+    // Schuin staan duwt de poten omlaag, dus dan gaat het lijf iets omhoog.
+    this.body.position.y = lift * 0.075 + Math.abs(lean) * 0.02 - crouch;
     this.body.rotation.x = lean * 0.2 - peck * 0.1 + stretch * 0.2;
     this.head.rotation.x = -lean * 0.12 - peck * 0.75;
     this.head.position.y = NECK.y - peck * 0.045;

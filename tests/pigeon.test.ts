@@ -7,7 +7,7 @@ import {
   groundHeight, resolveCollisions, spawnPigeon, stepPigeon, type PigeonInput, type PigeonState,
 } from '../src/sim/pigeon';
 
-const go = (moveX: number, moveZ: number): PigeonInput => ({ moveX, moveZ, peck: false, jump: false });
+const go = (moveX: number, moveZ: number): PigeonInput => ({ moveX, moveZ, yaw: 0, peck: false, jump: false });
 
 function walk(state: PigeonState, input: PigeonInput, seconds: number): PigeonState {
   for (let t = 0; t < seconds; t += STEP) state = stepPigeon(state, input, garden);
@@ -15,11 +15,20 @@ function walk(state: PigeonState, input: PigeonInput, seconds: number): PigeonSt
 }
 
 describe('lopen', () => {
-  it('loopt vooruit en kijkt in de looprichting', () => {
+  it('kan opzij lopen terwijl hij vooruit blijft kijken', () => {
     const start = spawnPigeon(garden, 0);
     const end = walk(start, go(1, 0), 0.8);
     expect(end.x).toBeGreaterThan(start.x + 0.8);
-    expect(end.yaw).toBeCloseTo(-Math.PI / 2, 2);
+    expect(end.yaw).toBe(0);
+  });
+
+  it('draait vloeiend en via de kortste kant naar de gevraagde richting', () => {
+    const start = { ...spawnPigeon(garden, 0), yaw: 2.8 };
+    const turn = { ...NO_INPUT, yaw: -2.8 };
+    const first = stepPigeon(start, turn, garden);
+    expect(Math.abs(first.yaw)).toBeGreaterThan(2.8);
+    expect(walk(start, turn, 0.5).yaw).toBeCloseTo(-2.8, 5);
+    expect(Math.abs(stepPigeon(spawnPigeon(garden, 0), { ...NO_INPUT, yaw: 2 }, garden).yaw)).toBeLessThan(0.5);
   });
 
   it('is schuin niet sneller dan rechtdoor', () => {

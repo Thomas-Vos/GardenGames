@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { loft, merge, painted } from '../shapes';
 import { frogSkin } from '../textures';
-import { AnimalModel, type Motion } from './animal';
+import { AnimalModel, hopPhase, type Motion } from './animal';
 
 const GREEN = '#61783b';
 const LIGHT = '#7c8f4b';
@@ -97,11 +97,12 @@ export class FrogModel extends AnimalModel {
 
   protected animate({ air, jump, peck, walking, distance }: Readonly<Motion>): void {
     // Sprongen met gestrekte achterpoten.
-    const hop = (distance * 1.5) % 1;
+    const hop = hopPhase(distance, 1.5);
     const lift = Math.sin(hop * Math.PI) * walking;
     const lean = Math.cos(hop * Math.PI) * walking;
     const stretch = Math.max(air, jump);
-    this.body.position.y = lift * 0.15 - peck * 0.012;
+    // Schuin staan duwt de poten omlaag, dus dan gaat het lijf iets omhoog.
+    this.body.position.y = lift * 0.15 + Math.abs(lean) * 0.045 - peck * 0.012;
     this.body.rotation.x = lean * 0.35 - peck * 0.3 + stretch * 0.3;
     for (const leg of this.hind) leg.rotation.x = lift * 1.25 - lean * 0.3 + stretch * 1.1 + peck * 0.25;
     for (const leg of this.front) leg.rotation.x = lift * 0.7 - lean * 0.3 + stretch * 0.5 + peck * 0.25;

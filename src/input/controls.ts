@@ -1,17 +1,21 @@
+import { Look } from './look';
+
 const FORWARD = ['KeyW', 'ArrowUp'];
 const BACK = ['KeyS', 'ArrowDown'];
 const LEFT = ['KeyA', 'ArrowLeft'];
 const RIGHT = ['KeyD', 'ArrowRight'];
 const MOVEMENT = new Set([...FORWARD, ...BACK, ...LEFT, ...RIGHT]);
 
-const MIN_PITCH = -0.45;
-const MAX_PITCH = 1.15;
+const LEFT_BUTTON = 0;
+const RIGHT_BUTTON = 2;
 const BASE_SENSITIVITY = 0.0024;
 
-/** Toetsenbord en muis. Staat stil zolang er een menu open is. */
+/**
+ * Toetsenbord en muis. De muis draait de duif en de camera samen. Met de
+ * rechtermuisknop ingedrukt kijk je rond zonder dat je duif meedraait. Staat stil zolang er een menu open is.
+ */
 export class Controls {
-  yaw = 0;
-  pitch = 0.24;
+  readonly look = new Look();
   sensitivity = 1;
   onPeck: () => void = () => {};
   onJump: () => void = () => {};
@@ -27,22 +31,28 @@ export class Controls {
   constructor(private readonly canvas: HTMLCanvasElement) {
     window.addEventListener('keydown', (event) => this.keyDown(event));
     window.addEventListener('keyup', (event) => this.held.delete(event.code));
-    window.addEventListener('blur', () => this.held.clear());
-    canvas.addEventListener('mousedown', () => {
+    window.addEventListener('blur', () => this.release());
+    canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+    canvas.addEventListener('mousedown', (event) => {
       if (!this.active) return;
+      // Op een Mac is Ctrl met een klik hetzelfde als de rechtermuisknop.
+      if (event.button === RIGHT_BUTTON || (event.button === LEFT_BUTTON && event.ctrlKey)) this.look.start();
       this.dragging = true;
-      this.lock();
+      if (!this.locked) this.lock();
     });
-    window.addEventListener('mouseup', () => (this.dragging = false));
+    window.addEventListener('mouseup', (event) => {
+      if (event.button === RIGHT_BUTTON || event.ctrlKey || event.buttons === 0) this.look.stop();
+      if (event.buttons === 0) this.dragging = false;
+    });
     window.addEventListener('mousemove', (event) => {
       if (!this.active || !(this.locked || this.dragging)) return;
-      this.yaw -= event.movementX * BASE_SENSITIVITY * this.sensitivity;
-      this.pitch += event.movementY * BASE_SENSITIVITY * this.sensitivity;
-      this.pitch = Math.min(MAX_PITCH, Math.max(MIN_PITCH, this.pitch));
+      const scale = BASE_SENSITIVITY * this.sensitivity;
+      this.look.turn(-event.movementX * scale, event.movementY * scale);
     });
     document.addEventListener('pointerlockchange', () => {
       if (this.locked) return;
       this.dragging = false;
+      this.look.stop();
       if (!this.releasing) this.onUnlock();
       this.releasing = false;
     });
@@ -55,8 +65,7 @@ export class Controls {
   /** Zet de besturing uit zolang een menu open is. */
   setActive(active: boolean): void {
     this.active = active;
-    this.held.clear();
-    this.dragging = false;
+    this.release();
     if (!active && this.locked) {
       this.releasing = true;
       document.exitPointerLock();
@@ -73,7 +82,13 @@ export class Controls {
     }
   }
 
-  /** Looprichting in de wereld, gezien vanuit de camera. */
+  private release(): void {
+    this.held.clear();
+    this.dragging = false;
+    this.look.stop();
+  }
+
+  /** Looprichting in de wereld, gezien vanuit de duif. */
   movement(): { moveX: number; moveZ: number } {
     if (!this.active) return { moveX: 0, moveZ: 0 };
     const axis = (plus: string[], minus: string[]) =>
@@ -81,8 +96,8 @@ export class Controls {
     const forward = axis(FORWARD, BACK);
     const right = axis(RIGHT, LEFT);
     const length = Math.hypot(forward, right) || 1;
-    const sin = Math.sin(this.yaw);
-    const cos = Math.cos(this.yaw);
+    const sin = Math.sin(this.look.heading);
+    const cos = Math.cos(this.look.heading);
     return {
       moveX: (-sin * forward + cos * right) / length,
       moveZ: (-cos * forward - sin * right) / length,

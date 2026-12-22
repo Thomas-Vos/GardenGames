@@ -1,6 +1,7 @@
 // Bekijkpagina voor tijdens het bouwen: alle dieren lopen rond in de tuin.
 // Openen via /dieren.html. Deze pagina zit niet in de versie voor spelers.
 import { garden } from '../maps/garden';
+import { toPose } from '../net/room';
 import { SceneView } from '../render/scene';
 import { ANIMALS } from '../sim/animals';
 import { NO_INPUT, STEP, stepPigeon, type PigeonInput, type PigeonState } from '../sim/pigeon';
@@ -18,7 +19,7 @@ interface Walker {
 
 const walkers = ANIMALS.map((_, i): Walker => ({
   state: { x: -3.2 + (i % 6) * 1.25, z: 1.4 + Math.floor(i / 6) * 1.4, y: 0, yaw: Math.PI / 2, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0 },
-  input: NO_INPUT,
+  input: { ...NO_INPUT, yaw: Math.PI / 2 },
   wait: 1 + Math.random() * 2,
 }));
 
@@ -35,19 +36,21 @@ function select(index: number): void {
 
 function think(walker: Walker): void {
   walker.wait -= STEP;
-  walker.input = { ...walker.input, peck: false, jump: false };
-  if (paused) walker.input = NO_INPUT;
+  const rest = { ...NO_INPUT, yaw: walker.input.yaw };
+  walker.input = paused ? rest : { ...walker.input, peck: false, jump: false };
   if (walker.wait > 0) return;
   walker.wait = 0.6 + Math.random() * 2;
   const choice = Math.random();
   if (choice < 0.1 && !paused) walker.input = { ...walker.input, jump: true };
-  else if (choice < 0.4) walker.input = { ...NO_INPUT, peck: true };
-  else if (choice < 0.55 || paused) walker.input = NO_INPUT;
+  else if (choice < 0.4) walker.input = { ...rest, peck: true };
+  else if (choice < 0.55 || paused) walker.input = rest;
   else {
     // Ongeveer richting het midden, zodat ze niet allemaal in een hoek eindigen.
     const angle = Math.atan2(-walker.state.x, 1 - walker.state.z) + (Math.random() - 0.5) * 4;
     const pace = 0.35 + Math.random() * 0.65;
-    walker.input = { ...NO_INPUT, moveX: Math.sin(angle) * pace, moveZ: Math.cos(angle) * pace };
+    // Meestal vooruit, soms achteruit.
+    const yaw = Math.random() < 0.2 ? angle : angle + Math.PI;
+    walker.input = { ...NO_INPUT, moveX: Math.sin(angle) * pace, moveZ: Math.cos(angle) * pace, yaw };
   }
 }
 
@@ -81,15 +84,12 @@ function frame(now: number): void {
   }
   view.updateAnimals(
     walkers.map(({ state }, id) => ({
-      id,
+      ...toPose(id, state),
       kind: ANIMALS[id]!.kind,
       // Tussen twee stapjes doorschuiven, anders schokt het beeld.
       x: state.x + state.vx * behind,
       z: state.z + state.vz * behind,
       y: Math.max(0, state.y + state.vy * behind),
-      yaw: state.yaw,
-      speed: Math.hypot(state.vx, state.vz),
-      pecks: state.pecks,
     })),
     dt,
   );
