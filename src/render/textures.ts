@@ -180,6 +180,47 @@ export const facade = (tone: BrickTone) =>
     }
   });
 
+/** Ruit met gordijnen erachter en de lucht erin weerspiegeld. */
+export const windowPane = () =>
+  pixelTexture(64, 97, (ctx, random, size) => {
+    const fade = ctx.createLinearGradient(0, 0, 0, size);
+    fade.addColorStop(0, '#5f7482');
+    fade.addColorStop(0.5, '#38474f');
+    fade.addColorStop(1, '#263036');
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, size, size);
+    for (const left of [true, false]) {
+      for (let i = 0; i < 11; i++) {
+        ctx.fillStyle = i % 3 ? '#a39e90' : '#878376';
+        ctx.fillRect(left ? i : size - 1 - i, 0, 1, size);
+      }
+    }
+    ctx.fillStyle = 'rgba(205,222,232,0.13)';
+    for (const [x, w] of [[20, 13], [38, 5]] as const) {
+      ctx.beginPath();
+      ctx.moveTo(x + 14, 0);
+      ctx.lineTo(x + 14 + w, 0);
+      ctx.lineTo(x + w - 14, size);
+      ctx.lineTo(x - 14, size);
+      ctx.fill();
+    }
+    weather(ctx, random, size, [[4, 0.08], [size, 0.04]]);
+  });
+
+export const kitchenFloor = () =>
+  pixelTexture(64, 101, (ctx, random, size) => {
+    for (let y = 0; y < 4; y++) {
+      for (let x = 0; x < 4; x++) {
+        ctx.fillStyle = (x + y) % 2 ? '#c9c1ad' : '#7c6a58';
+        ctx.fillRect(x * 16, y * 16, 16, 16);
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        ctx.fillRect(x * 16, y * 16, 16, 1);
+        ctx.fillRect(x * 16, y * 16, 1, 16);
+      }
+    }
+    weather(ctx, random, size, [[5, 0.08], [size, 0.05]]);
+  });
+
 export const roofTiles = () =>
   pixelTexture(64, 49, (ctx, random, size) => {
     for (let y = 0; y < size; y += 8) {

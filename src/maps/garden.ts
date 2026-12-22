@@ -27,6 +27,16 @@ export const layout = {
     start: { x: 2.55, z: 0.5 },
   },
   rug: { x: 0, z: 3.1, width: 3.2, depth: 2 },
+  /** Langs de rechterkant. `front` is de gevel; de deur komt later uit in de keuken. */
+  house: {
+    front: 6,
+    minZ: -5.3,
+    maxZ: 5.7,
+    depth: 7.5,
+    eaves: 5.3,
+    ridge: 8.9,
+    door: { z: 3.1, width: 1.05, height: 2.1, mat: { width: 0.8, depth: 0.5 } },
+  },
 } as const;
 
 const { hammock, chair, table, tableLantern, bench, flowerPot, sign, bowls } = layout;

@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { garden, layout } from '../maps/garden';
+import { buildHouse } from './house';
 import { lumpy } from './shapes';
 import * as tex from './textures';
 import { TextBoard, seededRandom } from './textures';
 
 const FENCE_HEIGHT = 1.9;
 const SHED_HEIGHT = 2.5;
-const HOUSE_HEIGHT = 5;
 
 export interface GardenView {
   root: THREE.Group;
@@ -60,7 +60,6 @@ export function buildGarden(): GardenView {
   const gateTexture = tex.planks('gate');
   const signWood = lambert('#ffffff', tex.planks('sign'));
   const shedTexture = tex.bricks('shed');
-  const houseTexture = tex.bricks('house');
   const leafTexture = tex.leaves();
   const leaf = lambert('#ffffff', leafTexture);
   const crownLeaf = tiled(leafTexture, 5, 3);
@@ -124,6 +123,8 @@ export function buildGarden(): GardenView {
   const isCovered = (x: number, z: number) => {
     const { rug } = layout;
     if (Math.abs(x - rug.x) < rug.width / 2 + 0.1 && Math.abs(z - rug.z) < rug.depth / 2 + 0.1) return true;
+    const { front, door } = layout.house;
+    if (x > front - door.mat.depth - 0.2 && Math.abs(z - door.z) < door.mat.width / 2 + 0.15) return true;
     // Ruimte voor de breedte van een pol, die ook nog schuin kan staan.
     const margin = 0.1;
     return garden.colliders.some((c) =>
@@ -190,10 +191,7 @@ export function buildGarden(): GardenView {
   add(box(0.05, 0.16, 0.07), metal, gateX - 0.75, 1.05, minZ + 0.05);
 
   // --- Huis rechts ---
-  add(box(2, HOUSE_HEIGHT, depth + 5), tiled(houseTexture, 9, 3.5), maxX + 1, HOUSE_HEIGHT / 2, 0);
-  add(box(0.1, 1.5, 2.5), frame, maxX, 1.75, -0.6);
-  for (const z of [-1.2, 0]) add(box(0.06, 1.3, 1.1), glass, maxX - 0.04, 1.75, z);
-  add(box(0.26, 0.07, 2.7), frame, maxX - 0.08, 0.98, -0.6);
+  root.add(buildHouse());
 
   // --- Heg aan de voorkant ---
   add(box(width + 0.4, 1.35, 1.04), tiled(leafTexture, 12, 1.4), 0, 0.67, maxZ + 0.5);

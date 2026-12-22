@@ -175,6 +175,12 @@ describe('botsen', () => {
     }
   });
 
+  it('kan tot voor de keukendeur lopen', () => {
+    const { front, door } = layout.house;
+    const spot = { x: front - PIGEON_RADIUS, z: door.z };
+    expect(resolveCollisions(spot.x, spot.z, PIGEON_RADIUS, garden)).toEqual(spot);
+  });
+
   it('komt niet vast te zitten op een startplek', () => {
     for (let i = 0; i < 8; i++) {
       const { x, z } = spawnPigeon(garden, i);
