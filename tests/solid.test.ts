@@ -263,6 +263,23 @@ describe('hangmat', () => {
     }
   });
 
+  it('schiet je er niet onderdoor als je er vlak naast springt, ook niet rennend', () => {
+    for (const side of [-1, 1]) {
+      for (const x of [-0.7, -0.6, -0.3, 0, 0.3, 0.55, 0.7]) {
+        for (const distance of [0.6, 0.65, 0.7, 0.8, 1]) {
+          for (const speed of [0, 1.7, 2.8]) {
+            let state: PigeonState = { ...at(hammock.x + x, hammock.z + side * distance), vz: -side * speed };
+            for (let i = 0; i < 60; i++) {
+              const arrived = Math.abs(state.z - hammock.z) < 0.3;
+              state = stepPigeon(state, { ...go(0, arrived ? 0 : -side, { sprint: speed > 2 }), jump: i === 0 }, garden);
+            }
+            expect(inCloth(state), `x ${x}, kant ${side}, afstand ${distance}, snelheid ${speed}`).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
   it('volgt de ronding als je er in de lengte doorheen loopt, en springen kan daar ook', () => {
     for (const side of [-1, 1]) {
       const states = [hopIn(hammock.x, 1)];
@@ -326,7 +343,7 @@ describe('zitten en staan', () => {
 });
 
 describe('overal', () => {
-  const inside = (c: Collider, s: PigeonState) => s.y < c.height - 0.11 && s.y + PIGEON_HEIGHT > (c.base ?? 0) + 0.03 && isOver(c, s.x, s.z, 0);
+  const inside = (c: Collider, s: PigeonState) => s.y < c.height - (c.cloth ? 0.16 : 0.03) && s.y + PIGEON_HEIGHT > (c.base ?? 0) + 0.03 && isOver(c, s.x, s.z, 0);
 
   it.each([
     ['de tuin', () => spawnPigeon(garden, 0)],

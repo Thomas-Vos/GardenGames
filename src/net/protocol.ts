@@ -7,7 +7,7 @@ import type { PigeonInput, PigeonState } from '../sim/pigeon';
 import type { RoundBasics, RoundPhase } from '../sim/round';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 14;
+export const PROTOCOL_VERSION = 15;
 
 /** Redenen die de host kan geven om je niet (meer) toe te laten. */
 export const HOST_REASONS = ['version', 'full', 'started', 'host-away', 'host-stopped'] as const;

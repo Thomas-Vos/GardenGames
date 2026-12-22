@@ -300,7 +300,7 @@ export function buildOrchard(): OrchardView {
   for (let i = 0; i < 4; i++) add(box(picnic.width, 0.06, picnic.depth / 4 - 0.015), plank, picnic.x, picnic.top - 0.03, picnic.z - picnic.depth / 2 + (i + 0.5) * (picnic.depth / 4));
   for (const side of [-1, 1]) {
     add(box(picnic.width, 0.05, 0.26), plank, picnic.x, picnic.seat - 0.025, picnic.z + side * 0.78);
-    add(box(0.09, picnic.top - 0.06, 0.68), wood, picnic.x + side * 0.6, (picnic.top - 0.06) / 2, picnic.z);
+    add(box(0.09, picnic.top - 0.06, picnic.leg), wood, picnic.x + side * 0.6, (picnic.top - 0.06) / 2, picnic.z);
     for (const end of [-1, 1]) add(box(0.09, picnic.seat - 0.05, 0.2), wood, picnic.x + end * 0.6, (picnic.seat - 0.05) / 2, picnic.z + side * 0.78);
   }
 

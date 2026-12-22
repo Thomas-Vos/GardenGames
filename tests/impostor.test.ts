@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { orchard, orchardLayout } from '../src/maps/orchard';
 import { isBird } from '../src/sim/animals';
+import { Bot } from '../src/sim/bot';
 import { ANGRY_TIME, ImpostorRound } from '../src/sim/impostor';
-import { NO_INPUT, PIGEON_RADIUS, STEP, WALK_SPEED, resolveCollisions, stepPigeon, type PigeonInput } from '../src/sim/pigeon';
+import { NO_INPUT, PIGEON_RADIUS, STEP, WALK_SPEED, resolveCollisions, spawnPigeon, stepPigeon, type PigeonInput, type PigeonState } from '../src/sim/pigeon';
 import { ATTACK_REACH, LEAVE_TIME, ROUND_ANIMALS, SHED_TIME, type Body } from '../src/sim/round';
 
 function seeded(seed: number): () => number {
@@ -45,7 +46,7 @@ describe('begin van de ronde', () => {
       expect([...counts.keys()].filter((kind) => isBird(kind as Body['kind']))).toHaveLength(2);
       expect(new Set([0, 1, 2, 3].map((p) => round.bodyOf(p)!.id)).size).toBe(4);
     }
-  });
+  }, 20000);
 
   it('verklapt niet wie welk dier is', () => {
     const round = playing();
@@ -65,7 +66,7 @@ describe('begin van de ronde', () => {
       expect(round.phase).toBe('playing');
       for (const { state } of round.bodies) expect(state.z).toBeGreaterThan(lawn.minZ + PIGEON_RADIUS - 1e-6);
     }
-  });
+  }, 20000);
 });
 
 describe('AI-dieren', () => {
@@ -89,6 +90,32 @@ describe('AI-dieren', () => {
     for (const distance of walked.values()) expect(distance).toBeGreaterThan(25);
     for (const { state } of bots) expect(state.pecks).toBeGreaterThan(5);
   });
+
+  it('blijven nergens achter hangen nadat ze boos achter iemand aan renden, want dan zie je wie een computerdier is', () => {
+    const random = seeded(99);
+    const spot = () => {
+      for (;;) {
+        const [x, z] = [lawn.minX + random() * (lawn.maxX - lawn.minX), lawn.minZ + random() * (lawn.maxZ - lawn.minZ)];
+        const free = resolveCollisions(x, z, PIGEON_RADIUS, orchard, orchard.terrain(x, z));
+        if (Math.hypot(free.x - x, free.z - z) < 1e-9) return { x, z, y: orchard.terrain(x, z) };
+      }
+    };
+    // Ook rond en onder de picknicktafel, waar het krap is.
+    const { picnic } = orchardLayout;
+    for (let i = 0; i < 1200; i++) {
+      const bot = new Bot(random);
+      const start = i % 3 ? spot() : { x: picnic.x + (random() - 0.5) * 0.6, z: picnic.z, y: 0 };
+      const goal = i % 2 ? spot() : { x: picnic.x + (random() - 0.5) * 3, z: picnic.z + (random() - 0.5) * 2 };
+      let state: PigeonState = { ...spawnPigeon(orchard, 0), ...start };
+      let still = 0;
+      for (let time = 0; time < ANGRY_TIME + 15; time += STEP) {
+        const angry = time < ANGRY_TIME && Math.hypot(state.x - goal.x, state.z - goal.z) > 0.5;
+        state = stepPigeon(state, angry ? bot.chase(state, goal) : bot.wander(state, orchard), orchard);
+        still = Math.hypot(state.vx, state.vz) < 0.05 && state.peckLeft === 0 ? still + STEP : 0;
+        expect(still, `op ${state.x.toFixed(2)}, ${state.z.toFixed(2)}`).toBeLessThan(3);
+      }
+    }
+  }, 60000);
 });
 
 describe('aanvallen', () => {

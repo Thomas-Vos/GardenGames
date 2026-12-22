@@ -51,7 +51,8 @@ export const orchardLayout = {
     { x: 8.1, z: -7.2, level: 1 },
   ],
   bale: { width: 1.15, depth: 0.6, height: 0.5 },
-  picnic: { x: 5.4, z: 6.3, width: 1.8, depth: 0.8, top: 0.74, seat: 0.42 },
+  /** `leg` is hoe diep de poten zijn. Naast een poot moet een dier passen, anders zit een AI-dier vast onder de tafel. */
+  picnic: { x: 5.4, z: 6.3, width: 1.8, depth: 0.8, top: 0.74, seat: 0.42, leg: 0.4 },
   barrow: { x: -5, z: -6.4, turn: 0.7 },
   logs: { x: 3.7, z: -7.5, width: 1.8, depth: 0.6, height: 0.6 },
   /** Alleen bij Petryk: het blaadje midden op het gras, en het kindje bij de achterste schutting. */
@@ -104,7 +105,7 @@ const colliders: Collider[] = [
   ...bales.map(({ x, z, level }) =>
     box(x, z, bale.width, bale.depth, (level + 1) * bale.height, level ? level * bale.height : undefined)),
   box(picnic.x, picnic.z, picnic.width, picnic.depth, picnic.top, picnic.top - 0.06),
-  ...[-1, 1].map((side) => box(picnic.x + side * 0.6, picnic.z, 0.1, 0.7, picnic.top - 0.06)),
+  ...[-1, 1].map((side) => box(picnic.x + side * 0.6, picnic.z, 0.1, picnic.leg, picnic.top - 0.06)),
   ...[-1, 1].map((side) => box(picnic.x, picnic.z + side * 0.78, picnic.width, 0.26, picnic.seat)),
   box(barrow.x, barrow.z, 1.04, 0.52, 0.53, undefined, barrow.turn),
   box(logs.x, logs.z, logs.width, logs.depth, logs.height),

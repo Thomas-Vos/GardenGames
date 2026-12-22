@@ -10,6 +10,7 @@ import type { ImpostorInfo } from '../src/sim/impostor';
 import { MAX_PLAYERS } from '../src/sim/lobby';
 import type { PetrykInfo } from '../src/sim/petryk';
 import { CARRY_PACE, JUMP_HEIGHT, NO_INPUT, RUN_SPEED, STEP, WALK_SPEED, type PigeonInput } from '../src/sim/pigeon';
+import { seeded } from './seeded';
 
 /** Een nagebootste lijn. Berichten komen pas aan bij `deliver`, zoals op een echt netwerk. */
 class FakeChannel implements Channel {
@@ -50,7 +51,10 @@ beforeEach(() => {
   FakeChannel.time = 0;
   FakeChannel.delay = 0;
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 const deliver = () => channels.forEach((c) => c.deliver());
 
@@ -281,6 +285,8 @@ describe('ronde Petryk', () => {
   const info = (room: HostRoom | GuestRoom) => room.round as PetrykInfo;
 
   async function started(seconds = 5.5) {
+    // Een vast begin: wie rechtdoor loopt, komt dan nooit toevallig tegen een boom.
+    vi.spyOn(Math, 'random').mockImplementation(seeded(3));
     const host = new HostRoom(garden, 'Thomas', 'frog');
     const { guest } = await visit(host, 'Sander');
     host.setMode('petryk');
@@ -333,6 +339,8 @@ describe('ronde Petryk', () => {
     expect(onHost.carries).toBe(true);
     expect(onHost.x).toBeCloseTo(own(guest).x, 2);
     expect(onHost.z).toBeCloseTo(own(guest).z, 2);
+    // De host staat even stil, zodat ook zijn laatste bericht aankomt. Anders kan de klok net een seconde schelen.
+    run(0.2, [[guest, NO_INPUT]]);
     expect({ ...info(guest), bodyId: 0 }).toEqual({ ...info(host), bodyId: 0 });
   });
 
