@@ -108,7 +108,7 @@ export class GuestRoom implements Room {
     const self = blendPose(toPose(this.selfId, this.previous), toPose(this.selfId, this.current), alpha);
     self.x += this.offsetX;
     self.z += this.offsetZ;
-    self.y = Math.max(0, self.y + this.offsetY);
+    self.y = Math.max(this.map.terrain(self.x, self.z), self.y + this.offsetY);
     self.pecks = this.current.pecks;
     return [self, ...this.buffer.sample(now).filter((pose) => pose.id !== this.selfId)];
   }

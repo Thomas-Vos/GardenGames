@@ -21,9 +21,9 @@ export function cameraDistance(
     const x = target.x + direction.x * distance;
     const y = target.y + direction.y * distance;
     const z = target.z + direction.z * distance;
-    if (y < MIN_HEIGHT) break;
     if (x < minX + WALL_MARGIN || x > maxX - WALL_MARGIN) break;
     if (z < minZ + WALL_MARGIN || z > maxZ - WALL_MARGIN) break;
+    if (y < map.terrain(x, z) + MIN_HEIGHT) break;
     const blocked = map.colliders.some((c) => {
       if (y > c.height + WALL_MARGIN || y < (c.base ?? 0) - WALL_MARGIN) return false;
       if (c.kind === 'circle') return Math.hypot(x - c.x, z - c.z) < c.r + WALL_MARGIN;

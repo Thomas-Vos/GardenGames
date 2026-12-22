@@ -1,8 +1,10 @@
+import type { Terrain } from './terrain';
+
 /** Een obstakel waar duiven en de camera tegenaan botsen. Maten in meters. */
 export type Collider = {
   x: number;
   z: number;
-  /** Hoogte van de bovenkant. Daar kun je op staan. */
+  /** Hoogte van de bovenkant, gemeten vanaf nul en dus met de heuvel erbij. Daar kun je op staan. */
   height: number;
   /** Hoogte van de onderkant, voor iets waar je onderdoor kunt. Zonder is dat de grond. */
   base?: number;
@@ -28,6 +30,8 @@ export interface Interactable {
 export interface GameMap {
   id: string;
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  /** Hoogte van het gras. Nergens lager dan nul, anders komt er een kier onder de muren. */
+  terrain: Terrain;
   colliders: readonly Collider[];
   interactables: readonly Interactable[];
   /** Spelers komen in een kring rond dit punt binnen. */

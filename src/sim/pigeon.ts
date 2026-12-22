@@ -13,6 +13,10 @@ export const JUMP_HEIGHT = 0.68;
 const JUMP_SPEED = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT);
 /** Zo weinig lager dan een voorwerp telt nog als erbovenop. */
 const STEP_UP = 0.02;
+/** Zoveel mag de grond per stapje zakken voordat een duif loskomt. Zo huppelt hij niet de heuvel af. */
+const STEP_DOWN = 0.05;
+/** Hoogtes komen afgerond over het netwerk, dus precies gelijk is te streng. */
+const GROUND_MARGIN = 0.001;
 
 const ACCELERATION = 12;
 const TURN_SPEED = 11;
@@ -30,7 +34,7 @@ export interface PigeonInput {
 export interface PigeonState {
   x: number;
   z: number;
-  /** Hoogte van de poten boven het gras. */
+  /** Hoogte van de poten, gemeten vanaf nul en dus met de heuvel erbij. */
   y: number;
   /** 0 is naar het noorden (-z), positief draait naar links. */
   yaw: number;
@@ -48,7 +52,7 @@ export const NO_INPUT: PigeonInput = { moveX: 0, moveZ: 0, yaw: 0, peck: false, 
 /** Eén stap van een duif. Verandert de oude toestand niet. */
 export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap): PigeonState {
   let { y, vy, yaw, peckLeft, pecks } = state;
-  const grounded = vy <= 0 && y <= groundHeight(state.x, state.z, y, map);
+  const grounded = vy <= 0 && y <= groundHeight(state.x, state.z, y, map) + GROUND_MARGIN;
 
   peckLeft = Math.max(0, peckLeft - STEP);
   if (input.peck && peckLeft === 0 && grounded) {
@@ -56,7 +60,8 @@ export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap)
     pecks += 1;
   }
 
-  if (input.jump && grounded && peckLeft === 0) vy = JUMP_SPEED;
+  const jumps = input.jump && grounded && peckLeft === 0;
+  if (jumps) vy = JUMP_SPEED;
 
   let moveX = peckLeft > 0 ? 0 : input.moveX;
   let moveZ = peckLeft > 0 ? 0 : input.moveZ;
@@ -97,7 +102,7 @@ export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap)
     y = ceiling - PIGEON_HEIGHT;
     vy = Math.min(0, vy);
   }
-  if (y <= ground) {
+  if (y <= ground || (grounded && !jumps && y - ground < STEP_DOWN)) {
     y = ground;
     vy = 0;
   }
@@ -108,10 +113,12 @@ export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap)
 export function spawnPigeon(map: GameMap, index: number): PigeonState {
   const { spawn } = map;
   const angle = (index * Math.PI * 2) / 8;
+  const x = spawn.x + Math.sin(angle) * spawn.radius;
+  const z = spawn.z + Math.cos(angle) * spawn.radius;
   return {
-    x: spawn.x + Math.sin(angle) * spawn.radius,
-    z: spawn.z + Math.cos(angle) * spawn.radius,
-    y: 0,
+    x,
+    z,
+    y: map.terrain(x, z),
     yaw: spawn.yaw,
     vx: 0,
     vz: 0,
@@ -124,7 +131,7 @@ export function spawnPigeon(map: GameMap, index: number): PigeonState {
 /** Hoogte van wat er onder de duif zit: het gras of een voorwerp waar hij boven zit. */
 export function groundHeight(x: number, z: number, y: number, map: GameMap): number {
   const margin = PIGEON_RADIUS * 0.6;
-  let ground = 0;
+  let ground = map.terrain(x, z);
   for (const c of map.colliders) {
     if (c.height > y + STEP_UP || c.height <= ground) continue;
     const above =

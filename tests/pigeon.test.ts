@@ -52,7 +52,10 @@ describe('lopen', () => {
 describe('springen', () => {
   const jump: PigeonInput = { ...NO_INPUT, jump: true };
   const bench = layout.bench;
-  const at = (x: number, z: number): PigeonState => ({ ...spawnPigeon(garden, 0), x, z });
+  /** Op het gras, of `above` meter daarboven. */
+  const at = (x: number, z: number, above = 0): PigeonState => ({ ...spawnPigeon(garden, 0), x, z, y: garden.terrain(x, z) + above });
+  /** Hoogte boven het gras. */
+  const height = (s: PigeonState) => s.y - garden.terrain(s.x, s.z);
 
   /** Springt één keer en geeft elke stand tot de landing terug. */
   function flight(state: PigeonState, direction = NO_INPUT): PigeonState[] {
@@ -64,14 +67,14 @@ describe('springen', () => {
 
   it('gaat omhoog en komt weer op het gras', () => {
     const states = flight(at(0, 2));
-    expect(Math.max(...states.map((s) => s.y))).toBeCloseTo(JUMP_HEIGHT, 1);
-    expect(states.at(-1)!.y).toBe(0);
+    expect(Math.max(...states.map(height))).toBeCloseTo(JUMP_HEIGHT, 1);
+    expect(height(states.at(-1)!)).toBe(0);
   });
 
   it('kan niet in de lucht nog eens springen', () => {
     let state = at(0, 2);
     let highest = 0;
-    for (let i = 0; i < 15; i++) highest = Math.max(highest, (state = stepPigeon(state, jump, garden)).y);
+    for (let i = 0; i < 15; i++) highest = Math.max(highest, height((state = stepPigeon(state, jump, garden))));
     expect(highest).toBeLessThan(JUMP_HEIGHT + 0.02);
   });
 
@@ -84,40 +87,41 @@ describe('springen', () => {
     const landed = flight(at(bench.x + 0.7, bench.z), go(-1, 0)).at(-1)!;
     expect(landed.y).toBe(0.525);
     expect(walk(landed, NO_INPUT, 1).y).toBe(0.525);
-    expect(walk(landed, go(1, 0), 1.5).y).toBe(0);
+    expect(height(walk(landed, go(1, 0), 1.5))).toBe(0);
   });
 
   it('loopt zonder sprong gewoon tegen het bankje', () => {
     const state = walk(at(bench.x + 1, bench.z), go(-1, 0), 1);
-    expect(state.y).toBe(0);
+    expect(height(state)).toBe(0);
     expect(state.x).toBeGreaterThan(bench.x + 0.3);
   });
 
   it('komt niet boven op hoge voorwerpen of over de muren', () => {
     for (const { x, z } of [layout.chair, layout.table, layout.flowerPot]) {
       const end = flight(at(x, z + 0.8), go(0, -1)).at(-1)!;
-      expect(end.y).toBe(0);
+      expect(height(end)).toBe(0);
     }
     expect(flight(at(garden.bounds.maxX - 0.3, 3), go(1, 0)).at(-1)!.x).toBeLessThan(garden.bounds.maxX);
   });
 
   const { table, tableLantern, bowls } = layout;
+  const tableTop = table.top + garden.terrain(table.x, table.z);
   const stepping = layout.lanterns[0];
 
   it('kan via een lantaarn op de tafel springen', () => {
     const direction = go((table.x - stepping.x) / 1.1, (table.z - stepping.z) / 1.1);
-    const landed = flight({ ...at(stepping.x, stepping.z), y: 0.5 }, direction).at(-1)!;
-    expect(landed.y).toBe(table.top);
+    const landed = flight(at(stepping.x, stepping.z, 0.5), direction).at(-1)!;
+    expect(landed.y).toBe(tableTop);
   });
 
   it('loopt op de tafel tegen de lantaarn aan, van alle kanten', () => {
     for (let i = 0; i < 12; i++) {
       const [sin, cos] = [Math.sin(i * 0.52), Math.cos(i * 0.52)];
-      let state: PigeonState = { ...at(tableLantern.x + sin * 0.34, tableLantern.z + cos * 0.34), y: table.top };
+      let state: PigeonState = { ...at(tableLantern.x + sin * 0.34, tableLantern.z + cos * 0.34), y: tableTop };
       for (let step = 0; step < 30; step++) {
         state = stepPigeon(state, go(-sin, -cos), garden);
         const distance = Math.hypot(state.x - tableLantern.x, state.z - tableLantern.z);
-        if (state.y === table.top) expect(distance).toBeGreaterThan(0.28);
+        if (state.y === tableTop) expect(distance).toBeGreaterThan(0.28);
       }
     }
   });
@@ -126,13 +130,13 @@ describe('springen', () => {
     const under = at(table.x + 0.5, table.z);
     expect(resolveCollisions(under.x, under.z, PIGEON_RADIUS, garden)).toEqual({ x: under.x, z: under.z });
     // Vanaf een verhoging, want van de grond af komt hij niet zo hoog.
-    let state: PigeonState = { ...under, y: 0.4, vy: 3 };
+    let state: PigeonState = { ...under, y: under.y + 0.4, vy: 3 };
     for (let i = 0; i < 30; i++) {
       state = stepPigeon(state, NO_INPUT, garden);
-      expect(state.y + PIGEON_HEIGHT).toBeLessThanOrEqual(table.top - 0.06 + 1e-9);
+      expect(state.y + PIGEON_HEIGHT).toBeLessThanOrEqual(tableTop - 0.06 + 1e-9);
       expect(state.x).toBeCloseTo(under.x);
     }
-    expect(state.y).toBe(0);
+    expect(height(state)).toBe(0);
   });
 
   it('loopt niet door de bordjes achter de voerbakken', () => {
@@ -154,6 +158,60 @@ describe('springen', () => {
       const free = resolveCollisions(state.x, state.z, PIGEON_RADIUS, garden, state.y);
       expect(Math.hypot(free.x - state.x, free.z - state.z)).toBeLessThan(0.17);
     }
+  });
+});
+
+describe('glooiingen', () => {
+  const { terrain, bounds, colliders } = garden;
+  const slope = (x: number, z: number) =>
+    Math.hypot(terrain(x + 0.01, z) - terrain(x - 0.01, z), terrain(x, z + 0.01) - terrain(x, z - 0.01)) / 0.02;
+
+  it('zijn te zien, maar nergens hoog of steil', () => {
+    let highest = 0;
+    for (let x = bounds.minX; x <= bounds.maxX; x += 0.05) {
+      for (let z = bounds.minZ; z <= bounds.maxZ; z += 0.05) {
+        highest = Math.max(highest, terrain(x, z));
+        expect(terrain(x, z)).toBeGreaterThanOrEqual(0);
+        expect(slope(x, z)).toBeLessThan(0.3);
+      }
+    }
+    expect(highest).toBeGreaterThan(0.2);
+    expect(highest).toBeLessThan(0.35);
+  });
+
+  it('laten elk voorwerp recht en zonder kier staan', () => {
+    for (const c of colliders.filter((c) => c.base === undefined)) {
+      const [w, d] = c.kind === 'circle' ? [c.r * 0.7, c.r * 0.7] : [c.halfW, c.halfD];
+      for (const [x, z] of [[-w, -d], [w, -d], [-w, d], [w, d]] as const) {
+        expect(Math.abs(terrain(c.x + x, c.z + z) - terrain(c.x, c.z))).toBeLessThan(0.012);
+      }
+    }
+  });
+
+  it('laten de deurmat vlak liggen', () => {
+    const { front, door } = layout.house;
+    for (const z of [-1, 0, 1]) {
+      for (const x of [0, 0.3, door.mat.depth + 0.04]) {
+        expect(terrain(front - x, door.z + (z * door.mat.width) / 2)).toBeLessThan(0.002);
+      }
+    }
+  });
+
+  it('houden een lopende duif op de grond, omhoog en omlaag', () => {
+    for (const x of [-3.2, 1.4, 3.4]) {
+      let state: PigeonState = { ...spawnPigeon(garden, 0), x, z: 4.7, y: terrain(x, 4.7) };
+      for (let i = 0; i < 90; i++) {
+        state = stepPigeon(state, go(0, -1), garden);
+        expect(state.y).toBe(groundHeight(state.x, state.z, state.y, garden));
+        expect(state.vy).toBe(0);
+      }
+    }
+  });
+
+  it('laten je springen als je hoogte afgerond van de host komt', () => {
+    const start = spawnPigeon(garden, 1);
+    const rounded = { ...start, y: Math.ceil(start.y * 1e4) / 1e4 };
+    expect(stepPigeon(rounded, { ...NO_INPUT, jump: true }, garden).vy).toBeGreaterThan(0);
   });
 });
 

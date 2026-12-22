@@ -4,7 +4,8 @@ const DUST_COUNT = 70;
 const FEATHER_COUNT = 34;
 const DUST_TIME = 1;
 const FEATHER_TIME = 2.6;
-const GROUND = 0.012;
+/** Zo hoog blijft een veer boven de grond liggen. */
+const FEATHER_LIFT = 0.012;
 
 interface Bit {
   position: THREE.Vector3;
@@ -53,7 +54,8 @@ export class Puff {
   private readonly place = new THREE.Object3D();
   private time = 0;
 
-  constructor(x: number, y: number, z: number) {
+  /** `ground` geeft de hoogte van waar een veer op neerkomt. */
+  constructor(x: number, y: number, z: number, private readonly ground: (x: number, z: number) => number) {
     this.root.position.set(x, y, z);
     const p = (parts ??= createParts());
     this.dust = new THREE.InstancedMesh(p.dust, p.dustSkin, DUST_COUNT);
@@ -107,13 +109,15 @@ export class Puff {
       bit.velocity.z *= drag;
       // Een veer dwarrelt: hij valt nooit snel.
       bit.velocity.y = Math.max(-0.42, bit.velocity.y * drag - dt * 2.4);
-      if (bit.position.y > GROUND) {
+      const { position } = this.root;
+      const ground = this.ground(position.x + bit.position.x, position.z + bit.position.z) - position.y + FEATHER_LIFT;
+      if (bit.position.y > ground) {
         bit.position.x += Math.sin(this.time * 5 + i) * 0.16 * dt;
         this.move(bit, dt);
         bit.spin.multiplyScalar(Math.exp(-dt * 0.9));
       }
-      if (bit.position.y <= GROUND) {
-        bit.position.y = GROUND;
+      if (bit.position.y <= ground) {
+        bit.position.y = ground;
         bit.rotation.set(0, bit.rotation.y, 0);
       }
       const left = Math.max(0, bit.life - this.time);

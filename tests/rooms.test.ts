@@ -122,6 +122,7 @@ describe('samen in een tuin', () => {
     const host = new HostRoom(garden, 'Thomas');
     const { guest } = await visit(host, 'Sander');
     FakeChannel.delay = 0.1;
+    const start = guest.poses(FakeChannel.time, 1)[0]!.y;
     let onHost = 0;
     let onGuest = 0;
     for (let i = 0; i < 40; i++) {
@@ -129,9 +130,9 @@ describe('samen in een tuin', () => {
       onHost = Math.max(onHost, host.poses(FakeChannel.time, 1).find((p) => p.id === 1)!.y);
       onGuest = Math.max(onGuest, guest.poses(FakeChannel.time, 1)[0]!.y);
     }
-    expect(onGuest).toBeCloseTo(JUMP_HEIGHT, 1);
-    expect(onHost).toBeCloseTo(JUMP_HEIGHT, 1);
-    expect(guest.poses(FakeChannel.time, 1)[0]!.y).toBe(0);
+    expect(onGuest - start).toBeCloseTo(JUMP_HEIGHT, 1);
+    expect(onHost - start).toBeCloseTo(JUMP_HEIGHT, 1);
+    expect(guest.poses(FakeChannel.time, 1)[0]!.y).toBeCloseTo(start, 3);
   });
 
   it('laat iedereen zien in welk dier je verandert', async () => {

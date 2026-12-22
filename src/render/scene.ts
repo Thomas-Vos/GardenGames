@@ -4,7 +4,7 @@ import type { AnimalKind } from '../sim/animals';
 import { cameraDistance } from '../sim/camera';
 import { groundHeight } from '../sim/pigeon';
 import { createAnimal } from './animals';
-import type { AnimalModel, AnimalPose } from './animals/animal';
+import type { AnimalModel, AnimalPose, Slope } from './animals/animal';
 import { buildGarden, type GardenView } from './garden';
 import { Puff } from './puff';
 import { SKY_HORIZON, sky } from './textures';
@@ -99,12 +99,13 @@ export class SceneView {
         this.scene.add(animal.model.root);
       } else if (animal.kind !== kind) {
         Object.assign(animal, { kind, changing: 0, swapped: false });
-        const puff = new Puff(pose.x, pose.y, pose.z);
+        const puff = new Puff(pose.x, pose.y, pose.z, (x, z) => groundHeight(x, z, pose.y + 0.2, this.map));
         this.puffs.push(puff);
         this.scene.add(puff.root);
       }
       if (animal.changing !== null) this.change(animal, dt);
-      animal.model.update(pose, groundHeight(pose.x, pose.z, pose.y, this.map), dt);
+      const floor = groundHeight(pose.x, pose.z, pose.y, this.map);
+      animal.model.update(pose, floor, dt, this.slope(pose.x, pose.z, floor));
     }
     this.puffs = this.puffs.filter((puff) => {
       const visible = puff.update(dt);
@@ -116,6 +117,17 @@ export class SceneView {
       this.scene.remove(model.root);
       this.animals.delete(id);
     }
+  }
+
+  /** Hoe scheef het gras is. Boven op een voorwerp sta je altijd recht. */
+  private slope(x: number, z: number, floor: number): Slope {
+    const { terrain } = this.map;
+    if (floor > terrain(x, z)) return { x: 0, z: 0 };
+    const reach = 0.12;
+    return {
+      x: (terrain(x + reach, z) - terrain(x - reach, z)) / (2 * reach),
+      z: (terrain(x, z + reach) - terrain(x, z - reach)) / (2 * reach),
+    };
   }
 
   /** Het oude dier krimpt in het stof, het nieuwe springt eruit tevoorschijn. */

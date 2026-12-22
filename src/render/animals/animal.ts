@@ -30,6 +30,14 @@ export interface Motion {
   distance: number;
 }
 
+/** Hoeveel de grond stijgt per meter naar rechts (x) en naar voren op de map (z). */
+export interface Slope {
+  x: number;
+  z: number;
+}
+
+const FLAT: Slope = { x: 0, z: 0 };
+
 const LANDING_TIME = 1.3;
 const LANDING_HEIGHT = 3.2;
 
@@ -59,6 +67,8 @@ export abstract class AnimalModel {
   constructor(private readonly shadowWidth: number, private readonly shadowLength: number) {
     const { plane, material } = shadow();
     this.shadow = new THREE.Mesh(plane, material);
+    // Eerst draaien en dan pas kantelen, zodat het dier in zijn eigen looprichting meehelt.
+    this.root.rotation.order = 'YXZ';
     this.root.add(this.shadow);
   }
 
@@ -94,10 +104,11 @@ export abstract class AnimalModel {
     this.lastYaw = previous.lastYaw;
     this.lastPecks = previous.lastPecks;
     this.motion.distance = previous.motion.distance;
+    this.root.rotation.copy(previous.root.rotation);
   }
 
-  /** `floor` is de hoogte van wat er onder het dier zit. */
-  update(pose: AnimalPose, floor: number, dt: number): void {
+  /** `floor` is de hoogte van wat er onder het dier zit, `slope` hoe scheef dat is. */
+  update(pose: AnimalPose, floor: number, dt: number, slope = FLAT): void {
     const { motion } = this;
     this.landing = Math.max(0, this.landing - dt);
     motion.time += dt;
@@ -106,6 +117,11 @@ export abstract class AnimalModel {
     motion.flying = motion.air > 0 ? 1 : motion.jump;
     this.root.position.set(pose.x, pose.y + motion.air * LANDING_HEIGHT, pose.z);
     this.root.rotation.y = pose.yaw;
+    const sin = Math.sin(pose.yaw);
+    const cos = Math.cos(pose.yaw);
+    const follow = Math.min(1, dt * 14);
+    this.root.rotation.x += (Math.atan(-slope.x * sin - slope.z * cos) - this.root.rotation.x) * follow;
+    this.root.rotation.z += (Math.atan(slope.x * cos - slope.z * sin) - this.root.rotation.z) * follow;
     // De schaduw blijft op de grond en wordt kleiner als het dier hoog zit.
     const above = this.root.position.y - floor;
     this.shadow.position.y = 0.006 - above;

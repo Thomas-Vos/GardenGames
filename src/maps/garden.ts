@@ -1,3 +1,4 @@
+import { createTerrain, type Hill } from './terrain';
 import type { Collider, GameMap } from './types';
 
 /** Plekken van alle voorwerpen. Botsingen en 3D-beeld gebruiken dezelfde getallen. */
@@ -39,9 +40,24 @@ export const layout = {
   },
 } as const;
 
+/**
+ * Kleine glooiingen in het gras. Ze liggen tussen de voorwerpen en muren in, want daaronder
+ * moet de grond vlak zijn. De tests controleren dat.
+ */
+const hills: Hill[] = [
+  { x: 0.9, z: 2.9, height: 0.15, radius: 2 },
+  { x: -3.2, z: 2.5, height: 0.22, radius: 1.95 },
+  { x: 3.4, z: 2.9, height: 0.26, radius: 2 },
+  { x: -2.4, z: -1.8, height: 0.22, radius: 2.1 },
+  { x: 1.4, z: -2, height: 0.26, radius: 2 },
+];
+
 const { hammock, chair, table, tableLantern, bench, flowerPot, sign, bowls } = layout;
 
-const colliders: Collider[] = [
+const terrain = createTerrain(hills);
+
+/** Hoogtes gemeten vanaf de grond waar het voorwerp op staat. */
+const standing: Collider[] = [
   { kind: 'circle', x: hammock.x - hammock.length / 2, z: hammock.z, r: 0.12, height: 1.5 },
   { kind: 'circle', x: hammock.x + hammock.length / 2, z: hammock.z, r: 0.12, height: 1.5 },
   ...layout.plants.map((p): Collider => ({ kind: 'circle', ...p, r: 0.36, height: 1.1 })),
@@ -64,9 +80,15 @@ const colliders: Collider[] = [
   ...Object.values(bowls).map((p): Collider => ({ kind: 'box', x: p.x, z: p.z - 0.345, halfW: 0.34, halfD: 0.04, height: 0.74 })),
 ];
 
+const colliders = standing.map((c): Collider => {
+  const ground = terrain(c.x, c.z);
+  return { ...c, height: c.height + ground, ...(c.base === undefined ? {} : { base: c.base + ground }) };
+});
+
 export const garden: GameMap = {
   id: 'garden',
   bounds: layout.bounds,
+  terrain,
   colliders,
   interactables: [
     { id: 'sign', x: sign.x + 0.3, z: sign.z, reach: 1.1 },

@@ -47,9 +47,19 @@ export function buildGarden(): GardenView {
     return mesh;
   };
   const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
+  /** Legt een vorm over de glooiingen van het gras. De vorm staat al op zijn plek in de tuin. */
+  const drape = (shape: THREE.BufferGeometry, lift = 0) => {
+    const points = shape.attributes.position!;
+    for (let i = 0; i < points.count; i++) {
+      points.setY(i, points.getY(i) + garden.terrain(points.getX(i), points.getZ(i)) + lift);
+    }
+    shape.computeVertexNormals();
+    shape.computeBoundingSphere();
+    return shape;
+  };
   const group = (x: number, z: number, rotation = 0) => {
     const g = new THREE.Group();
-    g.position.set(x, 0, z);
+    g.position.set(x, garden.terrain(x, z), z);
     g.rotation.y = rotation;
     root.add(g);
     return g;
@@ -73,20 +83,16 @@ export function buildGarden(): GardenView {
 
   // Donkere randen waar iets de grond raakt; die geven voorwerpen gewicht.
   const spotMaterial = new THREE.MeshBasicMaterial({ map: tex.contactShadow(), transparent: true, opacity: 0.55, depthWrite: false });
-  const spotPlane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const spot = (x: number, z: number, w: number, d = w) => {
-    const mesh = new THREE.Mesh(spotPlane, spotMaterial);
-    mesh.position.set(x, 0.005, z);
-    mesh.scale.set(w, 1, d);
-    root.add(mesh);
+    const plane = new THREE.PlaneGeometry(w, d, 12, 12).rotateX(-Math.PI / 2).translate(x, 0, z);
+    root.add(new THREE.Mesh(drape(plane, 0.007), spotMaterial));
   };
   const edgeMaterial = new THREE.MeshBasicMaterial({ map: tex.wallShadow(), transparent: true, opacity: 0.5, depthWrite: false });
   /** Rand langs een muur; `turn` draait hem van de achterwand naar een andere kant. */
   const edge = (x: number, z: number, length: number, turn: number, reach = 0.55) => {
-    const plane = new THREE.PlaneGeometry(length, reach).rotateX(-Math.PI / 2).translate(0, 0, reach / 2).rotateY(turn);
-    const mesh = new THREE.Mesh(plane, edgeMaterial);
-    mesh.position.set(x, 0.004, z);
-    root.add(mesh);
+    const plane = new THREE.PlaneGeometry(length, reach, Math.ceil(length * 8), 6)
+      .rotateX(-Math.PI / 2).translate(0, 0, reach / 2).rotateY(turn).translate(x, 0, z);
+    root.add(new THREE.Mesh(drape(plane, 0.006), edgeMaterial));
   };
   edge(0, minZ, width, 0);
   edge(minX, 0, depth, Math.PI / 2);
@@ -97,20 +103,27 @@ export function buildGarden(): GardenView {
   const outside = add(new THREE.PlaneGeometry(80, 80), tiled(grassTexture, 32, 32), 0, -0.02, 0);
   outside.rotation.x = -Math.PI / 2;
   // Droge en donkere plekken, zodat de herhaling van de texture niet opvalt.
-  const lawnShape = new THREE.PlaneGeometry(width, depth, 36, 30);
+  const lawnShape = new THREE.PlaneGeometry(width, depth, width * 10, depth * 10).rotateX(-Math.PI / 2);
+  // Grove vlekken licht en donker: de grond heeft veel meer punten dan er vlekken zijn.
+  const patches = Array.from({ length: 31 }, () => Array.from({ length: 37 }, () => random()));
+  const patch = (column: number, row: number) => {
+    const [c, r] = [Math.min(35, Math.floor(column)), Math.min(29, Math.floor(row))];
+    const across = (y: number) => THREE.MathUtils.lerp(patches[y]![c]!, patches[y]![c + 1]!, column - c);
+    return THREE.MathUtils.lerp(across(r), across(r + 1), row - r);
+  };
   const lawnColors: number[] = [];
   for (let i = 0; i < lawnShape.attributes.position!.count; i++) {
     const x = lawnShape.attributes.position!.getX(i);
-    const y = lawnShape.attributes.position!.getY(i);
+    const z = lawnShape.attributes.position!.getZ(i);
+    const y = -z;
     const dry = 0.5 + 0.5 * Math.sin(x * 0.9 + Math.sin(y * 0.7) * 1.7) * Math.cos(y * 1.1 - x * 0.4);
-    const light = 0.86 + random() * 0.14;
+    const light = 0.86 + patch(((x - minX) / width) * 36, ((z - minZ) / depth) * 30) * 0.14;
     lawnColors.push(light * (0.88 + dry * 0.12), light, light * (0.95 - dry * 0.12));
   }
   lawnShape.setAttribute('color', new THREE.Float32BufferAttribute(lawnColors, 3));
   const lawnMaterial = tiled(grassTexture, 5, 4.2);
   lawnMaterial.vertexColors = true;
-  const lawn = add(lawnShape, lawnMaterial, 0, 0, 0);
-  lawn.rotation.x = -Math.PI / 2;
+  const lawn = add(drape(lawnShape), lawnMaterial, 0, 0, 0);
   outside.castShadow = lawn.castShadow = false;
 
   // Graspollen, laag genoeg om eroverheen te kijken.
@@ -138,7 +151,8 @@ export function buildGarden(): GardenView {
     const z = minZ + 0.1 + random() * (depth - 0.2);
     const hidden = isCovered(x, z);
     for (let j = 0; j < 6; j++) {
-      place.position.set(x + (random() - 0.5) * 0.07, hidden ? -1 : 0, z + (random() - 0.5) * 0.07);
+      place.position.set(x + (random() - 0.5) * 0.07, 0, z + (random() - 0.5) * 0.07);
+      place.position.y = hidden ? -1 : garden.terrain(place.position.x, place.position.z);
       place.rotation.set((random() - 0.5) * 0.7, random() * 3, (random() - 0.5) * 0.7);
       place.scale.setScalar(0.7 + random() * 0.8);
       place.updateMatrix();
@@ -303,7 +317,7 @@ export function buildGarden(): GardenView {
   add(new THREE.CylinderGeometry(radius, radius, 0.06, 10), wood, 0, top - 0.03, 0, table);
   const lantern = (x: number, y: number, z: number, size: number) => {
     const g = group(x, z, x);
-    g.position.y = y;
+    g.position.y += y;
     g.scale.setScalar(size);
     add(box(0.28, 0.04, 0.28), metal, 0, 0.02, 0, g);
     for (const a of [-1, 1]) for (const b of [-1, 1]) add(box(0.025, 0.34, 0.025), metal, a * 0.12, 0.2, b * 0.12, g);
@@ -345,11 +359,12 @@ export function buildGarden(): GardenView {
   const rugTexture = tex.rug();
   rugTexture.repeat.set(rug.width / 0.9, rug.depth / 0.9);
   // Bijna gelijk met het gras, anders zakken poten erin weg.
-  add(box(rug.width, 0.012, rug.depth), lambert('#ffffff', rugTexture), rug.x, -0.003, rug.z).castShadow = false;
-  const fringe = box(0.02, 0.008, 0.09);
+  const rugShape = new THREE.BoxGeometry(rug.width, 0.012, rug.depth, 32, 1, 20).translate(rug.x, 0, rug.z);
+  add(drape(rugShape, 0.001), lambert('#ffffff', rugTexture), 0, 0, 0).castShadow = false;
   for (let i = 0; i <= 20; i++) {
     for (const side of [-1, 1]) {
-      add(fringe, frame, rug.x - rug.width / 2 + (i * rug.width) / 20, 0, rug.z + side * (rug.depth / 2 + 0.04)).castShadow = false;
+      const fringe = box(0.02, 0.008, 0.09).translate(rug.x - rug.width / 2 + (i * rug.width) / 20, 0, rug.z + side * (rug.depth / 2 + 0.04));
+      add(drape(fringe, 0.003), frame, 0, 0, 0).castShadow = false;
     }
   }
 

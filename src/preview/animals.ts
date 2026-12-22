@@ -17,11 +17,15 @@ interface Walker {
   wait: number;
 }
 
-const walkers = ANIMALS.map((_, i): Walker => ({
-  state: { x: -3.2 + (i % 6) * 1.25, z: 1.4 + Math.floor(i / 6) * 1.4, y: 0, yaw: Math.PI / 2, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0 },
-  input: { ...NO_INPUT, yaw: Math.PI / 2 },
-  wait: 1 + Math.random() * 2,
-}));
+const walkers = ANIMALS.map((_, i): Walker => {
+  const x = -3.2 + (i % 6) * 1.25;
+  const z = 1.4 + Math.floor(i / 6) * 1.4;
+  return {
+    state: { x, z, y: garden.terrain(x, z), yaw: Math.PI / 2, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0 },
+    input: { ...NO_INPUT, yaw: Math.PI / 2 },
+    wait: 1 + Math.random() * 2,
+  };
+});
 
 let selected = 0;
 let paused = false;
@@ -89,7 +93,7 @@ function frame(now: number): void {
       // Tussen twee stapjes doorschuiven, anders schokt het beeld.
       x: state.x + state.vx * behind,
       z: state.z + state.vz * behind,
-      y: Math.max(0, state.y + state.vy * behind),
+      y: Math.max(garden.terrain(state.x, state.z), state.y + state.vy * behind),
     })),
     dt,
   );
