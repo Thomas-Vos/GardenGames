@@ -2,7 +2,7 @@
 
 Een online 3D-spel in de browser waarin je als geheim agent vermomd bent als duif. Het ontwerp staat in [PLAN.md](PLAN.md).
 
-**Speel het op <https://thomas-vos.github.io/GardenGames/>.** Hoe je samen speelt, staat in [MEESPELEN.md](MEESPELEN.md).
+**Speel het op <https://selfhostsander.github.io/GardenGames/>.** Hoe je samen speelt, staat in [MEESPELEN.md](MEESPELEN.md).
 
 Daar staat altijd de nieuwste versie van `main`: na elke push test en bouwt GitHub het spel, en zet het online als alles slaagt. Hoe dat gaat, staat in [.github/workflows/online.yml](.github/workflows/online.yml).
 
