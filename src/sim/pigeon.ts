@@ -19,7 +19,7 @@ const JUMP_SPEED = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT);
 /** Zo weinig lager dan een voorwerp telt nog als erbovenop. */
 const STEP_UP = 0.02;
 /** Doek geeft mee, dus in de hangmat loop je zo het volgende, hogere stuk op. */
-const CLOTH_STEP_UP = 0.1;
+const CLOTH_STEP_UP = 0.15;
 const stepUp = (c: Collider) => (c.cloth ? CLOTH_STEP_UP : STEP_UP);
 /** Zoveel mag de grond per stapje zakken voordat een duif loskomt. Zo huppelt hij niet de heuvel af. */
 const STEP_DOWN = 0.05;
@@ -97,7 +97,7 @@ export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap)
   const difference = wrapAngle(input.yaw - yaw);
   yaw = wrapAngle(yaw + Math.min(maxTurn, Math.max(-maxTurn, difference)));
 
-  const { x, z } = resolveCollisions(wantedX, wantedZ, PIGEON_RADIUS, map, y);
+  const { x, z } = resolveCollisions(wantedX, wantedZ, PIGEON_RADIUS, map, y, state);
   // Snelheid volgt uit de echte verplaatsing: tegen een muur lopen is stilstaan.
   let vx = (x - state.x) / STEP;
   let vz = (z - state.z) / STEP;
@@ -160,27 +160,40 @@ export function groundHeight(x: number, z: number, y: number, map: GameMap): num
 function ceilingHeight(x: number, z: number, y: number, map: GameMap): number {
   let ceiling = Infinity;
   for (const c of map.colliders) {
-    if (c.base === undefined || c.base >= ceiling || c.base + STEP_UP < y + PIGEON_HEIGHT) continue;
+    if (c.base === undefined || c.base >= ceiling || c.base + STEP_UP < y + PIGEON_HEIGHT || pastEnd(c, x, z)) continue;
     const pushed = pushOut(x, z, PIGEON_RADIUS, c);
     if (pushed.x !== x || pushed.z !== z) ceiling = c.base;
   }
   return ceiling;
 }
 
-/** Duwt een duif uit voorwerpen en muren. Boven of onder een voorwerp botst hij er niet tegen. */
-export function resolveCollisions(x: number, z: number, radius: number, map: GameMap, y = 0): { x: number; z: number } {
+/**
+ * Duwt een duif uit voorwerpen en muren. Boven of onder een voorwerp botst hij er niet tegen.
+ * `from` is waar hij vandaan komt. Wie naast de hangmat springt, blijft daarmee naast het doek
+ * tot hij hoog genoeg is, in plaats van er tijdens de sprong onder te schieten.
+ */
+export function resolveCollisions(
+  x: number, z: number, radius: number, map: GameMap, y = 0, from?: { x: number; z: number },
+): { x: number; z: number } {
+  const jumpsBeside = from !== undefined && y > map.terrain(from.x, from.z) + STEP_UP
+    && !map.colliders.some((c) => c.cloth && isOver(c, from.x, from.z, 0));
   // Twee rondes, zodat je niet van het ene voorwerp in het andere geduwd wordt.
   for (let round = 0; round < 2; round++) {
     for (const collider of map.colliders) {
       const above = y + stepUp(collider) >= collider.height;
-      const below = y + PIGEON_HEIGHT <= (collider.base ?? 0) + STEP_UP;
-      if (!above && !below) ({ x, z } = pushOut(x, z, radius, collider));
+      const below = y + PIGEON_HEIGHT <= (collider.base ?? 0) + STEP_UP && !(collider.cloth && jumpsBeside);
+      if (!above && !below && !pastEnd(collider, x, z)) ({ x, z } = pushOut(x, z, radius, collider));
     }
     const { minX, maxX, minZ, maxZ } = map.bounds;
     x = Math.min(maxX - radius, Math.max(minX + radius, x));
     z = Math.min(maxZ - radius, Math.max(minZ + radius, z));
   }
   return { x, z };
+}
+
+/** Doek ligt in stukken naast elkaar. Alleen het stuk waar je voor staat telt, anders blijf je aan de naden haken. */
+function pastEnd(c: Collider, x: number, z: number): boolean {
+  return c.cloth === true && c.kind === 'box' && Math.abs(toLocal(c, x, z).dx) > c.halfW;
 }
 
 function pushOut(x: number, z: number, radius: number, c: Collider): { x: number; z: number } {

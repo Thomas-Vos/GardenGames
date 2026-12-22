@@ -12,14 +12,17 @@ const ARRIVED = 0.2;
 const headingTo = (from: Spot, to: Spot) => Math.atan2(from.x - to.x, from.z - to.z);
 
 /** Of een dier in een rechte lijn van de ene naar de andere plek kan lopen. */
-export function isClear(map: GameMap, from: Spot, to: Spot): boolean {
+export function isClear(map: GameMap, from: Spot & { y?: number }, to: Spot): boolean {
+  // Wie na een sprong ergens op staat, zoals een moestuinbak, moet er ook weer af kunnen.
+  const { y = 0 } = from;
+  const top = y > map.terrain(from.x, from.z) + 0.05 ? y : 0;
   const radius = PIGEON_RADIUS + 0.05;
   const steps = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 0.12);
   // Het beginpunt telt niet mee: een dier dat ergens tegenaan staat, moet weg kunnen.
   for (let i = 1; i <= steps; i++) {
     const x = from.x + ((to.x - from.x) * i) / steps;
     const z = from.z + ((to.z - from.z) * i) / steps;
-    const free = resolveCollisions(x, z, i === steps ? radius : PIGEON_RADIUS, map, map.terrain(x, z));
+    const free = resolveCollisions(x, z, i === steps ? radius : PIGEON_RADIUS, map, Math.max(top, map.terrain(x, z)));
     if (Math.hypot(free.x - x, free.z - z) > 1e-6) return false;
   }
   return true;
@@ -129,9 +132,10 @@ export class Bot {
   }
 
   private chooseTarget(state: PigeonState, map: GameMap): void {
-    for (let attempt = 0; attempt < 12; attempt++) {
+    for (let attempt = 0; attempt < 24; attempt++) {
       const angle = this.random() * Math.PI * 2;
-      const distance = 0.8 + this.random() * 4.5;
+      // Is er verderop niets vrij, zoals onder een tafel, dan zoekt hij met kleine stapjes de uitgang.
+      const distance = attempt < 12 ? 0.8 + this.random() * 4.5 : 0.25 + this.random() * 0.6;
       const target = { x: state.x + Math.sin(angle) * distance, z: state.z + Math.cos(angle) * distance };
       if (!isClear(map, state, target)) continue;
       this.target = target;
