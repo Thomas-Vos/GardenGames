@@ -15,6 +15,7 @@ const SHED_HEIGHT = 2.5;
 export interface GardenView {
   root: THREE.Group;
   sign: TextBoard;
+  petrykBowl: TextBoard;
   modeBowl: TextBoard;
   settingsBowl: TextBoard;
   startBowl: TextBoard;
@@ -92,6 +93,7 @@ export function buildGarden(): GardenView {
     seeds: lambert('#ffffff', tex.seeds()),
     teal: lambert('#40706d'),
     green: lambert('#5f7a3c'),
+    purple: lambert('#6d5580'),
     ochre: lambert('#a9783a'),
     red: lambert('#9c4a3b'),
     roof: lambert('#3a4046'),
@@ -328,16 +330,18 @@ export function buildGarden(): GardenView {
     face.castShadow = false;
     return text;
   };
+  const petrykBowl = bowlText(layout.bowls.petryk);
   const modeBowl = bowlText(layout.bowls.mode);
   const animalBowl = bowlText(layout.bowls.animal);
   const settingsBowl = bowlText(layout.bowls.settings);
   const startBowl = bowlText(layout.bowls.start);
 
   sign.write([{ text: 'KAMERCODE', size: 0.13 }, { text: '…', size: 0.36 }]);
+  petrykBowl.write([{ text: 'Petryk', size: 0.3 }]);
   modeBowl.write([{ text: 'Gamemode', size: 0.24 }, { text: 'Impostor Finder', size: 0.16 }]);
   animalBowl.write([{ text: 'Dier', size: 0.3 }, { text: 'verander jezelf', size: 0.16 }]);
   settingsBowl.write([{ text: 'Instellingen', size: 0.24 }]);
   startBowl.write([{ text: 'Start', size: 0.3 }]);
 
-  return { root, sign, modeBowl, settingsBowl, startBowl };
+  return { root, sign, petrykBowl, modeBowl, settingsBowl, startBowl };
 }

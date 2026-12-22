@@ -22,6 +22,7 @@ export const layout = {
   /** Vastgeschroefd op een paal van de schutting; `x` is de voorkant van die paal. */
   sign: { x: -5.92, z: 1 },
   bowls: {
+    petryk: { x: -4.25, z: 0.55 },
     mode: { x: -2.55, z: 0.5 },
     animal: { x: -0.85, z: 0.2 },
     settings: { x: 0.85, z: 0.2 },

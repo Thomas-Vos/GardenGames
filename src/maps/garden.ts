@@ -48,6 +48,7 @@ export const garden: GameMap = {
   colliders: [...inGarden, hedge, ...houseColliders, ...inHouse],
   interactables: [
     { id: 'sign', x: sign.x + 0.3, z: sign.z, reach: 1.1 },
+    { id: 'petryk', ...bowls.petryk, reach: 0.8 },
     { id: 'mode', ...bowls.mode, reach: 0.8 },
     { id: 'animal', ...bowls.animal, reach: 0.8 },
     { id: 'settings', ...bowls.settings, reach: 0.8 },

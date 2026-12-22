@@ -60,6 +60,7 @@ interface Panel {
 
 const prompts: Record<InteractableId, (state: UiState) => string> = {
   sign: () => 'Kamercode bekijken of invullen',
+  petryk: (state) => (state.isHost && state.lobby.mode !== 'petryk' ? 'Petryk kiezen' : 'Regels van de gekozen gamemode bekijken'),
   mode: (state) => (state.isHost ? 'Gamemode kiezen' : 'Gamemode bekijken'),
   animal: () => 'Verander in een ander dier',
   settings: () => 'Instellingen openen',

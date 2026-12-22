@@ -81,6 +81,7 @@ Je loopt naar een voerbak en pikt erin om hem te gebruiken.
 |---|---|
 | **Bordje aan de schutting** | Toont je kamercode en laat je de code van een vriend invullen |
 | **Voerbak Gamemode** | De host kiest de gamemode; iedereen ziet de keuze op de bak. Na een wijziging moet iedereen opnieuw klaar zijn. Tijdens een ronde kun je niet wisselen |
+| **Voerbak Petryk** | De host kiest hiermee in één pik Petryk. Is Petryk al gekozen, of ben je gast, dan zie je de regels van de gekozen gamemode. Een andere gamemode kies je bij de voerbak Gamemode |
 | **Voerbak Dier** | Elke speler kiest welk dier hij of zij is; standaard ben je een duif. Je verandert meteen op die plek, in een wolk van opwaaiende veren en stof. Iedereen in de tuin ziet dat, en dit dier ben je ook in het spel, behalve bij Impostor Finder |
 | **Voerbak Instellingen** | Naam, geluid, muisgevoeligheid en over welke schouder je kijkt |
 | **Voerbak Start** | Pikken betekent "klaar". Is iedereen klaar, dan telt het spel af |

@@ -304,6 +304,7 @@ export class Game {
     const self = this.selfPose();
     const near = self ? this.nearby(self) : null;
     if (near === 'start') this.toggleReady();
+    else if (near === 'petryk') this.choosePetryk();
     else if (near) this.ui.open(near);
   }
 
@@ -315,6 +316,12 @@ export class Game {
 
   private chooseMode(mode: GameMode): void {
     this.room.setMode(mode);
+  }
+
+  /** De voerbak Petryk: de host kiest hem meteen. Een gast, of wie hem al koos, ziet de regels. */
+  private choosePetryk(): void {
+    if (this.room instanceof HostRoom && this.room.lobby.mode !== 'petryk') this.chooseMode('petryk');
+    else this.ui.open('mode');
   }
 
   private toggleReady(): void {
@@ -395,7 +402,7 @@ export class Game {
   private refresh(): void {
     const state = this.uiState();
     this.ui.update(state);
-    const { sign, modeBowl, startBowl } = this.view.garden;
+    const { sign, petrykBowl, modeBowl, startBowl } = this.view.garden;
     const host = state.lobby.players.find((p) => p.id === state.lobby.hostId)?.name ?? '';
     sign.write(
       [
@@ -404,6 +411,7 @@ export class Game {
         ...(state.isHost ? [] : [{ text: `Tuin van ${host}`, size: 0.11 }]),
       ],
     );
+    petrykBowl.write([{ text: 'Petryk', size: 0.3 }, { text: state.lobby.mode === 'petryk' ? 'gekozen!' : state.isHost ? 'pik om te kiezen' : 'de host kiest', size: 0.16 }]);
     modeBowl.write([{ text: 'Gamemode', size: 0.24 }, { text: modeName(state.lobby.mode), size: 0.16 }]);
     startBowl.write([{ text: 'Start', size: 0.3 }, { text: startBowlText(state.lobby), size: 0.15 }]);
   }

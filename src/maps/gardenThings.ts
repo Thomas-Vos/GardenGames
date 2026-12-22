@@ -4,7 +4,7 @@ import { block, bush, round, shell, type Part, type Thing } from './thing';
 /** Namen van de materialen. In src/render/garden.ts staat hoe ze eruitzien. */
 export type GardenLook =
   | 'wood' | 'darkWood' | 'signWood' | 'metal' | 'frame' | 'glass' | 'glow' | 'leaf' | 'terracotta'
-  | 'planter' | 'wicker' | 'cushion' | 'seeds' | 'teal' | 'green' | 'ochre' | 'red' | 'roof';
+  | 'planter' | 'wicker' | 'cushion' | 'seeds' | 'teal' | 'green' | 'ochre' | 'red' | 'purple' | 'roof';
 
 type GardenPart = Part<GardenLook>;
 
@@ -140,7 +140,7 @@ const bowlSign = (at: { x: number; z: number }, color: GardenLook): Thing<Garden
   ],
 });
 
-const bowls = ([['mode', 'teal'], ['animal', 'green'], ['settings', 'ochre'], ['start', 'red']] as const).flatMap(([id, color]) => {
+const bowls = ([['petryk', 'purple'], ['mode', 'teal'], ['animal', 'green'], ['settings', 'ochre'], ['start', 'red']] as const).flatMap(([id, color]) => {
   const at = layout.bowls[id];
   return [bowl(at, color), bowlSign(at, color)];
 });

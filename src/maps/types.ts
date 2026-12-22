@@ -12,7 +12,7 @@ export type Collider = {
   cloth?: true;
 } & ({ kind: 'box'; halfW: number; halfD: number; /** Gedraaid om zijn as, in radialen. */ turn?: number } | { kind: 'circle'; r: number });
 
-export type InteractableId = 'sign' | 'mode' | 'animal' | 'settings' | 'start';
+export type InteractableId = 'sign' | 'petryk' | 'mode' | 'animal' | 'settings' | 'start';
 
 /** Iets waar je naartoe loopt om het te gebruiken. */
 export interface Interactable {
