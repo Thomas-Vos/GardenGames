@@ -95,14 +95,15 @@ export class FrogModel extends AnimalModel {
     });
   }
 
-  protected animate({ air, peck, walking, distance }: Readonly<Motion>): void {
+  protected animate({ air, jump, peck, walking, distance }: Readonly<Motion>): void {
     // Sprongen met gestrekte achterpoten.
     const hop = (distance * 1.5) % 1;
     const lift = Math.sin(hop * Math.PI) * walking;
     const lean = Math.cos(hop * Math.PI) * walking;
+    const stretch = Math.max(air, jump);
     this.body.position.y = lift * 0.15 - peck * 0.012;
-    this.body.rotation.x = lean * 0.35 - peck * 0.3 + air * 0.3;
-    for (const leg of this.hind) leg.rotation.x = lift * 1.25 - lean * 0.3 + air * 1.1 + peck * 0.25;
-    for (const leg of this.front) leg.rotation.x = lift * 0.7 - lean * 0.3 + air * 0.5 + peck * 0.25;
+    this.body.rotation.x = lean * 0.35 - peck * 0.3 + stretch * 0.3;
+    for (const leg of this.hind) leg.rotation.x = lift * 1.25 - lean * 0.3 + stretch * 1.1 + peck * 0.25;
+    for (const leg of this.front) leg.rotation.x = lift * 0.7 - lean * 0.3 + stretch * 0.5 + peck * 0.25;
   }
 }

@@ -141,20 +141,20 @@ export class ChickenModel extends AnimalModel {
     });
   }
 
-  protected animate({ air, landing, peck, walking, distance }: Readonly<Motion>): void {
+  protected animate({ air, jump, flying, time, peck, walking, distance }: Readonly<Motion>): void {
     const stride = distance * 9;
     const swing = Math.sin(stride) * walking;
-    this.legs[0]!.rotation.x = air > 0 ? 0.8 : swing * 0.6;
-    this.legs[1]!.rotation.x = air > 0 ? 0.8 : -swing * 0.6;
+    this.legs[0]!.rotation.x = flying * 0.8 + swing * 0.6;
+    this.legs[1]!.rotation.x = flying * 0.8 - swing * 0.6;
 
     this.body.position.y = PIVOT + Math.abs(Math.cos(stride)) * 0.01 * walking - peck * 0.03;
-    this.body.rotation.x = -peck * 0.6 + air * 0.3;
+    this.body.rotation.x = -peck * 0.6 + air * 0.3 + jump * 0.15;
     this.body.rotation.z = swing * 0.05;
     // De kop schokt naar voren bij elke stap.
     this.head.position.z = -0.1 - Math.sin(stride * 2) * walking * 0.02;
     this.head.rotation.x = -peck * 1.45 - air * 0.15;
 
-    const flap = air > 0 ? 1.1 + Math.sin(landing * 48) * 0.7 : 0;
+    const flap = flying * (1.1 + Math.sin(time * 48) * 0.7);
     this.wings[0]!.rotation.z = -flap;
     this.wings[1]!.rotation.z = flap;
   }

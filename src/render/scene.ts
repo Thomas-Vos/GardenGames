@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GameMap } from '../maps/types';
 import type { AnimalKind } from '../sim/animals';
 import { cameraDistance } from '../sim/camera';
+import { groundHeight } from '../sim/pigeon';
 import { createAnimal } from './animals';
 import type { AnimalModel, AnimalPose } from './animals/animal';
 import { buildGarden, type GardenView } from './garden';
@@ -25,6 +26,7 @@ export class SceneView {
   private readonly camera = new THREE.PerspectiveCamera(62, 1, 0.03, 90);
   private readonly animals = new Map<number, { kind: AnimalKind; model: AnimalModel }>();
   private distance = CAMERA_DISTANCE;
+  private cameraLift = 0;
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly map: GameMap) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -75,7 +77,7 @@ export class SceneView {
         this.animals.set(pose.id, animal);
         this.scene.add(animal.model.root);
       }
-      animal.model.update(pose, dt);
+      animal.model.update(pose, groundHeight(pose.x, pose.z, pose.y, this.map), dt);
     }
     for (const [id, { model }] of this.animals) {
       if (present.has(id)) continue;
@@ -90,8 +92,10 @@ export class SceneView {
     this.animals.clear();
   }
 
-  updateCamera(x: number, z: number, yaw: number, pitch: number, dt: number): void {
-    const target = { x, y: CAMERA_TARGET_HEIGHT, z };
+  updateCamera(x: number, y: number, z: number, yaw: number, pitch: number, dt: number): void {
+    // Loopt iets achter op een sprong, zodat je het dier echt ziet opspringen.
+    this.cameraLift += (y - this.cameraLift) * Math.min(1, dt * 7);
+    const target = { x, y: CAMERA_TARGET_HEIGHT + this.cameraLift, z };
     const direction = {
       x: Math.sin(yaw) * Math.cos(pitch),
       y: Math.sin(pitch),

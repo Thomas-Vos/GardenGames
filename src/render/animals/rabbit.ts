@@ -128,17 +128,18 @@ export class RabbitModel extends AnimalModel {
     }
   }
 
-  protected animate({ air, peck, walking, distance }: Readonly<Motion>): void {
+  protected animate({ air, jump, peck, walking, distance }: Readonly<Motion>): void {
     // Een konijn huppelt: afzetten, zweven en op de voorpoten landen.
     const hop = (distance * 1.9) % 1;
     const lift = Math.sin(hop * Math.PI) * walking;
     const lean = Math.cos(hop * Math.PI) * walking;
     const crouch = peck * 0.02;
+    const stretch = Math.max(air, jump);
     this.body.position.y = lift * 0.075 - crouch;
-    this.body.rotation.x = lean * 0.2 - peck * 0.1 + air * 0.2;
+    this.body.rotation.x = lean * 0.2 - peck * 0.1 + stretch * 0.2;
     this.head.rotation.x = -lean * 0.12 - peck * 0.75;
     this.head.position.y = NECK.y - peck * 0.045;
-    this.hind.forEach((leg) => (leg.rotation.x = lift * 0.95 - lean * 0.2 + air * 0.8 + peck * 0.1));
-    this.front.forEach((leg, i) => (leg.rotation.x = -lift * 0.7 - lean * 0.2 + (i ? 0.12 : 0) * lift - air * 0.6 + peck * 0.1));
+    this.hind.forEach((leg) => (leg.rotation.x = lift * 0.95 - lean * 0.2 + stretch * 0.8 + peck * 0.1));
+    this.front.forEach((leg, i) => (leg.rotation.x = -lift * 0.7 - lean * 0.2 + (i ? 0.12 : 0) * lift - stretch * 0.6 + peck * 0.1));
   }
 }

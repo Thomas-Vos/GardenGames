@@ -354,6 +354,7 @@ function controlsList(): HTMLElement {
   return el('ul', { className: 'controls' },
     row(['W', 'A', 'S', 'D'], 'lopen'),
     row(['Muis'], 'rondkijken'),
+    row(['Spatie'], 'springen'),
     row(['E'], 'pikken en gebruiken'),
     row(['Esc'], 'menu'),
   );

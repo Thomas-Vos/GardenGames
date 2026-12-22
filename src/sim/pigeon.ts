@@ -5,6 +5,12 @@ export const STEP = 1 / 30;
 export const WALK_SPEED = 1.7;
 export const PIGEON_RADIUS = 0.16;
 export const PECK_TIME = 0.4;
+export const GRAVITY = 9.5;
+/** Net hoog genoeg om op het bankje te komen, niet op de stoel of de schutting. */
+export const JUMP_HEIGHT = 0.68;
+const JUMP_SPEED = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT);
+/** Zo weinig lager dan een voorwerp telt nog als erbovenop. */
+const STEP_UP = 0.02;
 
 const ACCELERATION = 12;
 const TURN_SPEED = 11;
@@ -14,32 +20,39 @@ export interface PigeonInput {
   moveX: number;
   moveZ: number;
   peck: boolean;
+  jump: boolean;
 }
 
 export interface PigeonState {
   x: number;
   z: number;
+  /** Hoogte van de poten boven het gras. */
+  y: number;
   /** 0 is naar het noorden (-z), positief draait naar links. */
   yaw: number;
   vx: number;
   vz: number;
+  vy: number;
   /** Seconden dat de duif nog aan het pikken is. */
   peckLeft: number;
   /** Aantal keer gepikt. Zo mist niemand een pik, ook niet bij een haperende verbinding. */
   pecks: number;
 }
 
-export const NO_INPUT: PigeonInput = { moveX: 0, moveZ: 0, peck: false };
+export const NO_INPUT: PigeonInput = { moveX: 0, moveZ: 0, peck: false, jump: false };
 
 /** Eén stap van een duif. Verandert de oude toestand niet. */
 export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap): PigeonState {
-  let { yaw, peckLeft, pecks } = state;
+  let { y, vy, yaw, peckLeft, pecks } = state;
+  const grounded = vy <= 0 && y <= groundHeight(state.x, state.z, y, map);
 
   peckLeft = Math.max(0, peckLeft - STEP);
-  if (input.peck && peckLeft === 0) {
+  if (input.peck && peckLeft === 0 && grounded) {
     peckLeft = PECK_TIME;
     pecks += 1;
   }
+
+  if (input.jump && grounded && peckLeft === 0) vy = JUMP_SPEED;
 
   let moveX = peckLeft > 0 ? 0 : input.moveX;
   let moveZ = peckLeft > 0 ? 0 : input.moveZ;
@@ -63,7 +76,7 @@ export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap)
     yaw = wrapAngle(yaw + Math.min(maxTurn, Math.max(-maxTurn, difference)));
   }
 
-  const { x, z } = resolveCollisions(wantedX, wantedZ, PIGEON_RADIUS, map);
+  const { x, z } = resolveCollisions(wantedX, wantedZ, PIGEON_RADIUS, map, y);
   // Snelheid volgt uit de echte verplaatsing: tegen een muur lopen is stilstaan.
   let vx = (x - state.x) / STEP;
   let vz = (z - state.z) / STEP;
@@ -73,7 +86,16 @@ export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap)
     vz *= WALK_SPEED / speed;
   }
 
-  return { x, z, yaw, vx, vz, peckLeft, pecks };
+  // De grond kan ook de bovenkant van een voorwerp zijn waar je op springt.
+  const ground = groundHeight(x, z, y, map);
+  y += vy * STEP - (GRAVITY * STEP * STEP) / 2;
+  vy -= GRAVITY * STEP;
+  if (y <= ground) {
+    y = ground;
+    vy = 0;
+  }
+
+  return { x, z, y, yaw, vx, vz, vy, peckLeft, pecks };
 }
 
 export function spawnPigeon(map: GameMap, index: number): PigeonState {
@@ -82,18 +104,38 @@ export function spawnPigeon(map: GameMap, index: number): PigeonState {
   return {
     x: spawn.x + Math.sin(angle) * spawn.radius,
     z: spawn.z + Math.cos(angle) * spawn.radius,
+    y: 0,
     yaw: spawn.yaw,
     vx: 0,
     vz: 0,
+    vy: 0,
     peckLeft: 0,
     pecks: 0,
   };
 }
 
-export function resolveCollisions(x: number, z: number, radius: number, map: GameMap): { x: number; z: number } {
+/** Hoogte van wat er onder de duif zit: het gras of een voorwerp waar hij boven zit. */
+export function groundHeight(x: number, z: number, y: number, map: GameMap): number {
+  const margin = PIGEON_RADIUS * 0.6;
+  let ground = 0;
+  for (const c of map.colliders) {
+    if (c.height > y + STEP_UP || c.height <= ground) continue;
+    const above =
+      c.kind === 'circle'
+        ? Math.hypot(x - c.x, z - c.z) < c.r + margin
+        : Math.abs(x - c.x) < c.halfW + margin && Math.abs(z - c.z) < c.halfD + margin;
+    if (above) ground = c.height;
+  }
+  return ground;
+}
+
+/** Duwt een duif uit voorwerpen en muren. Boven een voorwerp botst hij er niet tegen. */
+export function resolveCollisions(x: number, z: number, radius: number, map: GameMap, y = 0): { x: number; z: number } {
   // Twee rondes, zodat je niet van het ene voorwerp in het andere geduwd wordt.
   for (let round = 0; round < 2; round++) {
-    for (const collider of map.colliders) ({ x, z } = pushOut(x, z, radius, collider));
+    for (const collider of map.colliders) {
+      if (y + STEP_UP < collider.height) ({ x, z } = pushOut(x, z, radius, collider));
+    }
     const { minX, maxX, minZ, maxZ } = map.bounds;
     x = Math.min(maxX - radius, Math.max(minX + radius, x));
     z = Math.min(maxZ - radius, Math.max(minZ + radius, z));

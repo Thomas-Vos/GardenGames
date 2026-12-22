@@ -17,13 +17,14 @@ interface Walker {
 }
 
 const walkers = ANIMALS.map((_, i): Walker => ({
-  state: { x: -3.2 + (i % 6) * 1.25, z: 1.4 + Math.floor(i / 6) * 1.4, yaw: Math.PI / 2, vx: 0, vz: 0, peckLeft: 0, pecks: 0 },
+  state: { x: -3.2 + (i % 6) * 1.25, z: 1.4 + Math.floor(i / 6) * 1.4, y: 0, yaw: Math.PI / 2, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0 },
   input: NO_INPUT,
   wait: 1 + Math.random() * 2,
 }));
 
 let selected = 0;
 let paused = false;
+let jump = false;
 let yaw = 0.5;
 let pitch = 0.22;
 
@@ -34,18 +35,19 @@ function select(index: number): void {
 
 function think(walker: Walker): void {
   walker.wait -= STEP;
-  walker.input = { ...walker.input, peck: false };
+  walker.input = { ...walker.input, peck: false, jump: false };
   if (paused) walker.input = NO_INPUT;
   if (walker.wait > 0) return;
   walker.wait = 0.6 + Math.random() * 2;
   const choice = Math.random();
-  if (choice < 0.4) walker.input = { ...NO_INPUT, peck: true };
+  if (choice < 0.1 && !paused) walker.input = { ...walker.input, jump: true };
+  else if (choice < 0.4) walker.input = { ...NO_INPUT, peck: true };
   else if (choice < 0.55 || paused) walker.input = NO_INPUT;
   else {
     // Ongeveer richting het midden, zodat ze niet allemaal in een hoek eindigen.
     const angle = Math.atan2(-walker.state.x, 1 - walker.state.z) + (Math.random() - 0.5) * 4;
     const pace = 0.35 + Math.random() * 0.65;
-    walker.input = { moveX: Math.sin(angle) * pace, moveZ: Math.cos(angle) * pace, peck: false };
+    walker.input = { ...NO_INPUT, moveX: Math.sin(angle) * pace, moveZ: Math.cos(angle) * pace };
   }
 }
 
@@ -55,6 +57,7 @@ element('pause').addEventListener('click', () => {
   paused = !paused;
   element('pause').textContent = paused ? 'Laat lopen' : 'Stilstaan';
 });
+element('jump').addEventListener('click', () => (jump = true));
 canvas.addEventListener('pointermove', (event) => {
   if (!event.buttons) return;
   yaw -= event.movementX * 0.006;
@@ -71,8 +74,10 @@ function frame(now: number): void {
   for (behind += dt; behind >= STEP; behind -= STEP) {
     for (const walker of walkers) {
       think(walker);
-      walker.state = stepPigeon(walker.state, walker.input, garden);
+      const input = jump ? { ...walker.input, jump } : walker.input;
+      walker.state = stepPigeon(walker.state, input, garden);
     }
+    jump = false;
   }
   view.updateAnimals(
     walkers.map(({ state }, id) => ({
@@ -81,14 +86,15 @@ function frame(now: number): void {
       // Tussen twee stapjes doorschuiven, anders schokt het beeld.
       x: state.x + state.vx * behind,
       z: state.z + state.vz * behind,
+      y: Math.max(0, state.y + state.vy * behind),
       yaw: state.yaw,
       speed: Math.hypot(state.vx, state.vz),
       pecks: state.pecks,
     })),
     dt,
   );
-  const { x, z } = walkers[selected]!.state;
-  view.updateCamera(x, z, yaw, pitch, dt);
+  const { x, y, z } = walkers[selected]!.state;
+  view.updateCamera(x, y, z, yaw, pitch, dt);
   view.render(dt);
   requestAnimationFrame(frame);
 }

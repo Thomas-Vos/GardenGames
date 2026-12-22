@@ -34,6 +34,7 @@ export class GuestRoom implements Room {
   private current: PigeonState;
   private offsetX = 0;
   private offsetZ = 0;
+  private offsetY = 0;
   private now: number | null = null;
   private heard = true;
   private lastHeard = 0;
@@ -98,6 +99,7 @@ export class GuestRoom implements Room {
     this.current = stepPigeon(this.current, input, this.map);
     this.offsetX *= 0.8;
     this.offsetZ *= 0.8;
+    this.offsetY *= 0.8;
     send(this.channel, { type: 'input', ...entry });
   }
 
@@ -105,6 +107,7 @@ export class GuestRoom implements Room {
     const self = blendPose(toPose(this.selfId, this.previous), toPose(this.selfId, this.current), alpha);
     self.x += this.offsetX;
     self.z += this.offsetZ;
+    self.y = Math.max(0, self.y + this.offsetY);
     self.pecks = this.current.pecks;
     return [self, ...this.buffer.sample(now).filter((pose) => pose.id !== this.selfId)];
   }
@@ -145,11 +148,18 @@ export class GuestRoom implements Room {
 
     const shiftX = state.x - this.current.x;
     const shiftZ = state.z - this.current.z;
-    this.previous = { ...this.previous, x: this.previous.x + shiftX, z: this.previous.z + shiftZ };
+    const shiftY = state.y - this.current.y;
+    this.previous = {
+      ...this.previous,
+      x: this.previous.x + shiftX,
+      z: this.previous.z + shiftZ,
+      y: this.previous.y + shiftY,
+    };
     this.current = state;
     this.offsetX -= shiftX;
     this.offsetZ -= shiftZ;
-    if (Math.hypot(this.offsetX, this.offsetZ) > SNAP_DISTANCE) this.offsetX = this.offsetZ = 0;
+    this.offsetY -= shiftY;
+    if (Math.hypot(this.offsetX, this.offsetZ) > SNAP_DISTANCE) this.offsetX = this.offsetZ = this.offsetY = 0;
   }
 
   private end(reason: JoinProblem): void {

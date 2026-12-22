@@ -14,6 +14,7 @@ export class Controls {
   pitch = 0.24;
   sensitivity = 1;
   onPeck: () => void = () => {};
+  onJump: () => void = () => {};
   onMenu: () => void = () => {};
   /** De speler drukte op Esc terwijl de muis vastzat. */
   onUnlock: () => void = () => {};
@@ -98,6 +99,9 @@ export class Controls {
     } else if (event.code === 'KeyE') {
       event.preventDefault();
       this.onPeck();
+    } else if (event.code === 'Space') {
+      event.preventDefault();
+      this.onJump();
     } else if (event.code === 'Escape') {
       event.preventDefault();
       this.onMenu();

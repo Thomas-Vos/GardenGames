@@ -129,19 +129,19 @@ export class PigeonModel extends AnimalModel {
     });
   }
 
-  protected animate({ air, landing, peck, walking, distance }: Readonly<Motion>): void {
+  protected animate({ air, jump, flying, time, peck, walking, distance }: Readonly<Motion>): void {
     const stride = distance * 11;
     const swing = Math.sin(stride) * walking;
-    this.legs[0]!.rotation.x = air > 0 ? 0.9 : swing * 0.65;
-    this.legs[1]!.rotation.x = air > 0 ? 0.9 : -swing * 0.65;
+    this.legs[0]!.rotation.x = flying * 0.9 + swing * 0.65;
+    this.legs[1]!.rotation.x = flying * 0.9 - swing * 0.65;
 
     this.body.position.y = 0.19 + Math.abs(Math.cos(stride)) * 0.008 * walking;
-    this.body.rotation.x = -peck * 0.75 + air * 0.35;
+    this.body.rotation.x = -peck * 0.75 + air * 0.35 + jump * 0.18;
     // Een duif houdt zijn kop stil en trekt hem daarna met een schokje bij.
     this.head.position.z = -0.1 - Math.sin(stride * 2) * walking * 0.018;
     this.head.rotation.x = -peck * 1.15 - air * 0.2;
 
-    const flap = air > 0 ? 1.25 + Math.sin(landing * 42) * 0.75 : 0;
+    const flap = flying * (1.25 + Math.sin(time * 42) * 0.75);
     this.wings[0]!.rotation.z = -flap;
     this.wings[1]!.rotation.z = flap;
   }

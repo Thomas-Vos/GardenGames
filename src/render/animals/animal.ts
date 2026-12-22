@@ -5,6 +5,7 @@ import { contactShadow } from '../textures';
 export interface AnimalPose {
   x: number;
   z: number;
+  y: number;
   yaw: number;
   speed: number;
   pecks: number;
@@ -12,13 +13,17 @@ export interface AnimalPose {
 
 /** Wat een dier op dit moment doet. Elk dier vertaalt dit naar zijn eigen beweging. */
 export interface Motion {
-  /** 1 is hoog in de lucht, 0 is geland. */
+  /** Bij binnenkomst: 1 is hoog in de lucht, 0 is geland. */
   air: number;
-  /** Seconden tot de landing. */
-  landing: number;
+  /** 1 tijdens een sprong, 0 met de poten op de grond. */
+  jump: number;
+  /** 1 zolang het dier om wat voor reden dan ook in de lucht is. */
+  flying: number;
+  /** Loopt altijd door, voor bewegingen zoals klapperende vleugels. */
+  time: number;
   /** 0 is kop omhoog, 1 is kop op de grond. */
   peck: number;
-  /** 0 is stilstaan, 1 is lopen. */
+  /** 0 is stilstaan of springen, 1 is lopen. */
   walking: number;
   /** Afgelegde meters. */
   distance: number;
@@ -40,7 +45,9 @@ function shadow() {
 export abstract class AnimalModel {
   readonly root = new THREE.Group();
   private readonly shadow: THREE.Mesh;
-  private readonly motion: Motion = { air: 0, landing: LANDING_TIME, peck: 0, walking: 0, distance: 0 };
+  private readonly motion: Motion = { air: 0, jump: 0, flying: 0, time: 0, peck: 0, walking: 0, distance: 0 };
+  private landing = LANDING_TIME;
+  private pace = 0;
   private peckTime = 0;
   private lastPecks: number | null = null;
 
@@ -73,18 +80,23 @@ export abstract class AnimalModel {
 
   /** Laat het dier opnieuw uit de lucht komen, bijvoorbeeld in een andere tuin. */
   land(): void {
-    this.motion.landing = LANDING_TIME;
+    this.landing = LANDING_TIME;
   }
 
-  update(pose: AnimalPose, dt: number): void {
+  /** `floor` is de hoogte van wat er onder het dier zit. */
+  update(pose: AnimalPose, floor: number, dt: number): void {
     const { motion } = this;
-    motion.landing = Math.max(0, motion.landing - dt);
-    motion.air = (motion.landing / LANDING_TIME) ** 1.6;
-    this.root.position.set(pose.x, motion.air * LANDING_HEIGHT, pose.z);
+    this.landing = Math.max(0, this.landing - dt);
+    motion.time += dt;
+    motion.air = (this.landing / LANDING_TIME) ** 1.6;
+    motion.jump += (Number(pose.y - floor > 0.03) - motion.jump) * Math.min(1, dt * 18);
+    motion.flying = motion.air > 0 ? 1 : motion.jump;
+    this.root.position.set(pose.x, pose.y + motion.air * LANDING_HEIGHT, pose.z);
     this.root.rotation.y = pose.yaw;
     // De schaduw blijft op de grond en wordt kleiner als het dier hoog zit.
-    this.shadow.position.y = 0.006 - this.root.position.y;
-    const size = Math.max(0.01, 1 - motion.air);
+    const above = this.root.position.y - floor;
+    this.shadow.position.y = 0.006 - above;
+    const size = Math.max(0.01, 1 - above / LANDING_HEIGHT);
     this.shadow.scale.set(this.shadowWidth * size, 1, this.shadowLength * size);
 
     if (this.lastPecks !== null && pose.pecks > this.lastPecks) this.peckTime = PECK_TIME;
@@ -92,8 +104,8 @@ export abstract class AnimalModel {
     this.peckTime = Math.max(0, this.peckTime - dt);
     motion.peck = Math.sin((this.peckTime / PECK_TIME) * Math.PI);
 
-    const pace = Math.min(1, pose.speed / WALK_SPEED);
-    motion.walking += (pace - motion.walking) * Math.min(1, dt * 12);
+    this.pace += (Math.min(1, pose.speed / WALK_SPEED) - this.pace) * Math.min(1, dt * 12);
+    motion.walking = this.pace * (1 - motion.flying);
     motion.distance += pose.speed * dt;
     this.animate(motion);
   }

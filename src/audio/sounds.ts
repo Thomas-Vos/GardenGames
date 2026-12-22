@@ -33,6 +33,14 @@ export class Sounds {
     this.tone(320, 180, 0.06, 0.12, 'triangle');
   }
 
+  flap(): void {
+    for (let i = 0; i < 3; i++) setTimeout(() => this.noise(0.07, 700 + i * 120, 0.16), i * 75);
+  }
+
+  land(): void {
+    this.noise(0.05, 420, 0.2);
+  }
+
   coo(): void {
     this.tone(330, 390, 0.16, 0.12, 'sine');
     this.tone(400, 300, 0.34, 0.14, 'sine', 0.17);
