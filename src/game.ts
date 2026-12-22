@@ -31,7 +31,6 @@ export class Game {
   private lastLobby: LobbyState;
   private joining = false;
   private peck = false;
-  private near: InteractableId | null = null;
   private simulated = performance.now();
   private lastFrame = performance.now();
   private walked = 0;
@@ -76,6 +75,8 @@ export class Game {
   }
 
   start(): void {
+    // Vóór het netwerk aanmelden: eerst afscheid nemen, dan pas de lijn sluiten.
+    window.addEventListener('pagehide', () => this.room.leave());
     this.network.start();
     startTicker(STEP_MS, () => this.tick());
     const loop = (now: number) => {
@@ -146,8 +147,7 @@ export class Game {
     }
     this.ui.updateLabels(labels);
 
-    this.near = nearestInteractable(this.map, self.x, self.z)?.id ?? null;
-    this.ui.setPrompt(this.near);
+    this.ui.setPrompt(this.nearby(self));
     this.ui.setHint(!this.controls.locked && !this.ui.openPanel);
     this.playMovement(self, poses);
   }
@@ -169,10 +169,16 @@ export class Game {
 
   // --- Acties van de speler ---
 
+  private nearby(self: Pose): InteractableId | null {
+    return nearestInteractable(this.map, self.x, self.z)?.id ?? null;
+  }
+
   private usePeck(): void {
     this.peck = true;
-    if (this.near === 'start') this.toggleReady();
-    else if (this.near) this.ui.open(this.near);
+    const self = this.room.poses(performance.now() / 1000, 1).find((pose) => pose.id === this.room.selfId);
+    const near = self ? this.nearby(self) : null;
+    if (near === 'start') this.toggleReady();
+    else if (near) this.ui.open(near);
   }
 
   private toggleReady(): void {
@@ -216,6 +222,7 @@ export class Game {
     this.room = room;
     this.lastLobby = room.lobby;
     this.otherPecks.clear();
+    this.controls.yaw = this.map.spawn.yaw;
     this.view.clearPigeons();
     this.refresh();
     this.sounds.coo();

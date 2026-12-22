@@ -30,9 +30,10 @@ export class SceneView {
 
     this.scene.background = new THREE.Color('#8ecbf0');
     this.scene.fog = new THREE.Fog('#b5dcf2', 18, 55);
-    this.scene.add(new THREE.HemisphereLight('#d8efff', '#8a9a5c', 1.7));
+    this.scene.add(new THREE.HemisphereLight('#e6f3ff', '#b9b29c', 1.9));
     const sun = new THREE.DirectionalLight('#fff1d2', 2.5);
-    sun.position.set(-5, 11, 7);
+    // Van rechtsvoor, zodat het bordje aan de schutting in de zon hangt.
+    sun.position.set(4, 11, 6.5);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.bias = -0.0006;

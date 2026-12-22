@@ -145,10 +145,15 @@ export function buildGarden(): GardenView {
   add(box(0.26, 0.07, 2.7), frame, maxX - 0.08, 0.98, -0.6);
 
   // --- Heg aan de voorkant ---
-  for (let i = 0; i < 13; i++) {
-    const bush = add(new THREE.IcosahedronGeometry(0.62, 1), leaf, minX + 0.2 + i * 0.97, 0.62 + random() * 0.14, maxZ + 0.42);
-    bush.scale.set(1, 1.25 + random() * 0.25, 0.8);
-    bush.rotation.y = random() * 3;
+  add(box(width + 0.4, 1.35, 0.9), tiled(leafTexture, 14, 1.6), 0, 0.67, maxZ + 0.5);
+  const bump = new THREE.IcosahedronGeometry(0.34, 0);
+  for (let i = 0; i < 84; i++) {
+    const row = i % 3;
+    const x = minX + 0.1 + (Math.floor(i / 3) + row * 0.33) * (width / 28);
+    const y = [0.3, 0.82, 1.32][row]! + (random() - 0.5) * 0.16;
+    const bush = add(bump, leaf, x, y, maxZ + (row === 2 ? 0.45 : 0.2));
+    bush.scale.setScalar(0.85 + random() * 0.4);
+    bush.rotation.set(random() * 3, random() * 3, 0);
   }
 
   // --- Buiten de tuin ---
