@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { garden, layout } from '../maps/garden';
+import { bowlBoard, cloth, gardenThings, signBoard, type GardenLook } from '../maps/gardenThings';
+import { isOver } from '../sim/shape';
 import { buildHedge } from './hedge';
 import { buildHouse } from './house';
 import { lumpy } from './shapes';
 import * as tex from './textures';
+import { buildThing, markLoose, type Looks } from './things';
 import { TextBoard, seededRandom } from './textures';
 
 const FENCE_HEIGHT = 1.9;
@@ -80,7 +83,19 @@ export function buildGarden(): GardenView {
   const frame = lambert('#cfcbc0');
   const glass = new THREE.MeshPhongMaterial({ color: '#1d2830', specular: '#8fa6b8', shininess: 90 });
   const glow = new THREE.MeshBasicMaterial({ color: '#ffe2a0' });
-  const terracotta = lambert('#97604a');
+  const looks: Looks<GardenLook> = {
+    wood, darkWood, signWood, metal, frame, glass, glow, leaf,
+    terracotta: lambert('#97604a'),
+    planter: lambert('#6b7076'),
+    wicker: lambert('#ffffff', tex.wicker()),
+    cushion: lambert('#bfb193'),
+    seeds: lambert('#ffffff', tex.seeds()),
+    teal: lambert('#40706d'),
+    green: lambert('#5f7a3c'),
+    ochre: lambert('#a9783a'),
+    red: lambert('#9c4a3b'),
+    roof: lambert('#3a4046'),
+  };
 
   // Donkere randen waar iets de grond raakt; die geven voorwerpen gewicht.
   const spotMaterial = new THREE.MeshBasicMaterial({ map: tex.contactShadow(), transparent: true, opacity: 0.55, depthWrite: false });
@@ -141,11 +156,7 @@ export function buildGarden(): GardenView {
     if (x > front - door.mat.depth - 0.2 && Math.abs(z - door.z) < door.mat.width / 2 + 0.15) return true;
     // Ruimte voor de breedte van een pol, die ook nog schuin kan staan.
     const margin = 0.1;
-    return garden.colliders.some((c) =>
-      c.base === undefined && (c.kind === 'circle'
-        ? Math.hypot(x - c.x, z - c.z) < c.r + margin
-        : Math.abs(x - c.x) < c.halfW + margin && Math.abs(z - c.z) < c.halfD + margin),
-    );
+    return garden.colliders.some((c) => c.base === undefined && isOver(c, x, z, margin));
   };
   for (let i = 0; i < tufts.count; i += 6) {
     const x = minX + 0.1 + random() * (width - 0.2);
@@ -162,15 +173,12 @@ export function buildGarden(): GardenView {
     }
   }
   tufts.receiveShadow = true;
-  root.add(tufts);
+  root.add(markLoose(tufts, 'grass'));
 
   // --- Schutting links, met lampjes ---
   const fence = tiled(fenceTexture, depth / 0.72, 1);
   add(box(0.1, FENCE_HEIGHT, depth), fence, minX - 0.05, FENCE_HEIGHT / 2, 0);
   add(box(0.18, 0.07, depth + 0.1), wood, minX - 0.05, FENCE_HEIGHT + 0.03, 0);
-  for (let i = 0; i <= 5; i++) {
-    add(box(0.12, FENCE_HEIGHT + 0.15, 0.12), wood, minX + 0.02, (FENCE_HEIGHT + 0.15) / 2, minZ + (i * depth) / 5);
-  }
   const bulb = new THREE.IcosahedronGeometry(0.04, 0);
   const cord: THREE.Vector3[] = [];
   for (let i = 0; i <= 40; i++) {
@@ -178,7 +186,7 @@ export function buildGarden(): GardenView {
     const sag = Math.sin((t % 1) * Math.PI) * 0.26;
     const point = new THREE.Vector3(minX + 0.1, FENCE_HEIGHT - 0.05 - sag, minZ + (i * depth) / 40);
     cord.push(point);
-    if (i % 2) add(bulb, glow, point.x, point.y - 0.05, point.z).castShadow = false;
+    if (i % 2) markLoose(add(bulb, glow, point.x, point.y - 0.05, point.z), 'cords').castShadow = false;
   }
   root.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(cord), new THREE.LineBasicMaterial({ color: '#2d2a26' })));
 
@@ -187,29 +195,19 @@ export function buildGarden(): GardenView {
   const shedWidth = width - gateWidth;
   const shedX = minX + shedWidth / 2;
   add(box(shedWidth, SHED_HEIGHT, 2.4), tiled(shedTexture, 6, 1.8), shedX, SHED_HEIGHT / 2, minZ - 1.2);
-  add(box(shedWidth + 0.3, 0.14, 2.8), lambert('#3a4046'), shedX, SHED_HEIGHT + 0.07, minZ - 1.15);
-  add(box(1.9, 1.05, 0.08), frame, -1, 1.45, minZ + 0.01);
-  add(box(0.86, 0.88, 0.06), glass, -1.45, 1.45, minZ + 0.04);
-  add(box(0.86, 0.88, 0.06), glass, -0.55, 1.45, minZ + 0.04);
-  // Rek aan de muur
-  for (const y of [1.15, 1.6]) {
-    add(box(1.1, 0.05, 0.22), wood, 2.6, y, minZ + 0.12);
-    for (let i = 0; i < 3; i++) {
-      const pot = add(new THREE.CylinderGeometry(0.08, 0.06, 0.13, 8), terracotta, 2.25 + i * 0.35, y + 0.09, minZ + 0.13);
-      if ((i + y * 10) % 2 < 1.2) add(new THREE.IcosahedronGeometry(0.09, 0), leaf, pot.position.x, y + 0.2, pot.position.z);
-    }
-  }
   const gateX = maxX - gateWidth / 2;
   add(box(gateWidth - 0.24, 2, 0.09), tiled(gateTexture, 3, 1), gateX, 1.02, minZ - 0.05);
   for (const side of [-1, 1]) add(box(0.14, 2.25, 0.14), darkWood, gateX + side * (gateWidth / 2 - 0.07), 1.12, minZ - 0.03);
   for (const y of [0.4, 1.65]) add(box(gateWidth - 0.3, 0.12, 0.05), darkWood, gateX, y, minZ + 0.02);
-  add(box(0.05, 0.16, 0.07), metal, gateX - 0.75, 1.05, minZ + 0.05);
 
   // --- Huis rechts ---
   root.add(buildHouse());
 
   // --- Heg aan de voorkant ---
-  root.add(buildHedge(minX - 0.15, maxX + 0.1, maxZ));
+  const hedge = buildHedge(minX - 0.15, maxX + 0.1, maxZ);
+  // Los blad en bloemen, ook wat op de grond ligt. De heg zelf is solide door `hedge` in de map.
+  hedge.traverse((part) => part instanceof THREE.InstancedMesh && markLoose(part, 'leaves'));
+  root.add(hedge);
 
   // --- Buiten de tuin ---
   const roofTexture = tex.roofTiles();
@@ -257,94 +255,41 @@ export function buildGarden(): GardenView {
     top.rotation.y = x * 2;
   }
 
-  // --- Hangmat ---
-  const { hammock } = layout;
-  for (const side of [-1, 1]) {
-    const post = add(new THREE.CylinderGeometry(0.055, 0.075, 1.5, 6), wood, hammock.x + (side * hammock.length) / 2, 0.73, hammock.z);
-    post.rotation.z = -side * 0.12;
-  }
-  const cloth = new THREE.PlaneGeometry(2.5, 0.85, 12, 4);
-  const points = cloth.attributes.position!;
-  for (let i = 0; i < points.count; i++) {
-    const along = points.getX(i) / 1.25;
-    const across = points.getY(i) / 0.425;
-    const pinch = 1 - along ** 4 * 0.75;
-    points.setXYZ(i, points.getX(i), 0.62 + along ** 2 * 0.55 + across ** 2 * 0.12 * pinch, across * 0.425 * pinch);
-  }
-  cloth.computeVertexNormals();
-  const clothTexture = tex.stripes();
-  add(cloth, new THREE.MeshLambertMaterial({ map: clothTexture, side: THREE.DoubleSide, flatShading: true }), hammock.x, 0, hammock.z);
-  for (const side of [-1, 1]) {
-    const rope = add(new THREE.CylinderGeometry(0.012, 0.012, 0.42, 4), frame, hammock.x + side * 1.43, 1.24, hammock.z);
-    rope.rotation.z = -side * 1.15;
+  // --- Voorwerpen uit de map: beeld en botsvorm komen uit dezelfde beschrijving ---
+  for (const thing of gardenThings) {
+    root.add(buildThing(thing, looks, garden.terrain(thing.x, thing.z)));
+    if (thing.shadow) spot(thing.x, thing.z, ...thing.shadow);
   }
 
-  // --- Planten ---
+  // Het doek van de hangmat, met dezelfde ronding als de stukken waar je op staat.
+  const { hammock } = layout;
+  const clothShape = new THREE.PlaneGeometry(2, 2, 12, 4);
+  const points = clothShape.attributes.position!;
+  for (let i = 0; i < points.count; i++) {
+    const [along, across] = [points.getX(i), points.getY(i)];
+    points.setXYZ(i, (along * cloth.length) / 2, cloth.height(along) + across ** 2 * cloth.rim(along), across * cloth.halfWidth(along));
+  }
+  clothShape.computeVertexNormals();
+  add(clothShape, new THREE.MeshLambertMaterial({ map: tex.stripes(), side: THREE.DoubleSide, flatShading: true }), hammock.x, 0, hammock.z);
+
+  // Losse bladeren en bloemen buigen mee, dus die botsen niet.
   for (const { x, z } of layout.plants) {
     const plant = group(x, z, x);
-    spot(x, z, 1);
-    add(new THREE.CylinderGeometry(0.32, 0.24, 0.42, 10), lambert('#6b7076'), 0, 0.21, 0, plant);
     for (let i = 0; i < 9; i++) {
-      const stem = add(new THREE.ConeGeometry(0.09, 0.95, 4), leaf, 0, 0.75, 0, plant);
+      const stem = markLoose(add(new THREE.ConeGeometry(0.09, 0.95, 4), leaf, 0, 0.75, 0, plant), 'leaves');
       stem.rotation.set(Math.sin(i * 2.4) * 0.6, i, Math.cos(i * 2.4) * 0.6);
       stem.position.set(-Math.sin(stem.rotation.z) * 0.32, 0.75, Math.sin(stem.rotation.x) * 0.32);
     }
   }
-
-  // --- Rieten stoel ---
-  const wicker = lambert('#ffffff', tex.wicker());
-  const chair = group(layout.chair.x, layout.chair.z, 0.9);
-  spot(layout.chair.x, layout.chair.z, 1.5);
-  add(new THREE.CylinderGeometry(0.46, 0.38, 0.4, 8), wicker, 0, 0.2, 0, chair);
-  add(new THREE.CylinderGeometry(0.4, 0.4, 0.1, 12), lambert('#bfb193'), 0, 0.45, 0.02, chair);
-  const back = add(new THREE.CylinderGeometry(0.52, 0.45, 0.72, 8, 1, true, Math.PI * 0.62, Math.PI * 0.76), wicker, 0, 0.74, 0, chair);
-  back.material = new THREE.MeshLambertMaterial({ map: tex.wicker(), side: THREE.DoubleSide, flatShading: true });
-
-  // --- Statafel met lantaarns ---
-  const table = group(layout.table.x, layout.table.z);
-  spot(layout.table.x, layout.table.z, 0.95);
-  add(new THREE.CylinderGeometry(0.27, 0.3, 0.05, 8), metal, 0, 0.025, 0, table);
-  add(new THREE.CylinderGeometry(0.045, 0.045, 1.05, 6), metal, 0, 0.55, 0, table);
-  const { radius, top } = layout.table;
-  add(new THREE.CylinderGeometry(radius, radius, 0.06, 10), wood, 0, top - 0.03, 0, table);
-  const lantern = (x: number, y: number, z: number, size: number) => {
-    const g = group(x, z, x);
-    g.position.y += y;
-    g.scale.setScalar(size);
-    add(box(0.28, 0.04, 0.28), metal, 0, 0.02, 0, g);
-    for (const a of [-1, 1]) for (const b of [-1, 1]) add(box(0.025, 0.34, 0.025), metal, a * 0.12, 0.2, b * 0.12, g);
-    add(new THREE.CylinderGeometry(0.05, 0.05, 0.17, 6), frame, 0, 0.12, 0, g);
-    add(new THREE.OctahedronGeometry(0.03), glow, 0, 0.25, 0, g).castShadow = false;
-    const cap = add(new THREE.ConeGeometry(0.22, 0.13, 4), metal, 0, 0.43, 0, g);
-    cap.rotation.y = Math.PI / 4;
-  };
-  for (const { x, z } of layout.lanterns) {
-    lantern(x, 0, z, 1);
-    spot(x, z, 0.55);
-  }
-  const { tableLantern } = layout;
-  lantern(tableLantern.x, top, tableLantern.z, tableLantern.size);
-
-  // --- Bloempot ---
   const pot = group(layout.flowerPot.x, layout.flowerPot.z);
-  spot(layout.flowerPot.x, layout.flowerPot.z, 1.1);
-  add(new THREE.CylinderGeometry(0.36, 0.26, 0.48, 12), terracotta, 0, 0.24, 0, pot);
-  add(new THREE.CylinderGeometry(0.4, 0.4, 0.09, 12), terracotta, 0, 0.46, 0, pot);
-  add(lumpy(0.34, 2, 0.1), leaf, 0, 0.66, 0, pot);
   const petal = new THREE.IcosahedronGeometry(0.075, 0);
   const pinks = [lambert('#c77a97'), lambert('#b25c80'), lambert('#d3a0b3')];
   for (let i = 0; i < 22; i++) {
     const up = 0.1 + random() * 0.9;
     const angle = i * 2.4;
     const r = Math.sqrt(1 - up * up) * 0.37;
-    add(petal, pinks[i % 3]!, Math.sin(angle) * r, 0.66 + up * 0.36, Math.cos(angle) * r, pot);
+    markLoose(add(petal, pinks[i % 3]!, Math.sin(angle) * r, 0.66 + up * 0.36, Math.cos(angle) * r, pot), 'leaves');
   }
-
-  // --- Bankje ---
-  const bench = group(layout.bench.x, layout.bench.z);
-  spot(layout.bench.x, layout.bench.z, 0.8, 2.2);
-  for (const x of [-0.17, 0, 0.17]) add(box(0.14, 0.05, 1.7), signWood, x, 0.5, 0, bench);
-  for (const z of [-0.65, 0.65]) add(box(0.44, 0.48, 0.08), darkWood, 0, 0.24, z, bench);
 
   // --- Kleed ---
   const { rug } = layout;
@@ -360,46 +305,33 @@ export function buildGarden(): GardenView {
     }
   }
 
-  // --- Bordje met de kamercode ---
+  // --- Tekst en schroeven op het bord met de kamercode ---
   const sign = new TextBoard(512, 320, '#d8ae78', '#4a2c16');
-  const boardThickness = 0.05;
-  const boardFront = layout.sign.x + boardThickness;
-  add(box(boardThickness, 0.8, 1.26), signWood, layout.sign.x + boardThickness / 2, 0.68, layout.sign.z);
-  const board = add(new THREE.PlaneGeometry(1.18, 0.7375), new THREE.MeshLambertMaterial({ map: sign.texture }), boardFront + 0.003, 0.68, layout.sign.z);
+  const boardFront = layout.sign.x + signBoard.thickness;
+  const board = add(new THREE.PlaneGeometry(1.18, 0.7375), new THREE.MeshLambertMaterial({ map: sign.texture }), boardFront + 0.003, signBoard.middle, layout.sign.z);
   board.rotation.y = Math.PI / 2;
   board.castShadow = false;
   // Vier schroeven, door het bord heen in de paal van de schutting.
   const screw = new THREE.CylinderGeometry(0.012, 0.012, 0.01, 8).rotateX(Math.PI / 2);
   for (const y of [-0.31, 0.31]) {
-    for (const z of [-0.035, 0.035]) add(screw, metal, boardFront + 0.005, 0.68 + y, layout.sign.z + z).rotation.y = Math.PI / 2;
+    for (const z of [-0.035, 0.035]) add(screw, metal, boardFront + 0.005, signBoard.middle + y, layout.sign.z + z).rotation.y = Math.PI / 2;
   }
 
-  // --- Voerbakken met een bordje erachter ---
-  const seedMaterial = lambert('#ffffff', tex.seeds());
-  const bowl = (at: { x: number; z: number }, color: string) => {
+  // --- Tekst en schroeven op de bordjes achter de voerbakken ---
+  const bowlText = (at: { x: number; z: number }) => {
     const text = new TextBoard(384, 224, '#fbf3df', '#3a2a1c');
     const g = group(at.x, at.z);
-    spot(at.x, at.z, 0.95);
-    const rim = new THREE.CylinderGeometry(0.3, 0.23, 0.11, 16, 1, true);
-    add(rim, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, flatShading: true }), 0, 0.055, 0, g);
-    add(new THREE.CylinderGeometry(0.27, 0.24, 0.07, 16), seedMaterial, 0, 0.04, 0, g);
-    // Van voor naar achter: tekst, bord, palen. Ze raken elkaar, maar zitten niet in elkaar.
-    const front = -0.305;
-    const boardDepth = 0.035;
-    const postDepth = 0.04;
-    add(box(0.68, 0.4, boardDepth), lambert(color), 0, 0.5, front - boardDepth / 2, g);
     for (const x of [-0.24, 0.24]) {
-      add(box(0.04, 0.74, postDepth), wood, x, 0.37, front - boardDepth - postDepth / 2, g);
-      for (const y of [0.355, 0.645]) add(screw, metal, x, y, front + 0.005, g);
+      for (const y of [0.355, 0.645]) add(screw, metal, x, y, bowlBoard.front + 0.005, g);
     }
-    const face = add(new THREE.PlaneGeometry(0.62, 0.3617), new THREE.MeshLambertMaterial({ map: text.texture }), 0, 0.5, front + 0.003, g);
+    const face = add(new THREE.PlaneGeometry(0.62, 0.3617), new THREE.MeshLambertMaterial({ map: text.texture }), 0, 0.5, bowlBoard.front + 0.003, g);
     face.castShadow = false;
     return text;
   };
-  const modeBowl = bowl(layout.bowls.mode, '#40706d');
-  const animalBowl = bowl(layout.bowls.animal, '#5f7a3c');
-  const settingsBowl = bowl(layout.bowls.settings, '#a9783a');
-  const startBowl = bowl(layout.bowls.start, '#9c4a3b');
+  const modeBowl = bowlText(layout.bowls.mode);
+  const animalBowl = bowlText(layout.bowls.animal);
+  const settingsBowl = bowlText(layout.bowls.settings);
+  const startBowl = bowlText(layout.bowls.start);
 
   sign.write([{ text: 'KAMERCODE', size: 0.13 }, { text: '…', size: 0.36 }]);
   modeBowl.write([{ text: 'Gamemode', size: 0.24 }, { text: 'Impostor Finder', size: 0.16 }]);

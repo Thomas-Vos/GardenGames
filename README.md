@@ -22,3 +22,18 @@ Alle dieren bekijken kan op http://localhost:5173/dieren.html. Die pagina is all
 | `npm test` | Draait de automatische tests |
 | `npm run check` | Controleert de TypeScript-code |
 | `npm run build` | Maakt een versie om online te zetten |
+
+## Een voorwerp toevoegen
+
+Zet het in [src/maps/gardenThings.ts](src/maps/gardenThings.ts) (of voor de keuken in [src/maps/houseThings.ts](src/maps/houseThings.ts)). Het beeld en de botsvorm komen allebei uit die beschrijving, dus het is vanzelf solide:
+
+```ts
+const crate: Thing<GardenLook> = {
+  name: 'krat',
+  x: 2,
+  z: 3.5,
+  parts: [block('wood', [0.5, 0.4, 0.5], [0, 0, 0])], // breedte, hoogte, diepte en dan de plek
+};
+```
+
+Zet `crate` daarna in de lijst `gardenThings`. Moet je ergens wél doorheen kunnen, geef dat stuk dan `loose` met een reden uit [src/maps/loose.ts](src/maps/loose.ts). Vergeet je een botsvorm bij iets dat je zelf tekent, dan zegt `npm test` welk voorwerp het is en waar het staat.

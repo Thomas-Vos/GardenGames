@@ -1,0 +1,315 @@
+import * as THREE from 'three';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { garden, layout } from '../src/maps/garden';
+import { cloth } from '../src/maps/gardenThings';
+import { LOOSE } from '../src/maps/loose';
+import { block, collidersOf } from '../src/maps/thing';
+import type { Collider, GameMap } from '../src/maps/types';
+import { cameraDistance } from '../src/sim/camera';
+import { nearestInteractable } from '../src/sim/interact';
+import {
+  JUMP_HEIGHT, NO_INPUT, PIGEON_HEIGHT, PIGEON_RADIUS, STEP, groundHeight, resolveCollisions, spawnPigeon, stepPigeon,
+  type PigeonInput, type PigeonState,
+} from '../src/sim/pigeon';
+import { isOver } from '../src/sim/shape';
+
+/** Zo ver mag beeld opzij en omhoog buiten zijn botsvorm steken: een plint, een klok, de rand onder een tafelblad. */
+const SLACK = { side: 0.1, up: 0.07 };
+/** Wat zo plat op de grond ligt, daar loop je overheen: kleed, deurmat, schaduwvlekken, gras. */
+const FLAT = 0.03;
+/** Doek geeft mee, en de randen krullen omhoog. */
+const CLOTH_SLACK = { side: 0.1, up: 0.15 };
+/** De hoogste plek waar je misschien op kunt staan is een plantje op het rek. Daarvandaan springend komt je kop hier. */
+const REACH = 1.9 + JUMP_HEIGHT + PIGEON_HEIGHT;
+
+/** Net genoeg canvas om de tuin zonder browser op te bouwen. De plaatjes zelf blijven leeg. */
+function fakeCanvas() {
+  const canvas = { width: 0, height: 0, style: {}, getContext: () => context };
+  const context: object = new Proxy({} as Record<string, unknown>, {
+    get(own, key: string) {
+      if (key in own) return own[key];
+      if (key === 'canvas') return canvas;
+      if (key === 'getImageData' || key === 'createImageData') {
+        return (...size: number[]) => {
+          const [width, height] = size.slice(-2) as [number, number];
+          return { width, height, data: new Uint8ClampedArray(width * height * 4) };
+        };
+      }
+      if (key === 'measureText') return () => ({ width: 1 });
+      if (key.startsWith('create')) return () => ({ addColorStop() {} });
+      return () => undefined;
+    },
+    set(own, key: string, value) {
+      own[key] = value;
+      return true;
+    },
+  });
+  return canvas;
+}
+
+/** Punten verspreid over elk vlak van een vorm, zo'n tien centimeter uit elkaar. */
+function* surface(mesh: THREE.Mesh): Generator<THREE.Vector3> {
+  if (!(mesh instanceof THREE.InstancedMesh)) return yield* faces(mesh, mesh.matrixWorld);
+  const place = new THREE.Matrix4();
+  for (let i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, place);
+    yield* faces(mesh, place.premultiply(mesh.matrixWorld));
+  }
+}
+
+function* faces(mesh: THREE.Mesh, place: THREE.Matrix4): Generator<THREE.Vector3> {
+  const { position } = mesh.geometry.attributes;
+  const { index } = mesh.geometry;
+  const count = index?.count ?? position!.count;
+  const corner = (i: number) => new THREE.Vector3().fromBufferAttribute(position!, index ? index.getX(i) : i).applyMatrix4(place);
+  for (let i = 0; i < count; i += 3) {
+    const [a, b, c] = [corner(i), corner(i + 1), corner(i + 2)];
+    const bounds = new THREE.Box3().setFromPoints([a, b, c]);
+    const { minX, maxX, minZ, maxZ } = garden.bounds;
+    if (bounds.min.y > REACH || bounds.max.x < minX || bounds.min.x > maxX || bounds.max.z < minZ || bounds.min.z > maxZ) continue;
+    const steps = Math.min(150, Math.max(1, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / 0.1)));
+    for (let u = 0; u <= steps; u++) {
+      for (let v = 0; v <= steps - u; v++) {
+        yield a.clone().multiplyScalar(1 - (u + v) / steps).addScaledVector(b, u / steps).addScaledVector(c, v / steps);
+      }
+    }
+  }
+}
+
+/** Zoekt een punt van dit beeld waar een speler doorheen kan. */
+function gapIn(mesh: THREE.Mesh, map: GameMap): THREE.Vector3 | null {
+  const { minX, maxX, minZ, maxZ } = map.bounds;
+  for (const p of surface(mesh)) {
+    // Verder dan de rand van de map kom je niet.
+    if (p.x < minX + SLACK.side || p.x > maxX - SLACK.side || p.z < minZ + SLACK.side || p.z > maxZ - SLACK.side) continue;
+    if (p.y > REACH || p.y < map.terrain(p.x, p.z) + FLAT) continue;
+    const solid = map.colliders.some((c) => {
+      const slack = c.cloth ? CLOTH_SLACK : SLACK;
+      return p.y < c.height + slack.up && p.y > (c.base ?? 0) - slack.up && isOver(c, p.x, p.z, slack.side);
+    });
+    if (!solid) return p;
+  }
+  return null;
+}
+
+/** Eén duidelijke regel voor elk voorwerp waar je doorheen kunt. */
+function findGaps(root: THREE.Object3D, map: GameMap = garden): string[] {
+  root.updateMatrixWorld(true);
+  const gaps: string[] = [];
+  root.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    const why: unknown = object.userData.loose;
+    if (why !== undefined) {
+      if (!(String(why) in LOOSE)) gaps.push(`De uitzondering "${String(why)}" staat niet in src/maps/loose.ts.`);
+      return;
+    }
+    const gap = gapIn(object, map);
+    if (!gap) return;
+    const name = object.name || object.parent?.name || `Een voorwerp zonder naam (${object.geometry.type})`;
+    const at = [gap.x, gap.y, gap.z].map((n) => n.toFixed(2)).join(', ');
+    gaps.push(`${name} is niet solide: op x, y, z = ${at} loop je er doorheen. Zet het voorwerp in src/maps/gardenThings.ts, of geef met markLoose een reden uit src/maps/loose.ts.`);
+  });
+  return gaps;
+}
+
+describe('alles is solide', () => {
+  let root: THREE.Object3D;
+
+  beforeAll(async () => {
+    vi.stubGlobal('document', { createElement: fakeCanvas });
+    const { buildGarden } = await import('../src/render/garden');
+    root = buildGarden().root;
+  }, 30000);
+  afterAll(() => vi.unstubAllGlobals());
+
+  it('in de tuin en de keuken kun je nergens doorheen, behalve door de uitzonderingen', () => {
+    expect(findGaps(root).join('\n')).toBe('');
+  }, 30000);
+
+  it('elke uitzondering wordt echt gebruikt', () => {
+    const used = new Set<unknown>();
+    root.traverse((object) => used.add(object.userData.loose));
+    for (const why of Object.keys(LOOSE)) expect(used, `"${why}" kan weg uit src/maps/loose.ts`).toContain(why);
+  });
+
+  it('het vangnet merkt een vergeten voorwerp op, in de tuin en in de keuken', () => {
+    for (const [x, z] of [[0, 2], [8, 2.5]] as const) {
+      const crate = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3));
+      crate.name = 'krat';
+      crate.position.set(x, garden.terrain(x, z) + 0.15, z);
+      expect(findGaps(crate).join()).toContain('krat is niet solide');
+      crate.userData.loose = 'zomaar';
+      expect(findGaps(crate).join()).toContain('"zomaar" staat niet in');
+    }
+  });
+
+  it('het vangnet merkt elk voorwerp op waarvan de botsvorm ontbreekt', () => {
+    const bare = { ...garden, colliders: garden.colliders.filter((c) => c.height >= layout.house.eaves) };
+    const missing = findGaps(root, bare).join('\n');
+    for (const name of ['hangmat', 'plant', 'rieten stoel', 'statafel', 'lantaarn', 'bloempot', 'bankje', 'voerbak', 'bordje', 'bord met de kamercode', 'rek aan de muur', 'pan', 'fruitschaal', 'plank met kopjes', 'vensterbank']) {
+      expect(missing, name).toContain(name);
+    }
+  }, 30000);
+});
+
+describe('een nieuw voorwerp', () => {
+  const crate = { name: 'krat', x: 1, z: 2, parts: [block('wood', [0.6, 0.4, 0.2], [0, 0, 0])] };
+
+  it('is vanzelf solide, ook gedraaid', () => {
+    const map = { ...garden, terrain: () => 0, colliders: collidersOf({ ...crate, turn: Math.PI / 4 }) };
+    // Langs de lange kant van het gedraaide blok sta je erin, dwars erop is er ruimte.
+    expect(resolveCollisions(1.15, 1.85, PIGEON_RADIUS, map)).not.toEqual({ x: 1.15, z: 1.85 });
+    expect(resolveCollisions(1.25, 2.25, PIGEON_RADIUS, map)).toEqual({ x: 1.25, z: 2.25 });
+  });
+
+  it('is alleen met een reden niet solide', () => {
+    expect(collidersOf({ ...crate, parts: [block('wood', [1, 1, 1], [0, 0, 0], { loose: 'leaves' })] })).toEqual([]);
+  });
+
+  it('staat op de heuvel waar je hem neerzet', () => {
+    const [low] = collidersOf(crate);
+    const [high] = collidersOf(crate, 0.2);
+    expect(high!.height).toBeCloseTo(low!.height + 0.2);
+  });
+});
+
+const { hammock } = layout;
+const go = (moveX: number, moveZ: number, more: Partial<PigeonInput> = {}): PigeonInput => ({ ...NO_INPUT, moveX, moveZ, ...more });
+const at = (x: number, z: number, y = garden.terrain(x, z)): PigeonState => ({ ...spawnPigeon(garden, 0), x, z, y });
+const steps = (state: PigeonState, input: PigeonInput, count: number) => {
+  const states = [state];
+  for (let i = 0; i < count; i++) states.push(stepPigeon(states.at(-1)!, input, garden));
+  return states;
+};
+const last = (states: PigeonState[]) => states.at(-1)!;
+
+describe('hangmat', () => {
+  const low = cloth.height(0);
+  const inCloth = (s: PigeonState) => Math.abs(s.z - hammock.z) < 0.55 && s.y >= low - 0.01;
+
+  /** Springt vanaf de zijkant het doek in en laat de toetsen boven het doek los. */
+  function hopIn(x: number, side: number, sprint = false): PigeonState {
+    let state = at(x, hammock.z + side);
+    for (let i = 0; i < 60; i++) {
+      const arrived = Math.abs(state.z - hammock.z) < 0.3;
+      state = stepPigeon(state, { ...go(0, arrived ? 0 : -side, { sprint }), jump: i === 0 }, garden);
+    }
+    return state;
+  }
+
+  it('kun je van beide kanten in springen, en dan blijf je liggen', () => {
+    for (const side of [-1, 1]) {
+      for (const x of [-0.6, -0.3, 0, 0.3, 0.6]) {
+        for (const sprint of [false, true]) {
+          const state = hopIn(hammock.x + x, side, sprint);
+          expect(inCloth(state), `x ${x}, kant ${side}`).toBe(true);
+          expect(last(steps(state, NO_INPUT, 60))).toMatchObject({ x: state.x, y: state.y, z: state.z });
+        }
+      }
+    }
+  });
+
+  it('volgt de ronding als je er in de lengte doorheen loopt, en springen kan daar ook', () => {
+    for (const side of [-1, 1]) {
+      const states = [hopIn(hammock.x, 1)];
+      while ((last(states).x - hammock.x) * side < 0.9 && states.length < 60) states.push(stepPigeon(last(states), go(side, 0), garden));
+      const end = last(states);
+      expect(end.y).toBeGreaterThan(low + 0.3);
+      for (const [i, s] of states.entries()) if (i) expect(s.y - states[i - 1]!.y).toBeLessThanOrEqual(0.1);
+      expect(Math.max(...steps(end, go(0, 0, { jump: true }), 12).map((s) => s.y))).toBeGreaterThan(end.y + 0.5);
+      // En weer terug naar het laagste punt.
+      expect(Math.min(...steps(end, go(-side, 0), 30).map((s) => s.y))).toBeCloseTo(low, 1);
+    }
+  });
+
+  it('kun je onderdoor lopen, en springend stoot je je kop', () => {
+    for (const side of [-1, 1]) {
+      for (const x of [-0.9, -0.4, 0, 0.4, 0.9]) {
+        const end = last(steps(at(hammock.x + x, hammock.z + side * 0.8), go(0, -side), 40));
+        expect((hammock.z - end.z) * side).toBeGreaterThan(0.6);
+        expect(end.y).toBe(garden.terrain(end.x, end.z));
+      }
+    }
+    for (const s of steps(at(hammock.x, hammock.z), go(0, 0, { jump: true }), 60)) {
+      expect(s.y + PIGEON_HEIGHT).toBeLessThanOrEqual(low - 0.04 + 1e-9);
+      expect(s.x).toBeCloseTo(hammock.x);
+    }
+  });
+
+  it('laat je er weer uit, naar alle kanten', () => {
+    for (let i = 0; i < 16; i++) {
+      const [x, z] = [Math.sin(i * 0.4), Math.cos(i * 0.4)];
+      let state = hopIn(hammock.x, 1);
+      for (let n = 0; n < 120; n++) state = stepPigeon(state, go(x, z, { jump: n > 40 && n % 25 === 0 }), garden);
+      expect(Math.hypot(state.x - hammock.x, state.z - hammock.z), `richting ${i}`).toBeGreaterThan(0.6);
+    }
+  });
+
+  it('houdt de camera uit het doek, van boven en van onderen', () => {
+    for (const [y, pitch] of [[low + 0.3, 0.3], [low + 0.3, -0.6], [0.3, 0.3], [0.3, 0.9]] as const) {
+      for (let i = 0; i < 12; i++) {
+        const direction = { x: Math.sin(i / 2) * Math.cos(pitch), y: Math.sin(pitch), z: Math.cos(i / 2) * Math.cos(pitch) };
+        const distance = cameraDistance(garden, { x: hammock.x, y, z: hammock.z }, direction, 2);
+        const [x, height, z] = [hammock.x + direction.x * distance, y + direction.y * distance, hammock.z + direction.z * distance];
+        const inside = garden.colliders.some((c) => c.cloth && height < c.height && height > c.base! && isOver(c, x, z, 0));
+        expect(inside).toBe(false);
+      }
+    }
+  });
+});
+
+describe('zitten en staan', () => {
+  it('je springt op de zitting van de stoel, maar niet door de rugleuning', () => {
+    const { chair } = layout;
+    const [x, z] = [Math.sin(0.9), Math.cos(0.9)];
+    const front = at(chair.x + x * 0.95, chair.z + z * 0.95);
+    const seated = last(steps(stepPigeon(front, go(-x, -z, { jump: true }), garden), go(-x, -z), 40));
+    expect(seated.y).toBeCloseTo(0.5, 2);
+    expect(Math.hypot(seated.x - chair.x, seated.z - chair.z)).toBeLessThan(0.35);
+    const behind = last(steps(at(chair.x - x * 0.75, chair.z - z * 0.75), go(x, z), 40));
+    expect((behind.x - chair.x) * x + (behind.z - chair.z) * z).toBeLessThan(0);
+  });
+});
+
+describe('overal', () => {
+  const inside = (c: Collider, s: PigeonState) => s.y < c.height - 0.11 && s.y + PIGEON_HEIGHT > (c.base ?? 0) + 0.03 && isOver(c, s.x, s.z, 0);
+
+  it.each([
+    ['de tuin', () => spawnPigeon(garden, 0)],
+    ['de hoek bij de hangmat', () => at(hammock.x, hammock.z + 0.8)],
+    ['de keuken', () => at(8, 2.6)],
+    ['het aanrecht', () => at(10.3, 3, layout.house.kitchen.counter.top)],
+  ])('ren en spring je door %s zonder vast te komen zitten', (_, start) => {
+    let state = start();
+    let seed = 41;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 9000; i++) {
+      // Nu en dan opnieuw beginnen, zodat elke plek genoeg aan de beurt komt.
+      if (i % 900 === 0) state = start();
+      const angle = Math.floor(i / 25) * 2.4 + random() * 0.3;
+      state = stepPigeon(state, go(Math.sin(angle), Math.cos(angle), { jump: random() < 0.15, sprint: i % 200 < 100 }), garden);
+      expect(garden.colliders.some((c) => inside(c, state)), `in een voorwerp op ${state.x}, ${state.y}, ${state.z}`).toBe(false);
+      if (i % 90) continue;
+      // Van elke plek kom je binnen een paar tellen weer weg.
+      const away = Array.from({ length: 8 }, (_, n) => {
+        let s = state;
+        for (let k = 0; k < 2 / STEP; k++) s = stepPigeon(s, go(Math.sin((n * Math.PI) / 4), Math.cos((n * Math.PI) / 4), { jump: k % 20 === 0 }), garden);
+        return Math.hypot(s.x - state.x, s.z - state.z);
+      });
+      expect(Math.max(...away), `vast op ${state.x}, ${state.y}, ${state.z}`).toBeGreaterThan(0.5);
+    }
+  });
+
+  it('loop je vanaf het kleed naar alle voerbakken en het bord', () => {
+    for (const item of garden.interactables) {
+      let state = spawnPigeon(garden, 0);
+      let reached = false;
+      for (let i = 0; i < 240 && !reached; i++) {
+        state = stepPigeon(state, go(item.x - state.x, item.z - state.z), garden);
+        reached = nearestInteractable(garden, state.x, state.z)?.id === item.id;
+      }
+      expect(reached, item.id).toBe(true);
+      expect(state.y).toBeLessThanOrEqual(groundHeight(state.x, state.z, state.y, garden) + 1e-9);
+    }
+  });
+});

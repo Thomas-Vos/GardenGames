@@ -8,7 +8,9 @@ export type Collider = {
   height: number;
   /** Hoogte van de onderkant, voor iets waar je onderdoor kunt. Zonder is dat de grond. */
   base?: number;
-} & ({ kind: 'box'; halfW: number; halfD: number } | { kind: 'circle'; r: number });
+  /** Zacht doek dat meegeeft: daar stap je makkelijker op dan op iets hards. */
+  cloth?: true;
+} & ({ kind: 'box'; halfW: number; halfD: number; /** Gedraaid om zijn as, in radialen. */ turn?: number } | { kind: 'circle'; r: number });
 
 export type InteractableId = 'sign' | 'mode' | 'animal' | 'settings' | 'start';
 
