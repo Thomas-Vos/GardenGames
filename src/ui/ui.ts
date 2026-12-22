@@ -1,7 +1,7 @@
 import type { NetworkStatus } from '../net/network';
 import type { InteractableId } from '../maps/types';
 import type { AnimalPortraits } from '../render/portraits';
-import { ANIMALS, animalName } from '../sim/animals';
+import { ANIMALS, animalName, type AnimalKind } from '../sim/animals';
 import type { ImpostorInfo } from '../sim/impostor';
 import { MAX_NAME_LENGTH, type LobbyState } from '../sim/lobby';
 import { MODES, modeName, type GameMode, type RoundInfo } from '../sim/modes';
@@ -35,6 +35,8 @@ export interface UiActions {
   changeSettings(change: Partial<Settings>): void;
   /** Bewegende plaatjes van alle dieren. */
   animalPortraits(): AnimalPortraits;
+  /** Laat horen hoe een dier klinkt. */
+  hearAnimal(kind: AnimalKind): void;
   panelChanged(open: boolean): void;
 }
 
@@ -151,7 +153,7 @@ export class Ui {
     if (inShed && this.shed.hidden) {
       const kind = round.animals.find(({ id }) => id === round.bodyId)?.kind;
       this.shed.replaceChildren(
-        el('p', {}, 'De schuur is dicht. In deze ronde ben jij:'),
+        el('p', {}, round.mode === 'impostor' ? 'De schuur is dicht. In deze ronde ben jij:' : 'De schuur is dicht. Je speelt met je eigen dier:'),
         el('strong', {}, kind ? animalName(kind) : ''),
         el('p', {}, round.mode === 'impostor'
           ? 'Niemand anders weet dit. Straks lopen jullie vanzelf naar buiten.'
@@ -390,7 +392,7 @@ export class Ui {
     const tiles = new Map(ANIMALS.map(({ kind, name }) => {
       const input = el('input', {
         type: 'radio', name: 'animal', value: kind, checked: kind === chosen,
-        onchange: () => { chosen = kind; showChoice(); portraits.hop(kind); },
+        onchange: () => { chosen = kind; showChoice(); portraits.hop(kind); this.actions.hearAnimal(kind); },
       });
       if (input.checked) input.dataset.focus = '';
       const picture = portraits.canvas(kind);

@@ -133,7 +133,7 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 - **Afpakken:** de andere spelers pakken het blaadje af door vlak bij je te pikken, met de linkermuisknop. Niemand gaat dood. Wie het net heeft afgepakt, kan het 1 seconde niet kwijtraken.
 - **AI-dieren:** die scharrelen alleen rond. Ze kunnen het blaadje niet krijgen en worden niet boos.
 - **Punten:** elke seconde met het blaadje is 1 punt.
-- **Het kindje:** het staat op een vaste plek achter in de boomgaard en roept om de 20 tot 30 seconden "Petryk, kapustochka!". Daarna wacht het 10 seconden. Kom je op tijd met het blaadje bij hem, dan krijg je 10 extra punten en houd je het blaadje. Per keer roepen is er één beloning. Heeft niemand het blaadje, dan roept het kindje niet.
+- **Het kindje:** het heeft kort bruin haar, een wit T-shirt, een blauwe korte broek en blote voeten. Het staat op een vaste plek achter in de boomgaard en roept om de 20 tot 30 seconden "Petryk, kapustochka!". Daarna wacht het 10 seconden. Kom je op tijd met het blaadje bij hem, dan krijg je 10 extra punten en houd je het blaadje. Per keer roepen is er één beloning. Heeft niemand het blaadje, dan roept het kindje niet.
 - **Een speler vertrekt:** had die het blaadje, dan valt het daar op de grond.
 - **Einde:** de ronde duurt 5 minuten, vanaf het moment dat je zelf bestuurt. De meeste punten wint. Bij een gelijke stand zijn er meer winnaars; heeft niemand punten, dan wint niemand.
 - **Alleen oefenen:** ben je de enige speler, dan duurt de oefenronde ook 5 minuten.

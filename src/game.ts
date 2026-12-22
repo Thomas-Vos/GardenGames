@@ -1,39 +1,38 @@
+import { GardenSounds } from './audio/gardenSounds';
 import { Sounds } from './audio/sounds';
 import { Controls } from './input/controls';
 import type { GameMap, InteractableId } from './maps/types';
-import { isControlling } from './net/room';
+import { isControlling, kindOf } from './net/room';
 import { parseCode } from './net/code';
 import { GuestRoom, JoinError, type JoinProblem } from './net/guestRoom';
 import { HostRoom, refuse } from './net/hostRoom';
 import { Network } from './net/network';
 import type { Pose, Room } from './net/room';
-import { strideScale } from './render/animals/animal';
 import { animalPortraits } from './render/portraits';
-import { SceneView } from './render/scene';
+import { CHANGE_TIME, SceneView } from './render/scene';
 import { loadSettings, saveSettings, type Settings } from './settings';
-import { DEFAULT_ANIMAL, isBird, type AnimalKind } from './sim/animals';
+import { ANIMALS } from './sim/animals';
 import { nearestInteractable } from './sim/interact';
 import { cleanName, type LobbyState } from './sim/lobby';
 import { modeName, type GameMode, type RoundInfo } from './sim/modes';
 import { CHILD_POINTS, type PetrykInfo } from './sim/petryk';
-import { STEP, groundHeight, wrapAngle } from './sim/pigeon';
+import { STEP, wrapAngle } from './sim/pigeon';
 import { startTicker } from './ticker';
 import { problems } from './ui/messages';
 import { Ui, startBowlText, type Label, type UiState } from './ui/ui';
 
 const STEP_MS = STEP * 1000;
-/** Zoveel meter per pootstap, voor het geluid. */
-const STRIDE = 0.28;
 /** Zoveel stappen onthoudt het spel een sprong die je net vóór het landen indrukt. */
 const JUMP_MEMORY = 4;
-/** Verder weg dan dit hoor je andere dieren in een ronde niet. */
-const HEARING = 4.5;
+/** Verder weg dan dit hoor je andere dieren niet. In een ronde is dat dichterbij. */
+const HEARING = { garden: 9, round: 4.5 };
 
 /** Verbindt de tuin, de besturing, het netwerk en de menu's met elkaar. */
 export class Game {
   private readonly controls: Controls;
   private readonly view: SceneView;
   private readonly sounds = new Sounds();
+  private readonly gardenSounds = new GardenSounds(this.sounds);
   private readonly network = new Network();
   private readonly ui: Ui;
   private readonly settings: Settings;
@@ -49,12 +48,6 @@ export class Game {
   private jumpMemory = 0;
   private simulated = performance.now();
   private lastFrame = performance.now();
-  private walked = 0;
-  private lastPose: Pose | null = null;
-  private readonly otherPecks = new Map<number, number>();
-  private readonly otherAttacks = new Map<number, number>();
-  private readonly angry = new Set<number>();
-  private readonly flying = new Map<number, boolean>();
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, private readonly garden: GameMap) {
     const { settings, isNew } = loadSettings();
@@ -72,7 +65,12 @@ export class Game {
       backToGarden: () => this.room.backToGarden(),
       chooseMode: (mode) => this.chooseMode(mode),
       changeSettings: (change) => this.changeSettings(change),
-      animalPortraits,
+      animalPortraits: () => {
+        // Alle stemmen alvast klaarzetten, dan hoor je een dier meteen als je het aanklikt.
+        for (const { kind } of ANIMALS) this.sounds.animals.prepare(kind);
+        return animalPortraits();
+      },
+      hearAnimal: (kind) => this.sounds.animals.sample(kind),
       panelChanged: (open) => {
         this.controls.setActive(!open);
         if (!open) this.controls.lock();
@@ -133,15 +131,17 @@ export class Game {
       const old = before.players.find((p) => p.id === player.id);
       if (!old) {
         this.ui.toast(`${player.name} landt in de tuin`);
-        this.sounds.coo();
+        this.gardenSounds.arrived(player.id);
       } else if (old.animal !== player.animal) {
-        this.sounds.transform();
+        this.gardenSounds.changed(player.id, CHANGE_TIME);
       } else if (old.ready !== player.ready && after.phase !== 'started' && before.phase !== 'started') {
         this.sounds.ready(player.ready);
       }
     }
     for (const player of before.players) {
-      if (!after.players.some((p) => p.id === player.id)) this.ui.toast(`${player.name} is weggevlogen`);
+      if (after.players.some((p) => p.id === player.id)) continue;
+      this.ui.toast(`${player.name} is weggevlogen`);
+      this.gardenSounds.gone(player.id);
     }
     if (after.mode !== before.mode) this.ui.toast(`Gamemode: ${modeName(after.mode)}. Iedereen moet opnieuw klaar zijn.`);
     if (after.phase === 'countdown' && after.countdown !== before.countdown) this.sounds.tick();
@@ -201,9 +201,8 @@ export class Game {
     if (after.phase === 'over' && before?.phase === 'playing') this.sounds.start();
   }
 
-  private childDistance(): number {
+  private childDistance(self = this.selfPose()): number {
     const child = this.room.map.petryk?.child;
-    const self = this.lastPose;
     return child && self ? Math.hypot(child.x - self.x, child.z - self.z) : 0;
   }
 
@@ -215,11 +214,7 @@ export class Game {
   private enterMap(): void {
     const { map } = this.room;
     this.watching = null;
-    this.lastPose = null;
-    this.otherPecks.clear();
-    this.otherAttacks.clear();
-    this.angry.clear();
-    this.flying.clear();
+    this.gardenSounds.clear();
     this.view.setMap(map);
     this.view.clearAnimals();
     this.controls.look.face(map.spawn.yaw);
@@ -240,9 +235,10 @@ export class Game {
     const self = poses.find((pose) => pose.id === (this.watching ?? this.room.bodyId));
     if (!self) return;
 
-    this.view.updateAnimals(poses.map((pose) => ({ ...pose, kind: this.kindOf(pose.id) })), dt);
+    const { round, selfId, map } = this.room;
+    const animals = poses.map((pose) => ({ ...pose, kind: kindOf(this.room, pose.id) }));
+    this.view.updateAnimals(animals, dt);
     const { look } = this.controls;
-    const { round, selfId } = this.room;
     // Zolang je dier vanzelf loopt, kijkt de camera met hem mee.
     if (round?.phase === 'shed' || round?.phase === 'leaving') look.face(look.heading + wrapAngle(self.yaw - look.heading) * Math.min(1, dt * 4));
     look.update(dt);
@@ -256,7 +252,8 @@ export class Game {
     this.ui.setPrompt(this.nearby(self));
     this.ui.setHint(!this.controls.locked && !this.ui.openPanel && round?.phase !== 'shed');
     this.ui.setSlow(isControlling(round, selfId) && self.slow);
-    this.playMovement(self, poses);
+    const ear = { body: self, camera: this.view.viewpoint, reach: round ? HEARING.round : HEARING.garden };
+    this.gardenSounds.update(animals, self.id, ear, map, dt);
   }
 
   private labels(self: Pose): Map<string, Label> {
@@ -291,46 +288,7 @@ export class Game {
       spot ? wrapAngle(cameraYaw - Math.atan2(self.x - spot.x, self.z - spot.z)) : null;
     const carrier = holder === this.room.selfId ? null : poses.find((pose) => pose.carries);
     this.ui.pointPetryk({ leaf: toward(leaf ?? carrier), child: toward(callLeft > 0 ? this.room.map.petryk?.child : null) });
-    if (callLeft > 0) this.sounds.setChildDistance(this.childDistance());
-  }
-
-  private playMovement(self: Pose, poses: Pose[]): void {
-    const near = (pose: Pose) => !this.room.round || Math.hypot(pose.x - self.x, pose.z - self.z) < HEARING;
-    if (this.lastPose?.id === self.id) {
-      if (!this.isFlying(self)) this.walked += Math.min(0.1, Math.hypot(self.x - this.lastPose.x, self.z - this.lastPose.z));
-      if (this.walked > STRIDE * strideScale(self.speed)) {
-        this.walked = 0;
-        this.sounds.step();
-      }
-    }
-    this.lastPose = self;
-    for (const pose of poses) {
-      const { id, pecks, attacks, angry } = pose;
-      const audible = near(pose);
-      if (attacks > (this.otherAttacks.get(id) ?? attacks) && audible) this.sounds.hit();
-      this.otherAttacks.set(id, attacks);
-      if (angry && !this.angry.has(id)) {
-        this.angry.add(id);
-        if (audible) this.sounds.angry();
-      } else if (!angry) this.angry.delete(id);
-      const flying = this.isFlying(pose);
-      const wasFlying = this.flying.get(id) ?? flying;
-      if (audible && flying && !wasFlying && isBird(this.kindOf(id))) this.sounds.flap();
-      if (audible && !flying && wasFlying) this.sounds.land();
-      this.flying.set(id, flying);
-      if (audible && pecks > (this.otherPecks.get(id) ?? pecks)) this.sounds.peck();
-      this.otherPecks.set(id, pecks);
-    }
-  }
-
-  private kindOf(id: number): AnimalKind {
-    const { round, lobby } = this.room;
-    if (round) return round.animals.find((animal) => animal.id === id)?.kind ?? DEFAULT_ANIMAL;
-    return lobby.players.find((p) => p.id === id)?.animal ?? DEFAULT_ANIMAL;
-  }
-
-  private isFlying(pose: Pose): boolean {
-    return pose.y - groundHeight(pose.x, pose.z, pose.y, this.room.map) > 0.03;
+    if (callLeft > 0) this.sounds.setChildDistance(this.childDistance(self));
   }
 
   // --- Acties van de speler ---
@@ -404,7 +362,7 @@ export class Game {
     this.lastRound = room.round;
     this.enterMap();
     this.refresh();
-    this.sounds.coo();
+    this.gardenSounds.arrived(room.bodyId);
   }
 
   private changeSettings(change: Partial<Settings>): void {

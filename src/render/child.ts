@@ -1,13 +1,11 @@
 import * as THREE from 'three';
-import { loft, lumpy, merge, painted, type Ring } from './shapes';
+import { loft, lumpy, merge, painted } from './shapes';
 import { contactShadow } from './textures';
 
 const SKIN = '#d9a98a';
-const HAIR = '#7a4a2a';
-const CREAM = '#e2d6b4';
-const RED = '#b5533f';
-const JEANS = '#4f6682';
-const BOOT = '#d0a033';
+const HAIR = '#5a3f2b';
+const SHIRT = '#e4e0d6';
+const SHORTS = '#2f6f9f';
 const DARK = '#2a2220';
 const SHOULDER = { x: 0.135, y: 0.6 };
 /** Hoe ver de arm omhoog gaat bij het zwaaien, in radialen vanaf recht naar beneden. */
@@ -20,29 +18,26 @@ export interface ChildView {
 }
 
 function trunk(): THREE.BufferGeometry {
-  // Een gestreepte trui boven een tuinbroek.
-  const sweater = Array.from({ length: 9 }, (_, i): Ring[] => {
-    const y = 0.4 + i * 0.028;
-    const w = 0.142 - Math.max(0, i - 5) * 0.012;
-    const color = i % 2 ? RED : CREAM;
-    return [{ y, z: 0, w, h: w * 0.78, color }, { y: y + 0.0279, z: 0, w, h: w * 0.78, color }];
-  }).flat();
+  // Een ruim T-shirt over een korte broek, met blote benen en voeten.
   const parts = [
     loft([
-      { y: 0.27, z: 0, w: 0.11, h: 0.09, color: JEANS },
-      { y: 0.32, z: 0, w: 0.15, h: 0.12, color: JEANS },
-      { y: 0.42, z: 0, w: 0.15, h: 0.12, color: JEANS },
+      { y: 0.27, z: 0, w: 0.11, h: 0.09, color: SHORTS },
+      { y: 0.31, z: 0, w: 0.143, h: 0.113, color: SHORTS },
+      { y: 0.38, z: 0, w: 0.143, h: 0.113, color: SHORTS },
     ], 10, 1, 1),
-    loft(sweater, 10, 1, 1),
-    painted(new THREE.BoxGeometry(0.15, 0.13, 0.02).translate(0, 0.46, -0.112), JEANS),
-    painted(new THREE.BoxGeometry(0.05, 0.05, 0.01).translate(0, 0.46, -0.126), '#5d7896'),
+    loft([
+      { y: 0.35, z: 0, w: 0.158, h: 0.126, color: SHIRT },
+      { y: 0.45, z: 0, w: 0.148, h: 0.118, color: SHIRT },
+      { y: 0.56, z: 0, w: 0.142, h: 0.108, color: SHIRT },
+      { y: 0.625, z: 0, w: 0.095, h: 0.078, color: SHIRT },
+    ], 10, 1, 1),
+    painted(new THREE.TorusGeometry(0.056, 0.011, 4, 10).rotateX(Math.PI / 2).translate(0, 0.632, 0), '#cfcabd'),
   ];
   for (const side of [-1, 1]) {
     parts.push(
-      painted(new THREE.CylinderGeometry(0.058, 0.055, 0.2, 7).translate(side * 0.07, 0.22, 0), JEANS),
-      painted(new THREE.CylinderGeometry(0.062, 0.058, 0.13, 7).translate(side * 0.07, 0.085, 0), BOOT),
-      painted(new THREE.IcosahedronGeometry(0.06, 1).scale(1, 0.75, 1.5).translate(side * 0.07, 0.04, -0.035), BOOT),
-      painted(new THREE.BoxGeometry(0.024, 0.15, 0.012).translate(side * 0.055, 0.575, -0.1), JEANS),
+      painted(new THREE.CylinderGeometry(0.066, 0.074, 0.13, 7).translate(side * 0.072, 0.25, 0), SHORTS),
+      painted(new THREE.CylinderGeometry(0.046, 0.034, 0.2, 7).translate(side * 0.072, 0.12, 0), SKIN),
+      painted(new THREE.IcosahedronGeometry(0.045, 1).scale(1, 0.65, 1.7).translate(side * 0.074, 0.03, -0.03), SKIN),
     );
   }
   return merge(...parts);
@@ -53,14 +48,12 @@ function face(): THREE.BufferGeometry {
   const parts = [
     painted(new THREE.CylinderGeometry(0.045, 0.05, 0.06, 7), SKIN),
     painted(new THREE.IcosahedronGeometry(0.15, 2).scale(1, 0.98, 0.95).translate(0, 0.155, 0), SKIN),
-    // Haar over het achterhoofd, met een pony en twee knotjes.
-    painted(lumpy(0.16, 2, 0.05).translate(0, 0.185, 0.03), HAIR),
+    // Kort haar over de kruin en het achterhoofd; het voorhoofd blijft vrij.
+    painted(lumpy(0.152, 2, 0.04).scale(1, 0.92, 1).translate(0, 0.192, 0.026), HAIR),
     painted(new THREE.OctahedronGeometry(0.018, 1).translate(0, 0.145, -0.148), '#cf9576'),
   ];
   for (const side of [-1, 1]) {
     parts.push(
-      painted(lumpy(0.055, 1, 0.12).translate(side * 0.135, 0.275, 0.03), HAIR),
-      painted(new THREE.TorusGeometry(0.03, 0.01, 4, 8).rotateY(Math.PI / 2 - side * 0.7).translate(side * 0.105, 0.25, 0.02), RED),
       painted(new THREE.IcosahedronGeometry(0.019, 1).scale(0.8, 1.15, 0.6).translate(side * 0.054, 0.17, -0.133), DARK),
       painted(new THREE.OctahedronGeometry(0.0055, 0).translate(side * 0.05, 0.178, -0.146), '#ffffff'),
       painted(new THREE.IcosahedronGeometry(0.024, 1).scale(1, 0.7, 0.4).translate(side * 0.088, 0.122, -0.112), '#d68a76'),
@@ -71,9 +64,9 @@ function face(): THREE.BufferGeometry {
 }
 
 const arm = () => merge(
-  painted(new THREE.CylinderGeometry(0.036, 0.042, 0.18, 7).translate(0, -0.08, 0), CREAM),
-  painted(new THREE.CylinderGeometry(0.044, 0.044, 0.035, 7).translate(0, -0.165, 0), RED),
-  painted(new THREE.IcosahedronGeometry(0.037, 1).translate(0, -0.205, 0), SKIN),
+  painted(new THREE.CylinderGeometry(0.046, 0.058, 0.1, 7).translate(0, -0.04, 0), SHIRT),
+  painted(new THREE.CylinderGeometry(0.034, 0.028, 0.12, 7).translate(0, -0.135, 0), SKIN),
+  painted(new THREE.IcosahedronGeometry(0.035, 1).translate(0, -0.205, 0), SKIN),
 );
 
 /** Het kindje dat om het slablaadje roept. Kijkt net als de dieren naar -z. */
