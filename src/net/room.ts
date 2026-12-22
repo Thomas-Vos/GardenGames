@@ -44,6 +44,8 @@ export interface Room {
   readonly round: RoundInfo | null;
   /** Waar je nu rondloopt: de tuin of de map van de ronde. */
   readonly map: GameMap;
+  /** Waar je eigen dier na de laatste stap heen kijkt. */
+  readonly heading: number;
   /** Hoe lang jij nog kunt rennen, of null als dat onbeperkt is. */
   readonly stamina: Stamina | null;
   /** Eén vaste stap van het spel. `now` is in seconden. */

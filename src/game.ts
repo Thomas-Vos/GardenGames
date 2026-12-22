@@ -133,7 +133,7 @@ export class Game {
     if (now - this.simulated > 500) this.simulated = now - 500;
     while (now - this.simulated >= STEP_MS) {
       this.simulated += STEP_MS;
-      const input = { ...this.controls.movement(), yaw: this.controls.look.heading, peck: this.peck, jump: this.jumpMemory > 0 };
+      const input = { ...this.controls.movement(), yaw: this.controls.look.steer(this.room.heading), peck: this.peck, jump: this.jumpMemory > 0 };
       this.peck = false;
       this.jumpMemory = Math.max(0, this.jumpMemory - 1);
       this.room.step(input, this.simulated / 1000);
