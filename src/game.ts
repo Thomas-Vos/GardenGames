@@ -29,6 +29,8 @@ export class Game {
   private readonly settings: Settings;
   private room: Room;
   private lastLobby: LobbyState;
+  /** De code waarmee je op bezoek bent. Zo kun jij ook vrienden uitnodigen. */
+  private visitCode: string | null = null;
   private joining = false;
   private peck = false;
   private simulated = performance.now();
@@ -197,7 +199,7 @@ export class Game {
       room.onEnd = (reason) => {
         if (this.room === room) this.goHome(reason);
       };
-      this.moveTo(room);
+      this.moveTo(room, code);
       this.ui.close();
       const host = room.lobby.players.find((p) => p.id === room.lobby.hostId);
       this.ui.toast(`Je landt in de tuin van ${host?.name ?? 'je vriend'}`);
@@ -217,9 +219,10 @@ export class Game {
     this.ui.close();
   }
 
-  private moveTo(room: Room): void {
+  private moveTo(room: Room, visitCode: string | null = null): void {
     this.room.leave();
     this.room = room;
+    this.visitCode = visitCode;
     this.lastLobby = room.lobby;
     this.otherPecks.clear();
     this.controls.yaw = this.map.spawn.yaw;
@@ -248,7 +251,9 @@ export class Game {
 
   private uiState(): UiState {
     const { lobby, selfId, isHost } = this.room;
-    const { code, status } = this.network;
+    const { status } = this.network;
+    const ownCode = status === 'online' ? this.network.code : null;
+    const code = isHost ? ownCode : this.visitCode;
     return { lobby, selfId, isHost, code, status, settings: this.settings };
   }
 
@@ -258,9 +263,11 @@ export class Game {
     const { sign, startBowl } = this.view.garden;
     const host = state.lobby.players.find((p) => p.id === state.lobby.hostId)?.name ?? '';
     sign.write(
-      state.isHost
-        ? [{ text: 'KAMERCODE', size: 0.13 }, { text: state.status === 'online' ? state.code : '…', size: 0.36 }]
-        : [{ text: 'TUIN VAN', size: 0.13 }, { text: host, size: 0.24 }],
+      [
+        { text: 'KAMERCODE', size: 0.13 },
+        { text: state.code ?? '…', size: 0.36 },
+        ...(state.isHost ? [] : [{ text: `Tuin van ${host}`, size: 0.11 }]),
+      ],
     );
     startBowl.write([{ text: 'Start', size: 0.3 }, { text: startBowlText(state.lobby), size: 0.15 }]);
   }

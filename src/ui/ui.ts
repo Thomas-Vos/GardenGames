@@ -11,7 +11,8 @@ export interface UiState {
   lobby: LobbyState;
   selfId: number;
   isHost: boolean;
-  code: string;
+  /** De code van de tuin waar je nu in staat, of null als die er (nog) niet is. */
+  code: string | null;
   status: NetworkStatus;
   settings: Settings;
 }
@@ -46,6 +47,7 @@ export class Ui {
   private readonly dialog = el('dialog', { className: 'panel' });
   private readonly players = el('ul', { className: 'players' });
   private readonly codeLine = el('p', { className: 'code-line' });
+  private readonly ownerLine = el('p', { className: 'note' });
   private readonly prompt = el('div', { className: 'prompt', hidden: true });
   private readonly promptText = el('span');
   private readonly hint = el('p', { className: 'hint' }, 'Klik in de tuin om rond te kijken');
@@ -64,7 +66,7 @@ export class Ui {
     this.prompt.append(el('kbd', {}, 'E'), this.promptText);
     root.append(
       this.labelLayer,
-      el('section', { className: 'corner' }, this.codeLine, this.players),
+      el('section', { className: 'corner' }, this.codeLine, this.ownerLine, this.players),
       this.prompt, this.hint, this.countdown, this.toasts, this.dialog,
     );
     this.dialog.addEventListener('cancel', (event) => {
@@ -103,11 +105,12 @@ export class Ui {
     const { lobby } = state;
     setText(
       this.codeLine,
-      !state.isHost ? `Tuin van ${hostOf(state)?.name ?? 'de host'}`
-        : state.status === 'online' ? `Kamercode ${state.code}`
+      state.code ? `Kamercode ${state.code}`
         : state.status === 'connecting' ? 'Kamercode aanvragen…'
         : 'Offline: geen kamercode',
     );
+    this.ownerLine.hidden = state.isHost;
+    setText(this.ownerLine, `Tuin van ${hostOf(state)?.name ?? 'de host'}`);
     this.players.replaceChildren(
       ...lobby.players.map((player) =>
         el('li', { className: player.ready ? 'ready' : '' },
@@ -228,11 +231,12 @@ export class Ui {
     const code = el('output', { className: 'code' });
     const status = el('p', { className: 'note' });
     const copy = el('button', { type: 'button', onclick: () => void copyCode() }, 'Kopieer code');
-    const own = el('section', {}, el('h2', {}, 'Jouw kamercode'), code, copy, status);
+    const title = el('h2');
+    const invite = el('section', {}, title, code, copy, status);
 
     const copyCode = async () => {
       try {
-        await navigator.clipboard.writeText(this.state.code);
+        await navigator.clipboard.writeText(this.state.code ?? '');
         setText(copy, 'Gekopieerd');
       } catch {
         getSelection()?.selectAllChildren(code);
@@ -264,9 +268,7 @@ export class Ui {
       },
     }, el('label', { htmlFor: 'code' }, 'Naar de tuin van een vriend'), input, submit, problem);
 
-    const hostName = el('h2');
     const visiting = el('section', {},
-      hostName,
       el('p', {}, 'Wil je naar een andere tuin? Ga dan eerst terug naar je eigen tuin.'),
       el('button', { type: 'button', onclick: () => this.actions.leaveGarden() }, 'Terug naar mijn eigen tuin'),
     );
@@ -276,14 +278,17 @@ export class Ui {
       offline: 'Geen verbinding met de PeerJS-server. Het spel probeert het vanzelf opnieuw.',
     };
     return {
-      element: el('div', {}, own, form, visiting, this.closeButton('Sluiten')),
+      element: el('div', {}, invite, form, visiting, this.closeButton('Sluiten')),
       update: (state) => {
-        own.hidden = form.hidden = !state.isHost;
+        const host = hostOf(state)?.name ?? 'de host';
+        form.hidden = !state.isHost;
         visiting.hidden = state.isHost;
-        setText(hostName, `Je bent in de tuin van ${hostOf(state)?.name ?? 'de host'}`);
-        setText(code, state.status === 'online' ? state.code : '·····');
-        copy.disabled = state.status !== 'online';
-        setText(status, statusText[state.status]);
+        setText(title, state.isHost ? 'Jouw kamercode' : `Tuin van ${host}`);
+        setText(code, state.code ?? '·····');
+        copy.disabled = state.code === null;
+        setText(status, state.isHost
+          ? statusText[state.status]
+          : `Geef deze code aan je vrienden. Zij landen dan ook in de tuin van ${host}.`);
       },
     };
   }
