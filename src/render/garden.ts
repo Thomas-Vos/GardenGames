@@ -357,10 +357,17 @@ export function buildGarden(): GardenView {
 
   // --- Bordje met de kamercode ---
   const sign = new TextBoard(512, 320, '#d8ae78', '#4a2c16');
-  add(box(0.05, 0.8, 1.26), signWood, layout.sign.x + 0.02, 0.68, layout.sign.z);
-  const board = add(new THREE.PlaneGeometry(1.18, 0.7375), new THREE.MeshLambertMaterial({ map: sign.texture }), layout.sign.x + 0.05, 0.68, layout.sign.z);
+  const boardThickness = 0.05;
+  const boardFront = layout.sign.x + boardThickness;
+  add(box(boardThickness, 0.8, 1.26), signWood, layout.sign.x + boardThickness / 2, 0.68, layout.sign.z);
+  const board = add(new THREE.PlaneGeometry(1.18, 0.7375), new THREE.MeshLambertMaterial({ map: sign.texture }), boardFront + 0.003, 0.68, layout.sign.z);
   board.rotation.y = Math.PI / 2;
   board.castShadow = false;
+  // Vier schroeven, door het bord heen in de paal van de schutting.
+  const screw = new THREE.CylinderGeometry(0.012, 0.012, 0.01, 8).rotateX(Math.PI / 2);
+  for (const y of [-0.31, 0.31]) {
+    for (const z of [-0.035, 0.035]) add(screw, metal, boardFront + 0.005, 0.68 + y, layout.sign.z + z).rotation.y = Math.PI / 2;
+  }
 
   // --- Voerbakken met een bordje erachter ---
   const seedMaterial = lambert('#ffffff', tex.seeds());
@@ -371,9 +378,16 @@ export function buildGarden(): GardenView {
     const rim = new THREE.CylinderGeometry(0.3, 0.23, 0.11, 16, 1, true);
     add(rim, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, flatShading: true }), 0, 0.055, 0, g);
     add(new THREE.CylinderGeometry(0.27, 0.24, 0.07, 16), seedMaterial, 0, 0.04, 0, g);
-    for (const x of [-0.24, 0.24]) add(box(0.035, 0.5, 0.035), wood, x, 0.25, -0.31, g);
-    add(box(0.68, 0.4, 0.035), lambert(color), 0, 0.5, -0.31, g);
-    const face = add(new THREE.PlaneGeometry(0.62, 0.3617), new THREE.MeshLambertMaterial({ map: text.texture }), 0, 0.5, -0.29, g);
+    // Van voor naar achter: tekst, bord, palen. Ze raken elkaar, maar zitten niet in elkaar.
+    const front = -0.305;
+    const boardDepth = 0.035;
+    const postDepth = 0.04;
+    add(box(0.68, 0.4, boardDepth), lambert(color), 0, 0.5, front - boardDepth / 2, g);
+    for (const x of [-0.24, 0.24]) {
+      add(box(0.04, 0.74, postDepth), wood, x, 0.37, front - boardDepth - postDepth / 2, g);
+      for (const y of [0.355, 0.645]) add(screw, metal, x, y, front + 0.005, g);
+    }
+    const face = add(new THREE.PlaneGeometry(0.62, 0.3617), new THREE.MeshLambertMaterial({ map: text.texture }), 0, 0.5, front + 0.003, g);
     face.castShadow = false;
     return text;
   };

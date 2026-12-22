@@ -18,7 +18,8 @@ export const layout = {
   ],
   flowerPot: { x: 5.1, z: 1 },
   bench: { x: -5.4, z: 3.5 },
-  sign: { x: -5.9, z: 0.9 },
+  /** Vastgeschroefd op een paal van de schutting; `x` is de voorkant van die paal. */
+  sign: { x: -5.92, z: 1 },
   bowls: {
     mode: { x: -2.55, z: 0.5 },
     animal: { x: -0.85, z: 0.2 },
@@ -49,8 +50,8 @@ const colliders: Collider[] = [
   { kind: 'circle', x: flowerPot.x, z: flowerPot.z, r: 0.38, height: 0.9 },
   { kind: 'box', x: bench.x, z: bench.z, halfW: 0.3, halfD: 0.85, height: 0.525 },
   ...Object.values(bowls).map((p): Collider => ({ kind: 'circle', ...p, r: 0.3, height: 0.12 })),
-  // Het bordje achter elke voerbak.
-  ...Object.values(bowls).map((p): Collider => ({ kind: 'box', x: p.x, z: p.z - 0.31, halfW: 0.34, halfD: 0.03, height: 0.7 })),
+  // Het bordje achter elke voerbak, met de palen daar weer achter.
+  ...Object.values(bowls).map((p): Collider => ({ kind: 'box', x: p.x, z: p.z - 0.345, halfW: 0.34, halfD: 0.04, height: 0.74 })),
 ];
 
 export const garden: GameMap = {
