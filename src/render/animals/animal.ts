@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PECK_TIME, WALK_SPEED, wrapAngle } from '../../sim/pigeon';
+import { PECK_TIME, RUN_SPEED, WALK_SPEED, wrapAngle } from '../../sim/pigeon';
 import { contactShadow } from '../textures';
 
 export interface AnimalPose {
@@ -24,9 +24,9 @@ export interface Motion {
   time: number;
   /** 0 is kop omhoog, 1 is kop op de grond. */
   peck: number;
-  /** 0 is stilstaan of springen, 1 is lopen. */
+  /** Hoe groot de passen zijn: 0 is stilstaan of springen, 1 is lopen, en bij rennen iets meer dan 1. */
   walking: number;
-  /** Afgelegde meters. Loopt terug bij achteruit lopen en kan dus onder nul komen. */
+  /** Afgelegde meters, bij rennen minder omdat de passen dan groter zijn. Loopt terug bij achteruit lopen en kan dus onder nul komen. */
   distance: number;
 }
 
@@ -37,6 +37,15 @@ export interface Slope {
 }
 
 const FLAT: Slope = { x: 0, z: 0 };
+
+/** Zoveel groter zijn de passen van een dier dat op volle snelheid rent. */
+const RUN_STRIDE = 1.25;
+
+/** 0 bij lopen of stilstaan, 1 op volle rensnelheid. */
+export const runShare = (speed: number) => THREE.MathUtils.clamp((Math.abs(speed) - WALK_SPEED) / (RUN_SPEED - WALK_SPEED), 0, 1);
+
+/** Hoe groot de passen zijn vergeleken met lopen. */
+export const strideScale = (speed: number) => 1 + (RUN_STRIDE - 1) * runShare(speed);
 
 const LANDING_TIME = 1.3;
 const LANDING_HEIGHT = 3.2;
@@ -136,10 +145,11 @@ export abstract class AnimalModel {
     // Op de plek draaien gaat met kleine pasjes.
     const turned = this.lastYaw === null || dt === 0 ? 0 : Math.abs(wrapAngle(pose.yaw - this.lastYaw)) / dt;
     this.lastYaw = pose.yaw;
-    const pace = Math.min(1, Math.max(Math.abs(pose.speed) / WALK_SPEED, Math.min(0.5, turned / 5)));
+    const stride = strideScale(pose.speed);
+    const pace = Math.max(Math.min(1, Math.abs(pose.speed) / WALK_SPEED) * stride, Math.min(0.5, turned / 5));
     this.pace += (pace - this.pace) * Math.min(1, dt * 12);
     motion.walking = this.pace * (1 - motion.flying);
-    motion.distance += (pose.speed + (Math.abs(pose.speed) < 0.2 ? Math.min(1, turned * 0.25) : 0)) * dt;
+    motion.distance += (pose.speed / stride + (Math.abs(pose.speed) < 0.2 ? Math.min(1, turned * 0.25) : 0)) * dt;
     this.animate(motion);
   }
 }

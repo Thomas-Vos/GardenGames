@@ -421,6 +421,7 @@ function controlsList(): HTMLElement {
     el('li', {}, el('span', {}, ...keys.map((key) => el('kbd', {}, key))), text);
   return el('ul', { className: 'controls' },
     row(['W', 'A', 'S', 'D'], 'lopen'),
+    row(['Shift'], 'rennen'),
     row(['Muis'], 'sturen'),
     row(['Rechtermuisknop'], 'rondkijken'),
     row(['Spatie'], 'springen'),

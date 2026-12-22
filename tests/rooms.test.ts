@@ -6,7 +6,7 @@ import { HostRoom } from '../src/net/hostRoom';
 import { PROTOCOL_VERSION, parseClientMessage, parseHostMessage } from '../src/net/protocol';
 import { SILENCE_LIMIT, type Channel } from '../src/net/room';
 import { MAX_PLAYERS } from '../src/sim/lobby';
-import { JUMP_HEIGHT, NO_INPUT, STEP, WALK_SPEED, type PigeonInput } from '../src/sim/pigeon';
+import { JUMP_HEIGHT, NO_INPUT, RUN_SPEED, STEP, WALK_SPEED, type PigeonInput } from '../src/sim/pigeon';
 
 /** Een nagebootste lijn. Berichten komen pas aan bij `deliver`, zoals op een echt netwerk. */
 class FakeChannel implements Channel {
@@ -82,12 +82,12 @@ describe('samen in een tuin', () => {
     expect(host.poses(FakeChannel.time, 1).map((p) => p.id).sort()).toEqual([0, 1]);
   });
 
-  it('laat de gast op beide schermen op dezelfde plek uitkomen, ook met 150 ms vertraging', async () => {
+  it.each([['lopende', false], ['rennende', true]])('laat een %s gast op beide schermen op dezelfde plek uitkomen, ook met 150 ms vertraging', async (_, sprint) => {
     const host = new HostRoom(garden, 'Thomas');
     const { guest } = await visit(host, 'Sander');
     FakeChannel.delay = 0.15;
     const directions: [number, number][] = [[1, 0], [0, -1], [-1, 0], [-0.7, 0.7]];
-    for (const [moveX, moveZ] of directions) run(1.2, [[host, NO_INPUT], [guest, { moveX, moveZ, yaw: 0, peck: false, jump: false }]]);
+    for (const [moveX, moveZ] of directions) run(1.2, [[host, NO_INPUT], [guest, { moveX, moveZ, yaw: 0, peck: false, jump: false, sprint }]]);
     run(1.5, [[host, NO_INPUT], [guest, NO_INPUT]]);
     const onGuest = guest.poses(FakeChannel.time, 1).find((p) => p.id === 1)!;
     const onHost = host.poses(FakeChannel.time, 1).find((p) => p.id === 1)!;
@@ -102,7 +102,7 @@ describe('samen in een tuin', () => {
     FakeChannel.delay = 0.15;
     let last = guest.poses(0, 1)[0]!;
     for (let i = 0; i < 40; i++) {
-      run(STEP, [[host, NO_INPUT], [guest, { moveX: 0, moveZ: -1, yaw: 0, peck: false, jump: false }]]);
+      run(STEP, [[host, NO_INPUT], [guest, { moveX: 0, moveZ: -1, yaw: 0, peck: false, jump: false, sprint: false }]]);
       const pose = guest.poses(FakeChannel.time, 1)[0]!;
       expect(pose.z).toBeLessThan(last.z);
       expect(last.z - pose.z).toBeLessThan(0.08);
@@ -247,8 +247,10 @@ describe('toelaten', () => {
 describe('berichten controleren', () => {
   it.each([
     null, 'tekst', [], { type: 'onzin' },
-    { type: 'input', seq: 1, input: { moveX: NaN, moveZ: 0, yaw: 0, peck: false, jump: false } },
-    { type: 'input', seq: 1, input: { moveX: 50, moveZ: 0, yaw: 0, peck: false, jump: false } },
+    { type: 'input', seq: 1, input: { moveX: NaN, moveZ: 0, yaw: 0, peck: false, jump: false, sprint: false } },
+    { type: 'input', seq: 1, input: { moveX: 50, moveZ: 0, yaw: 0, peck: false, jump: false, sprint: false } },
+    { type: 'input', seq: 1, input: { moveX: 1, moveZ: 0, yaw: 0, peck: false, jump: false } },
+    { type: 'input', seq: 1, input: { ...NO_INPUT, sprint: 3 } },
     { type: 'input', seq: -1, input: NO_INPUT },
     { type: 'ready', ready: 'ja' },
     { type: 'animal', animal: 'draak' },
@@ -261,19 +263,19 @@ describe('berichten controleren', () => {
     { type: 'lobby', lobby: { hostId: 0, phase: 'feest', countdown: 0, players: [] } },
   ])('gast negeert %j', (message) => expect(parseHostMessage(message)).toBeNull());
 
-  it('laat een gast niet sneller lopen door extra invoer te sturen', async () => {
+  it.each([['lopen', false, WALK_SPEED], ['rennen', true, RUN_SPEED]])('laat een gast niet sneller %s door extra invoer te sturen', async (_, sprint, speed) => {
     const host = new HostRoom(garden, 'Thomas');
     const { guestSide } = await visit(host, 'Snel');
     const start = host.poses(9, 1).find((p) => p.id === 1)!;
     let seq = 0;
-    for (let i = 0; i < 2 / STEP; i++) {
-      for (let j = 0; j < 4; j++) guestSide.send({ type: 'input', seq: ++seq, input: { moveX: 1, moveZ: 0, yaw: 0, peck: false, jump: false } });
+    for (let i = 0; i < 1.5 / STEP; i++) {
+      for (let j = 0; j < 4; j++) guestSide.send({ type: 'input', seq: ++seq, input: { moveX: 1, moveZ: 0, yaw: 0, peck: false, jump: false, sprint } });
       run(STEP, [[host, NO_INPUT]]);
     }
     const end = host.poses(FakeChannel.time + 1, 1).find((p) => p.id === 1)!;
-    // Twee seconden lopen, met hooguit een beetje inhaalruimte. Het gras is hier vrij.
-    expect(end.x - start.x).toBeGreaterThan(3);
-    expect(end.x - start.x).toBeLessThan(2 * WALK_SPEED * 1.08);
+    // Anderhalve seconde, met hooguit een beetje inhaalruimte. Het gras is hier vrij.
+    expect(end.x - start.x).toBeGreaterThan(1.5 * speed * 0.88);
+    expect(end.x - start.x).toBeLessThan(1.5 * speed * 1.08);
   });
 });
 

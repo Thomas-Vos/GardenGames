@@ -47,10 +47,11 @@ export function parseClientMessage(data: unknown): ClientMessage | null {
     case 'input': {
       const { seq, input } = data;
       if (!isCount(seq) || !isObject(input)) return null;
-      const { moveX, moveZ, yaw, peck, jump } = input;
-      if (!isNumber(moveX) || !isNumber(moveZ) || !isNumber(yaw) || typeof peck !== 'boolean' || typeof jump !== 'boolean') return null;
+      const { moveX, moveZ, yaw, peck, jump, sprint } = input;
+      if (!isNumber(moveX) || !isNumber(moveZ) || !isNumber(yaw)) return null;
+      if (typeof peck !== 'boolean' || typeof jump !== 'boolean' || typeof sprint !== 'boolean') return null;
       if (Math.abs(moveX) > 1 || Math.abs(moveZ) > 1) return null;
-      return { type: 'input', seq, input: { moveX, moveZ, yaw, peck, jump } };
+      return { type: 'input', seq, input: { moveX, moveZ, yaw, peck, jump, sprint } };
     }
     case 'ready':
       return typeof data.ready === 'boolean' ? { type: 'ready', ready: data.ready } : null;

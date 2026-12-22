@@ -3,6 +3,7 @@ import type { Collider, GameMap } from '../maps/types';
 /** Het spel rekent in vaste stapjes, zodat host en spelers op hetzelfde uitkomen. */
 export const STEP = 1 / 30;
 export const WALK_SPEED = 1.7;
+export const RUN_SPEED = 2.8;
 export const PIGEON_RADIUS = 0.16;
 /** Van poten tot kruin. */
 export const PIGEON_HEIGHT = 0.4;
@@ -29,6 +30,8 @@ export interface PigeonInput {
   yaw: number;
   peck: boolean;
   jump: boolean;
+  /** Rennen in plaats van lopen. */
+  sprint: boolean;
 }
 
 export interface PigeonState {
@@ -47,7 +50,7 @@ export interface PigeonState {
   pecks: number;
 }
 
-export const NO_INPUT: PigeonInput = { moveX: 0, moveZ: 0, yaw: 0, peck: false, jump: false };
+export const NO_INPUT: PigeonInput = { moveX: 0, moveZ: 0, yaw: 0, peck: false, jump: false, sprint: false };
 
 /** Eén stap van een duif. Verandert de oude toestand niet. */
 export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap): PigeonState {
@@ -71,9 +74,10 @@ export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap)
     moveZ /= length;
   }
 
+  const pace = input.sprint ? RUN_SPEED : WALK_SPEED;
   const maxChange = ACCELERATION * STEP;
-  const dvx = moveX * WALK_SPEED - state.vx;
-  const dvz = moveZ * WALK_SPEED - state.vz;
+  const dvx = moveX * pace - state.vx;
+  const dvz = moveZ * pace - state.vz;
   const change = Math.hypot(dvx, dvz);
   const portion = change > maxChange ? maxChange / change : 1;
   const wantedX = state.x + (state.vx + dvx * portion) * STEP;
@@ -87,10 +91,12 @@ export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap)
   // Snelheid volgt uit de echte verplaatsing: tegen een muur lopen is stilstaan.
   let vx = (x - state.x) / STEP;
   let vz = (z - state.z) / STEP;
+  // Wie net stopt met rennen, remt af in plaats van ineens langzaam te gaan.
+  const maxSpeed = Math.max(pace, Math.min(RUN_SPEED, Math.hypot(state.vx, state.vz)));
   const speed = Math.hypot(vx, vz);
-  if (speed > WALK_SPEED) {
-    vx *= WALK_SPEED / speed;
-    vz *= WALK_SPEED / speed;
+  if (speed > maxSpeed) {
+    vx *= maxSpeed / speed;
+    vz *= maxSpeed / speed;
   }
 
   // De grond kan ook de bovenkant van een voorwerp zijn waar je op springt.

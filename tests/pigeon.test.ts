@@ -4,11 +4,12 @@ import { doorLeaf } from '../src/maps/house';
 import { cameraDistance } from '../src/sim/camera';
 import { nearestInteractable } from '../src/sim/interact';
 import {
-  JUMP_HEIGHT, NO_INPUT, PIGEON_HEIGHT, PIGEON_RADIUS, STEP, WALK_SPEED,
+  JUMP_HEIGHT, NO_INPUT, PIGEON_HEIGHT, PIGEON_RADIUS, RUN_SPEED, STEP, WALK_SPEED,
   groundHeight, resolveCollisions, spawnPigeon, stepPigeon, type PigeonInput, type PigeonState,
 } from '../src/sim/pigeon';
 
-const go = (moveX: number, moveZ: number): PigeonInput => ({ moveX, moveZ, yaw: 0, peck: false, jump: false });
+const go = (moveX: number, moveZ: number): PigeonInput => ({ moveX, moveZ, yaw: 0, peck: false, jump: false, sprint: false });
+const run = (moveX: number, moveZ: number): PigeonInput => ({ ...go(moveX, moveZ), sprint: true });
 
 function walk(state: PigeonState, input: PigeonInput, seconds: number): PigeonState {
   for (let t = 0; t < seconds; t += STEP) state = stepPigeon(state, input, garden);
@@ -47,6 +48,60 @@ describe('lopen', () => {
   it('verandert de oude toestand niet', () => {
     const start = Object.freeze(spawnPigeon(garden, 0));
     expect(() => stepPigeon(start, go(1, 0), garden)).not.toThrow();
+  });
+});
+
+describe('rennen', () => {
+  const on = (x: number, z: number): PigeonState => ({ ...spawnPigeon(garden, 0), x, z, y: garden.terrain(x, z) });
+  const speed = (s: PigeonState) => Math.hypot(s.vx, s.vz);
+
+  it('gaat sneller dan lopen, in elke richting even snel', () => {
+    for (const [x, z] of [[1, 0], [-1, 0], [0, -1], [1, -1], [-1, 1]] as const) {
+      expect(speed(walk(on(0, 3), run(x, z), 0.4))).toBeCloseTo(RUN_SPEED, 5);
+      expect(speed(walk(on(0, 3), go(x, z), 0.4))).toBeCloseTo(WALK_SPEED, 5);
+    }
+  });
+
+  it('doet niets als je stilstaat of pikt', () => {
+    expect(walk(on(0, 3), run(0, 0), 0.5)).toEqual(walk(on(0, 3), NO_INPUT, 0.5));
+    expect(speed(stepPigeon(on(0, 3), { ...run(1, 0), peck: true }, garden))).toBe(0);
+  });
+
+  it('remt na het loslaten vloeiend af tot loopsnelheid', () => {
+    let state = walk(on(0, 3), run(0, -1), 0.4);
+    let last = speed(state);
+    for (let i = 0; i < 6; i++) {
+      state = stepPigeon(state, go(0, -1), garden);
+      expect(speed(state)).toBeLessThanOrEqual(last + 1e-9);
+      expect(last - speed(state)).toBeLessThan(0.41);
+      last = speed(state);
+    }
+    expect(last).toBeCloseTo(WALK_SPEED, 5);
+  });
+
+  it('gaat niet door de bordjes, van voren en van achteren', () => {
+    for (const bowl of Object.values(layout.bowls)) {
+      for (const x of [-0.3, -0.1, 0, 0.2]) {
+        expect(walk(on(bowl.x + x, bowl.z - 1.4), run(0, 1), 1).z).toBeLessThan(bowl.z - 0.31);
+        // Springend kom je over de bak heen, tot tegen het bordje.
+        const jumping = { ...run(0, -1), jump: true };
+        let state = walk(on(bowl.x + x, bowl.z + 0.75), run(0, -1), 0.1);
+        for (let i = 0; i < 40; i++) {
+          state = stepPigeon(state, jumping, garden);
+          if (state.y < 0.7) expect(state.z > bowl.z - 0.25 || state.z < bowl.z - 0.45).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('blijft op de grond, ook een heuvel af', () => {
+    for (const x of [-3.2, 1.4, 3.4]) {
+      let state = on(x, 4.7);
+      for (let i = 0; i < 60; i++) {
+        state = stepPigeon(state, run(0, -1), garden);
+        expect(state.y).toBe(groundHeight(state.x, state.z, state.y, garden));
+      }
+    }
   });
 });
 
@@ -148,13 +203,13 @@ describe('springen', () => {
     }
   });
 
-  it('komt al springend nergens vast te zitten', () => {
+  it.each([['lopend', false], ['rennend', true]])('komt %s en springend nergens vast te zitten', (_, sprint) => {
     let state = spawnPigeon(garden, 0);
     let seed = 11;
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 12000; i++) {
       const angle = Math.floor(i / 20) * 2.4 + random() * 0.3;
-      state = stepPigeon(state, { ...go(Math.sin(angle), Math.cos(angle)), jump: random() < 0.1 }, garden);
+      state = stepPigeon(state, { ...go(Math.sin(angle), Math.cos(angle)), jump: random() < 0.1, sprint }, garden);
       expect(state.y).toBeGreaterThanOrEqual(groundHeight(state.x, state.z, state.y, garden) - 1e-9);
       expect(state.y).toBeLessThan(table.top + 0.5 + JUMP_HEIGHT);
       const free = resolveCollisions(state.x, state.z, PIGEON_RADIUS, garden, state.y);
@@ -218,13 +273,13 @@ describe('glooiingen', () => {
 });
 
 describe('botsen', () => {
-  it('blijft altijd binnen de tuin en buiten voorwerpen, waar je ook loopt', () => {
+  it.each([['loopt', go], ['rent', run]])('blijft altijd binnen de tuin en buiten voorwerpen, waar je ook %s', (_, move) => {
     let state = spawnPigeon(garden, 0);
     let seed = 7;
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 400; i++) {
       const angle = random() * Math.PI * 2;
-      state = walk(state, go(Math.sin(angle), Math.cos(angle)), 1);
+      state = walk(state, move(Math.sin(angle), Math.cos(angle)), 1);
       const { minX, maxX, minZ, maxZ } = garden.bounds;
       expect(state.x).toBeGreaterThanOrEqual(minX + PIGEON_RADIUS - 1e-6);
       expect(state.x).toBeLessThanOrEqual(maxX - PIGEON_RADIUS + 1e-6);
