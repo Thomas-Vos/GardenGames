@@ -6,7 +6,7 @@ import { HostRoom } from '../src/net/hostRoom';
 import { PROTOCOL_VERSION, parseClientMessage, parseHostMessage } from '../src/net/protocol';
 import { SILENCE_LIMIT, type Channel } from '../src/net/room';
 import { MAX_PLAYERS } from '../src/sim/lobby';
-import { NO_INPUT, STEP, WALK_SPEED, type PigeonInput } from '../src/sim/pigeon';
+import { JUMP_HEIGHT, NO_INPUT, STEP, WALK_SPEED, type PigeonInput } from '../src/sim/pigeon';
 
 /** Een nagebootste lijn. Berichten komen pas aan bij `deliver`, zoals op een echt netwerk. */
 class FakeChannel implements Channel {
@@ -87,7 +87,7 @@ describe('samen in een tuin', () => {
     const { guest } = await visit(host, 'Sander');
     FakeChannel.delay = 0.15;
     const directions: [number, number][] = [[1, 0], [0, -1], [-1, 0], [-0.7, 0.7]];
-    for (const [moveX, moveZ] of directions) run(1.2, [[host, NO_INPUT], [guest, { moveX, moveZ, peck: false }]]);
+    for (const [moveX, moveZ] of directions) run(1.2, [[host, NO_INPUT], [guest, { moveX, moveZ, peck: false, jump: false }]]);
     run(1.5, [[host, NO_INPUT], [guest, NO_INPUT]]);
     const onGuest = guest.poses(FakeChannel.time, 1).find((p) => p.id === 1)!;
     const onHost = host.poses(FakeChannel.time, 1).find((p) => p.id === 1)!;
@@ -102,7 +102,7 @@ describe('samen in een tuin', () => {
     FakeChannel.delay = 0.15;
     let last = guest.poses(0, 1)[0]!;
     for (let i = 0; i < 40; i++) {
-      run(STEP, [[host, NO_INPUT], [guest, { moveX: 0, moveZ: -1, peck: false }]]);
+      run(STEP, [[host, NO_INPUT], [guest, { moveX: 0, moveZ: -1, peck: false, jump: false }]]);
       const pose = guest.poses(FakeChannel.time, 1)[0]!;
       expect(pose.z).toBeLessThan(last.z);
       expect(last.z - pose.z).toBeLessThan(0.08);
@@ -116,6 +116,22 @@ describe('samen in een tuin', () => {
     run(STEP, [[host, NO_INPUT], [guest, { ...NO_INPUT, peck: true }]]);
     run(1, [[host, NO_INPUT], [guest, NO_INPUT]]);
     expect(host.poses(FakeChannel.time, 1).find((p) => p.id === 1)!.pecks).toBe(1);
+  });
+
+  it('laat de host een sprong van de gast zien', async () => {
+    const host = new HostRoom(garden, 'Thomas');
+    const { guest } = await visit(host, 'Sander');
+    FakeChannel.delay = 0.1;
+    let onHost = 0;
+    let onGuest = 0;
+    for (let i = 0; i < 40; i++) {
+      run(STEP, [[host, NO_INPUT], [guest, { ...NO_INPUT, jump: i === 0 }]]);
+      onHost = Math.max(onHost, host.poses(FakeChannel.time, 1).find((p) => p.id === 1)!.y);
+      onGuest = Math.max(onGuest, guest.poses(FakeChannel.time, 1)[0]!.y);
+    }
+    expect(onGuest).toBeCloseTo(JUMP_HEIGHT, 1);
+    expect(onHost).toBeCloseTo(JUMP_HEIGHT, 1);
+    expect(guest.poses(FakeChannel.time, 1)[0]!.y).toBe(0);
   });
 
   it('start samen als iedereen klaar is', async () => {
@@ -207,8 +223,8 @@ describe('toelaten', () => {
 describe('berichten controleren', () => {
   it.each([
     null, 'tekst', [], { type: 'onzin' },
-    { type: 'input', seq: 1, input: { moveX: NaN, moveZ: 0, peck: false } },
-    { type: 'input', seq: 1, input: { moveX: 50, moveZ: 0, peck: false } },
+    { type: 'input', seq: 1, input: { moveX: NaN, moveZ: 0, peck: false, jump: false } },
+    { type: 'input', seq: 1, input: { moveX: 50, moveZ: 0, peck: false, jump: false } },
     { type: 'input', seq: -1, input: NO_INPUT },
     { type: 'ready', ready: 'ja' },
     { type: 'join', v: 1, name: 'x'.repeat(5000) },
@@ -226,7 +242,7 @@ describe('berichten controleren', () => {
     const start = host.poses(9, 1).find((p) => p.id === 1)!;
     let seq = 0;
     for (let i = 0; i < 2 / STEP; i++) {
-      for (let j = 0; j < 4; j++) guestSide.send({ type: 'input', seq: ++seq, input: { moveX: 1, moveZ: 0, peck: false } });
+      for (let j = 0; j < 4; j++) guestSide.send({ type: 'input', seq: ++seq, input: { moveX: 1, moveZ: 0, peck: false, jump: false } });
       run(STEP, [[host, NO_INPUT]]);
     }
     const end = host.poses(FakeChannel.time + 1, 1).find((p) => p.id === 1)!;

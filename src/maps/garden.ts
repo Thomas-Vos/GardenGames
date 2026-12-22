@@ -35,7 +35,7 @@ const colliders: Collider[] = [
   { kind: 'circle', x: table.x, z: table.z, r: 0.3, height: 1.1 },
   ...layout.lanterns.map((p): Collider => ({ kind: 'circle', ...p, r: 0.17, height: 0.5 })),
   { kind: 'circle', x: flowerPot.x, z: flowerPot.z, r: 0.38, height: 0.9 },
-  { kind: 'box', x: bench.x, z: bench.z, halfW: 0.3, halfD: 0.85, height: 0.55 },
+  { kind: 'box', x: bench.x, z: bench.z, halfW: 0.3, halfD: 0.85, height: 0.525 },
   ...Object.values(bowls).map((p): Collider => ({ kind: 'circle', ...p, r: 0.3, height: 0.12 })),
 ];
 

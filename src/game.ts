@@ -10,7 +10,7 @@ import { SceneView } from './render/scene';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { nearestInteractable } from './sim/interact';
 import { cleanName, type LobbyState } from './sim/lobby';
-import { STEP } from './sim/pigeon';
+import { STEP, groundHeight } from './sim/pigeon';
 import { startTicker } from './ticker';
 import { problems } from './ui/messages';
 import { Ui, startBowlText, type UiState } from './ui/ui';
@@ -18,6 +18,8 @@ import { Ui, startBowlText, type UiState } from './ui/ui';
 const STEP_MS = STEP * 1000;
 /** Zoveel meter per pootstap, voor het geluid. */
 const STRIDE = 0.28;
+/** Zoveel stappen onthoudt het spel een sprong die je net vóór het landen indrukt. */
+const JUMP_MEMORY = 4;
 
 /** Verbindt de tuin, de besturing, het netwerk en de menu's met elkaar. */
 export class Game {
@@ -33,11 +35,13 @@ export class Game {
   private visitCode: string | null = null;
   private joining = false;
   private peck = false;
+  private jumpMemory = 0;
   private simulated = performance.now();
   private lastFrame = performance.now();
   private walked = 0;
   private lastPose: Pose | null = null;
   private readonly otherPecks = new Map<number, number>();
+  private readonly flying = new Map<number, boolean>();
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, private readonly map: GameMap) {
     const { settings, isNew } = loadSettings();
@@ -61,6 +65,7 @@ export class Game {
     });
 
     this.controls.onPeck = () => this.usePeck();
+    this.controls.onJump = () => (this.jumpMemory = JUMP_MEMORY);
     this.controls.onMenu = () => this.ui.open('menu');
     this.controls.onUnlock = () => {
       if (!this.ui.openPanel && document.hasFocus()) this.ui.open('menu');
@@ -96,8 +101,9 @@ export class Game {
     if (now - this.simulated > 500) this.simulated = now - 500;
     while (now - this.simulated >= STEP_MS) {
       this.simulated += STEP_MS;
-      const input = { ...this.controls.movement(), peck: this.peck };
+      const input = { ...this.controls.movement(), peck: this.peck, jump: this.jumpMemory > 0 };
       this.peck = false;
+      this.jumpMemory = Math.max(0, this.jumpMemory - 1);
       this.room.step(input, this.simulated / 1000);
     }
     if (this.room.lobby !== this.lastLobby) this.lobbyChanged();
@@ -139,7 +145,7 @@ export class Game {
     if (!self) return;
 
     this.view.updatePigeons(poses, dt);
-    this.view.updateCamera(self.x, self.z, this.controls.yaw, this.controls.pitch, dt);
+    this.view.updateCamera(self.x, self.y, self.z, this.controls.yaw, this.controls.pitch, dt);
     this.view.render(dt);
 
     const labels = new Map<number, { x: number; y: number }>();
@@ -156,17 +162,27 @@ export class Game {
 
   private playMovement(self: Pose, poses: Pose[]): void {
     if (this.lastPose?.id === self.id) {
-      this.walked += Math.min(0.1, Math.hypot(self.x - this.lastPose.x, self.z - this.lastPose.z));
+      if (!this.isFlying(self)) this.walked += Math.min(0.1, Math.hypot(self.x - this.lastPose.x, self.z - this.lastPose.z));
       if (this.walked > STRIDE) {
         this.walked = 0;
         this.sounds.step();
       }
     }
     this.lastPose = self;
-    for (const { id, pecks } of poses) {
+    for (const pose of poses) {
+      const { id, pecks } = pose;
+      const flying = this.isFlying(pose);
+      const wasFlying = this.flying.get(id) ?? flying;
+      if (flying && !wasFlying) this.sounds.flap();
+      if (!flying && wasFlying) this.sounds.land();
+      this.flying.set(id, flying);
       if (pecks > (this.otherPecks.get(id) ?? pecks)) this.sounds.peck();
       this.otherPecks.set(id, pecks);
     }
+  }
+
+  private isFlying(pose: Pose): boolean {
+    return pose.y - groundHeight(pose.x, pose.z, pose.y, this.map) > 0.03;
   }
 
   // --- Acties van de speler ---
@@ -225,6 +241,7 @@ export class Game {
     this.visitCode = visitCode;
     this.lastLobby = room.lobby;
     this.otherPecks.clear();
+    this.flying.clear();
     this.controls.yaw = this.map.spawn.yaw;
     this.view.clearPigeons();
     this.refresh();

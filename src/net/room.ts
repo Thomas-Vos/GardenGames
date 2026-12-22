@@ -14,6 +14,7 @@ export interface Pose {
   id: number;
   x: number;
   z: number;
+  y: number;
   yaw: number;
   speed: number;
   pecks: number;
@@ -42,7 +43,7 @@ export const STEPS_PER_UPDATE = 2;
 const DRAW_DELAY = 0.13;
 
 export function toPose(id: number, state: PigeonState): Pose {
-  return { id, x: state.x, z: state.z, yaw: state.yaw, speed: Math.hypot(state.vx, state.vz), pecks: state.pecks };
+  return { id, x: state.x, z: state.z, y: state.y, yaw: state.yaw, speed: Math.hypot(state.vx, state.vz), pecks: state.pecks };
 }
 
 export function blendPose(from: Pose, to: Pose, t: number): Pose {
@@ -50,6 +51,7 @@ export function blendPose(from: Pose, to: Pose, t: number): Pose {
     id: to.id,
     x: from.x + (to.x - from.x) * t,
     z: from.z + (to.z - from.z) * t,
+    y: from.y + (to.y - from.y) * t,
     yaw: from.yaw + wrapAngle(to.yaw - from.yaw) * t,
     speed: from.speed + (to.speed - from.speed) * t,
     pecks: from.pecks,

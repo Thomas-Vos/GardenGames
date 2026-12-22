@@ -2,7 +2,7 @@ import type { LobbyPlayer, LobbyState, Phase } from '../sim/lobby';
 import type { PigeonInput, PigeonState } from '../sim/pigeon';
 
 /** Verhoog dit getal als berichten veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 /** Redenen die de host kan geven om je niet (meer) toe te laten. */
 export const HOST_REASONS = ['version', 'full', 'started', 'host-away', 'host-stopped'] as const;
@@ -43,10 +43,10 @@ export function parseClientMessage(data: unknown): ClientMessage | null {
     case 'input': {
       const { seq, input } = data;
       if (!isCount(seq) || !isObject(input)) return null;
-      const { moveX, moveZ, peck } = input;
-      if (!isNumber(moveX) || !isNumber(moveZ) || typeof peck !== 'boolean') return null;
+      const { moveX, moveZ, peck, jump } = input;
+      if (!isNumber(moveX) || !isNumber(moveZ) || typeof peck !== 'boolean' || typeof jump !== 'boolean') return null;
       if (Math.abs(moveX) > 1 || Math.abs(moveZ) > 1) return null;
-      return { type: 'input', seq, input: { moveX, moveZ, peck } };
+      return { type: 'input', seq, input: { moveX, moveZ, peck, jump } };
     }
     case 'ready':
       return typeof data.ready === 'boolean' ? { type: 'ready', ready: data.ready } : null;
@@ -92,10 +92,11 @@ function parseLobby(data: unknown): LobbyState | null {
 
 function parsePigeon(data: unknown): PigeonEntry | null {
   if (!isObject(data)) return null;
-  const { id, x, z, yaw, vx, vz, peckLeft, pecks } = data;
+  const { id, x, z, y, yaw, vx, vz, vy, peckLeft, pecks } = data;
   if (!isCount(id) || !isCount(pecks)) return null;
+  if (!isNumber(y) || !isNumber(vy)) return null;
   if (!isNumber(x) || !isNumber(z) || !isNumber(yaw) || !isNumber(vx) || !isNumber(vz) || !isNumber(peckLeft)) return null;
-  return { id, x, z, yaw, vx, vz, peckLeft, pecks };
+  return { id, x, z, y, yaw, vx, vz, vy, peckLeft, pecks };
 }
 
 /** Kortere getallen op de lijn. Een tiende millimeter is nauwkeurig genoeg. */
@@ -105,9 +106,11 @@ export function packPigeon(id: number, state: PigeonState): PigeonEntry {
     id,
     x: round(state.x),
     z: round(state.z),
+    y: round(state.y),
     yaw: round(state.yaw),
     vx: round(state.vx),
     vz: round(state.vz),
+    vy: round(state.vy),
     peckLeft: round(state.peckLeft),
     pecks: state.pecks,
   };

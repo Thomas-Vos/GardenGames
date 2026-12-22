@@ -115,6 +115,7 @@ let parts: ReturnType<typeof createParts> | null = null;
 export interface PigeonPose {
   x: number;
   z: number;
+  y: number;
   yaw: number;
   speed: number;
   pecks: number;
@@ -135,6 +136,8 @@ export class PigeonModel {
   private peckTime = 0;
   private lastPecks: number | null = null;
   private landing = LANDING_TIME;
+  private hop = 0;
+  private flapTime = 0;
 
   constructor() {
     const p = (parts ??= createParts());
@@ -176,14 +179,19 @@ export class PigeonModel {
     this.landing = LANDING_TIME;
   }
 
-  update(pose: PigeonPose, dt: number): void {
+  /** `floor` is de hoogte van wat er onder de duif zit. */
+  update(pose: PigeonPose, floor: number, dt: number): void {
     this.landing = Math.max(0, this.landing - dt);
     const air = (this.landing / LANDING_TIME) ** 1.6;
-    this.root.position.set(pose.x, air * LANDING_HEIGHT, pose.z);
+    this.root.position.set(pose.x, pose.y + air * LANDING_HEIGHT, pose.z);
     this.root.rotation.y = pose.yaw;
     // De schaduw blijft op de grond en wordt kleiner als de duif hoog zit.
-    this.shadow.position.y = 0.006 - this.root.position.y;
-    this.shadow.scale.setScalar(Math.max(0.01, 1 - air));
+    const above = this.root.position.y - floor;
+    this.shadow.position.y = 0.006 - above;
+    this.shadow.scale.setScalar(Math.max(0.01, 1 - above / LANDING_HEIGHT));
+
+    this.hop += (Number(pose.y - floor > 0.03) - this.hop) * Math.min(1, dt * 18);
+    this.flapTime += dt;
 
     if (this.lastPecks !== null && pose.pecks > this.lastPecks) this.peckTime = PECK_TIME;
     this.lastPecks = pose.pecks;
@@ -194,17 +202,18 @@ export class PigeonModel {
     this.walking += (pace - this.walking) * Math.min(1, dt * 12);
     this.stride += pose.speed * dt * 11;
     const swing = Math.sin(this.stride) * this.walking;
-    this.legs[0]!.rotation.x = air > 0 ? 0.9 : swing * 0.65;
-    this.legs[1]!.rotation.x = air > 0 ? 0.9 : -swing * 0.65;
+    const tuck = air > 0 ? 1 : this.hop;
+    this.legs[0]!.rotation.x = 0.9 * tuck + swing * 0.65 * (1 - tuck);
+    this.legs[1]!.rotation.x = 0.9 * tuck - swing * 0.65 * (1 - tuck);
 
     this.tilt.position.y = 0.19 + Math.abs(Math.cos(this.stride)) * 0.008 * this.walking;
-    this.tilt.rotation.x = -peck * 0.75 + air * 0.35;
+    this.tilt.rotation.x = -peck * 0.75 + air * 0.35 + this.hop * 0.18;
     // Een duif houdt zijn kop stil en trekt hem daarna met een schokje bij.
     const bob = Math.sin(this.stride * 2) * this.walking;
     this.headGroup.position.z = -0.1 - bob * 0.018;
     this.headGroup.rotation.x = -peck * 1.15 - air * 0.2;
 
-    const flap = air > 0 ? 1.25 + Math.sin(this.landing * 42) * 0.75 : 0;
+    const flap = tuck * (1.25 + Math.sin(this.flapTime * 42) * 0.75);
     this.wings[0]!.rotation.z = -flap;
     this.wings[1]!.rotation.z = flap;
   }
