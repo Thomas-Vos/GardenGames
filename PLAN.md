@@ -3,10 +3,10 @@
 *Werktitel*
 
 ## Het idee
-Een online 3D-spel in de browser, geïnspireerd op Pigeon Agents. Je bent een geheim agent, vermomd als duif, tussen een zwerm gewone AI-duiven. Je probeert de andere spelers te ontmaskeren en uit te schakelen voordat zij doorhebben wie jij bent.
+Een online 3D-spel in de browser, geïnspireerd op Pigeon Agents. Je bent een geheim agent, vermomd als dier, tussen een menigte van gewone AI-dieren. Je probeert de andere spelers te ontmaskeren en uit te schakelen voordat zij doorhebben wie jij bent.
 
-- **Opgaan in de menigte:** rustig rondlopen en kruimels pikken, net als de AI-duiven.
-- **Verrekijker:** duiven van een afstand bekijken om te zien wie zich verdacht gedraagt.
+- **Opgaan in de menigte:** rustig rondlopen en kruimels pikken, net als de AI-dieren.
+- **Verrekijker:** dieren van een afstand bekijken om te zien wie zich verdacht gedraagt.
 - **Schieten:** je kunt een andere speler uitschakelen, maar een schot verraadt je aan iedereen in de buurt.
 - **Wapens craften:** komt later.
 
@@ -16,7 +16,7 @@ De eerste map is een achtertuin met een deel van het huis. Later komen er meer m
 Je ziet alles vanaf duifhoogte: een tuinstoel is enorm en een schutting is een muur.
 
 ## Grafische stijl
-Low poly 3D met grove, simpele textures. Dit geldt voor alles: duiven, voorwerpen en alle maps.
+Low poly 3D met grove, simpele textures. Dit geldt voor alles: dieren, voorwerpen en alle maps.
 
 ## Techniek
 Het spel draait in de webbrowser. Spelers hoeven niets te installeren.
@@ -72,20 +72,39 @@ Je loopt naar een voerbak en pikt erin om hem te gebruiken.
 |---|---|
 | **Bordje aan de schutting** | Toont je kamercode en laat je de code van een vriend invullen |
 | **Voerbak Gamemode** | De host kiest de gamemode; iedereen ziet de keuze op de bak |
+| **Voerbak Dier** | Elke speler kiest welk dier hij of zij is. Je begint altijd als duif |
 | **Voerbak Instellingen** | Naam, geluid en muisgevoeligheid |
 | **Voerbak Start** | Pikken betekent "klaar". Is iedereen klaar, dan telt het spel af |
 | **Voerbak Map** (later) | De host kiest de map, zodra er meer dan één is; iedereen ziet de keuze op de bak |
-| **Voerbak Uiterlijk** (later) | Kleur of hoedje voor je duif, alleen zichtbaar in de lobby, want in het spel zou het je verraden |
+| **Voerbak Uiterlijk** (later) | Kleur of hoedje voor je dier, alleen zichtbaar in de lobby, want in het spel zou het je verraden |
 
 `Esc` opent dezelfde opties als gewoon menu.
 
 ## Gamemodes
 
+### Begin van elke ronde
+Dit geldt voor iedere gamemode:
+
+1. De gamemode is gekozen en iedereen is klaar.
+2. Andere dieren komen de tuin van de lobby binnen. Zij doen straks mee als AI-dieren.
+3. De spelers gaan op in de menigte en de ronde begint, zonder apart laadscherm.
+
+### De dieren
+De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze dieren zijn; ze beginnen als duif en kiezen in de lobby bij de voerbak Dier.
+
+- Duiven
+- Verschillende soorten konijnen
+- Verschillende soorten kippen
+- Egels
+- Kikkers
+
+### De modi
+
 | Modus | Hoe het werkt | Wie wint |
 |---|---|---|
-| **Deathmatch** | Na een uitschakeling kom je terug als een andere duif. Een speler raken levert een punt op, een gewone duif raken kost een punt | De meeste punten als de tijd op is |
-| **Free for All** | Eén leven, ieder voor zich | De laatste duif |
-| **Impostor Finder** | Een of meer spelers verstoppen zich als duif, de rest zoekt. Zoekers hebben weinig kogels, en een gewone duif raken kost er één extra. Daarna wisselen de rollen | De zoekers als ze iedereen vinden, anders de impostors |
+| **Deathmatch** | Na een uitschakeling kom je terug als een ander dier. Een speler raken levert een punt op, een AI-dier raken kost een punt | De meeste punten als de tijd op is |
+| **Free for All** | Eén leven, ieder voor zich | De laatste speler |
+| **Impostor Finder** | Een of meer spelers verstoppen zich als dier, de rest zoekt. Zoekers hebben weinig kogels, en een AI-dier raken kost er één extra. Daarna wisselen de rollen | De zoekers als ze iedereen vinden, anders de impostors |
 
 ## Ideeën die nog open zijn
 Deze ideeën worden nu nog niet gemaakt. De code houdt er wel rekening mee, zodat ze later makkelijk toe te voegen zijn.
