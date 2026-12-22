@@ -86,9 +86,9 @@ Je loopt naar een voerbak en pikt erin om hem te gebruiken.
 Dit geldt voor iedere gamemode:
 
 1. De gamemode is gekozen en iedereen is klaar.
-2. Alle spelers lopen als duif de schuur in. Daar verandert iedereen ongezien in het gekozen dier.
-3. De deur gaat open en de spelers komen tussen de andere dieren de tuin in. Die andere dieren doen mee als AI-dieren.
-4. De spelers gaan op in de menigte en de ronde begint, zonder apart laadscherm.
+2. Alle spelers lopen vanzelf als duif de schuur in. Daar verandert iedereen ongezien in het gekozen dier.
+3. De deur gaat open en de spelers lopen vanzelf tussen de andere dieren de tuin in. Zo verraadt niemand zich bij de deur. Die andere dieren doen mee als AI-dieren.
+4. Eenmaal in de tuin neemt elke speler de besturing over. De spelers gaan op in de menigte en de ronde begint, zonder apart laadscherm.
 
 ### De dieren
 De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze dieren zijn; ze beginnen als duif en kiezen in de lobby bij de voerbak Dier.
