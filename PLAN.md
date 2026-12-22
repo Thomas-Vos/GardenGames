@@ -39,6 +39,8 @@ Het spel draait in de webbrowser. Spelers hoeven niets te installeren.
 | Invulvelden, zoals de kamercode | HTML en CSS |
 | Draaien en testen | Vite en Vitest |
 
+Het spel werkt met muis en toetsenbord en op een touchscherm. Op een telefoon loop je met een joystick onder je linkerduim, stuur je door rechts te vegen en zitten pikken en springen onder knoppen. Dat stuurt precies dezelfde invoer naar het spel, dus iedereen speelt met dezelfde regels.
+
 De low poly duiven en voorwerpen worden eerst zoveel mogelijk in code gemaakt. Eigen modellen, bijvoorbeeld uit Blender, kunnen later.
 
 ## De lobby
@@ -84,12 +86,12 @@ Je loopt naar een voerbak en pikt erin om hem te gebruiken. De voerbakken van de
 | **Bordje aan de schutting** | Toont je kamercode en laat je de code van een vriend invullen |
 | **Voerbak Impostor Finder**, **voerbak Petryk** en **voerbak Hide & seek** | Elke gamemode heeft een eigen voerbak. De host kiest de gamemode door in die bak te pikken; op het bordje staat dan "gekozen!". Na een wijziging moet iedereen opnieuw klaar zijn. Is de gamemode al gekozen, of ben je gast, dan zie je de regels. Tijdens een ronde kun je niet wisselen. Een nieuwe gamemode krijgt er een bak bij |
 | **Voerbak Dier** | Elke speler kiest welk dier hij of zij is; standaard ben je een duif. Je verandert meteen op die plek, in een wolk van opwaaiende veren en stof. Iedereen in de tuin ziet dat, en dit dier ben je ook in het spel, behalve bij Impostor Finder |
-| **Voerbak Instellingen** | Naam, geluid, muisgevoeligheid en over welke schouder je kijkt |
+| **Voerbak Instellingen** | Naam, geluid, hoe snel je draait en over welke schouder je kijkt |
 | **Voerbak Start** | Pikken betekent "klaar". Zodra één speler klaar is, zien de anderen groot in beeld "Ren naar Start!". Is iedereen klaar, dan telt het spel af |
 | **Voerbak Map** (later) | De host kiest de map, zodra er meer dan één is; iedereen ziet de keuze op de bak |
 | **Voerbak Uiterlijk** (later) | Kleur of hoedje voor je dier, alleen zichtbaar in de lobby, want in het spel zou het je verraden |
 
-`Esc` opent dezelfde opties als gewoon menu.
+`Esc` opent dezelfde opties als gewoon menu. Op een telefoon doet de knop **Menu** dat.
 
 ## Gamemodes
 
@@ -124,7 +126,7 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 - **De menigte:** er lopen altijd 15 dieren in de boomgaard, spelers meegeteld: vijf soorten, van elke soort drie. AI-dieren vullen de plekken aan. Er doen hooguit 8 spelers mee.
 - **Je dier:** in de schuur word je een willekeurig dier, met de deur dicht. Alleen jij ziet welk dier je bent. Bij de start lopen er van elk dier evenveel rond, spelers meegeteld.
 - **Niet opvallen:** de AI-dieren staan niet stil, maar lopen rond, pikken een paar keer, kijken om zich heen en rennen of springen soms. Dat doe je zo goed mogelijk na. Wie stilstaat of zich anders gedraagt, valt op.
-- **Aanvallen:** met de linkermuisknop, dezelfde knop als gewoon pikken. Je moet dichtbij staan. Elk dier doet het op zijn eigen manier: een duif en een kip pikken, een kikker gebruikt zijn tong, een konijn bijt en een egel stoot met zijn stekels.
+- **Aanvallen:** met de linkermuisknop of de knop **Pik** op een telefoon, net als gewoon pikken. Je moet dichtbij staan. Elk dier doet het op zijn eigen manier: een duif en een kip pikken, een kikker gebruikt zijn tong, een konijn bijt en een egel stoot met zijn stekels.
 - **Een speler geraakt:** het dier gaat dood en valt natuurlijk neer, bijvoorbeeld op zijn rug. Dat ziet iedereen. Die speler ligt eruit en kijkt daarna mee met de dieren die nog leven.
 - **Een AI-dier geraakt:** het dier wordt boos, krijgt een rood uitroepteken boven zijn kop en achtervolgt je 5 seconden. Haalt het je in, dan pikt het je en ben je 5 seconden een kwart trager.
 - **Einde:** er is geen tijdslimiet. De ronde duurt tot er één speler over is. Daarna zie je wie welk dier was.
@@ -133,7 +135,7 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 ### Petryk
 - **De dieren:** je bent het dier dat je bij de voerbak Dier gekozen hebt. AI-dieren vullen de boomgaard aan tot 15 dieren. Niets is geheim: boven elke speler staat zijn naam.
 - **Het slablaadje:** het ligt bij het begin op een open plek midden in de tuin. Je pakt een los blaadje door erover te lopen en probeert het zo lang mogelijk vast te houden. Met het blaadje ben je iets trager, zodat anderen je kunnen inhalen. Iedereen ziet wie het heeft en waar het is.
-- **Afpakken:** de andere spelers pakken het blaadje af door vlak bij je te pikken, met de linkermuisknop. Niemand gaat dood. Wie het net heeft afgepakt, kan het 1 seconde niet kwijtraken.
+- **Afpakken:** de andere spelers pakken het blaadje af door vlak bij je te pikken. Niemand gaat dood. Wie het net heeft afgepakt, kan het 1 seconde niet kwijtraken.
 - **AI-dieren:** die scharrelen alleen rond. Ze kunnen het blaadje niet krijgen en worden niet boos.
 - **Punten:** elke seconde met het blaadje is 1 punt.
 - **Het kindje:** het heeft kort bruin haar, een wit T-shirt, een blauwe korte broek en blote voeten. Het staat op een vaste plek achter in de boomgaard en roept om de 20 tot 30 seconden "Petryk, kapustochka!". Daarna wacht het 10 seconden. Kom je op tijd met het blaadje bij hem, dan krijg je 10 extra punten en houd je het blaadje. Per keer roepen is er één beloning. Heeft niemand het blaadje, dan roept het kindje niet.
@@ -145,7 +147,7 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 - **Het begin:** iedereen staat als eigen lobbydier op het kleed in de tuin. Eén willekeurige speler is de zoeker. Dat is niet twee rondes achter elkaar dezelfde speler, als het anders kan.
 - **Verstoppen:** de anderen hebben 30 seconden om het huis in te rennen en een plek te zoeken. De zoeker staat zolang vast op het kleed en ziet alleen een donker scherm met een teller.
 - **Te laat:** wie nog buiten is als het zoeken begint, komt op een willekeurige vrije verstopplek terecht. Zo is niemand kansloos.
-- **Zoeken:** de zoeker heeft 3 minuten. Een verstopper vinden doe je door vlak bij hem te pikken, met de linkermuisknop. Door een muur of gordijn heen lukt dat niet: je moet er echt bij kunnen. In het bad moet je zelf springen.
+- **Zoeken:** de zoeker heeft 3 minuten. Een verstopper vinden doe je door vlak bij hem te pikken. Door een muur of gordijn heen lukt dat niet: je moet er echt bij kunnen. In het bad moet je zelf springen.
 - **Gevonden:** het dier valt om. Die speler ligt eruit en kijkt mee met de anderen.
 - **Van plek wisselen:** verstoppers mogen zich tijdens het zoeken verplaatsen, maar blijven in het huis. Wie langer dan 5 seconden achter elkaar buiten is, ligt eruit.
 - **Geheim:** de zoeker ziet geen namen, pijlen of andere aanwijzingen. In beeld staat alleen hoeveel dieren er nog verstopt zitten. Wel hoor je dieren die vlakbij zijn, dus stilzitten helpt.

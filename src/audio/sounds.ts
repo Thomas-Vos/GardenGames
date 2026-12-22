@@ -43,9 +43,13 @@ export class Sounds {
         this.animals.start(this.context, this.output);
         void this.loadCall(this.context);
       }
-      if (this.context.state === 'suspended') void this.context.resume();
+      // Een iPhone zet het geluid ook stil na bijvoorbeeld een telefoontje, en noemt dat anders.
+      if (this.context.state !== 'running') this.context.resume().catch(() => {});
     };
     window.addEventListener('pointerdown', unlock);
+    // Aanraken telt pas als je vinger weer omhoog gaat.
+    window.addEventListener('pointerup', unlock);
+    window.addEventListener('touchend', unlock);
     window.addEventListener('keydown', unlock);
   }
 

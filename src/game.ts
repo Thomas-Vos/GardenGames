@@ -48,6 +48,7 @@ export class Game {
   /** De code waarmee je op bezoek bent. Zo kun jij ook vrienden uitnodigen. */
   private visitCode: string | null = null;
   private joining = false;
+  private suggestedTurning = false;
   private peck = false;
   private jumpMemory = 0;
   private simulated = performance.now();
@@ -77,10 +78,15 @@ export class Game {
       hearAnimal: (kind) => this.sounds.animals.sample(kind),
       panelChanged: (open) => {
         this.controls.setActive(!open);
+        if (!open) this.suggestTurning();
         if (!open) this.controls.lock();
       },
     });
 
+    for (const [button, element] of this.ui.touch.buttons) this.controls.addButton(element, button);
+    this.controls.addButton(this.ui.prompt, 'peck');
+    this.controls.onTouchChange = () => this.ui.setTouch(this.controls.usesTouch);
+    this.ui.setTouch(this.controls.usesTouch);
     this.controls.onPeck = () => this.usePeck();
     this.controls.onJump = () => (this.jumpMemory = JUMP_MEMORY);
     this.controls.onSwitchShoulder = () => this.changeSettings({ shoulder: this.settings.shoulder === 'left' ? 'right' : 'left' });
@@ -97,6 +103,7 @@ export class Game {
     this.applySettings();
     this.refresh();
     if (isNew) this.ui.open('welcome');
+    else this.suggestTurning();
   }
 
   start(): void {
@@ -109,6 +116,13 @@ export class Game {
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
+  }
+
+  /** Eén keer een tip, want liggend zie je veel meer van de tuin. */
+  private suggestTurning(): void {
+    if (this.suggestedTurning || !this.controls.usesTouch || innerWidth > innerHeight) return;
+    this.suggestedTurning = true;
+    this.ui.toast('Tip: draai je telefoon. Dan zie je meer van de tuin.');
   }
 
   // --- Vaste stappen ---
@@ -166,7 +180,7 @@ export class Game {
         if (self) this.controls.look.face(self.yaw);
         this.sounds.start();
         const alone = this.room.lobby.players.length === 1;
-        const goal = after.mode === 'petryk' ? 'Pak het slablaadje!' : alone ? 'Stoppen doe je met Esc.' : 'Doe de andere dieren na!';
+        const goal = after.mode === 'petryk' ? 'Pak het slablaadje!' : alone ? `Stoppen doe je met ${this.controls.usesTouch ? 'de menuknop' : 'Esc'}.` : 'Doe de andere dieren na!';
         this.ui.toast(`${alone ? 'Oefenronde: jij' : 'Jij'} bestuurt nu je dier. ${goal}`);
       }
     }
@@ -176,7 +190,7 @@ export class Game {
     for (const player of after?.mode === 'impostor' ? after.out : []) {
       if (outBefore.includes(player)) continue;
       const name = this.lastLobby.players.find((p) => p.id === player)?.name;
-      if (player === selfId) this.ui.toast(after?.phase === 'over' ? 'Je ligt eruit.' : 'Je ligt eruit. Je kijkt nu mee; klik om een ander dier te volgen.');
+      if (player === selfId) this.ui.toast(after?.phase === 'over' ? 'Je ligt eruit.' : `Je ligt eruit. Je kijkt nu mee; ${this.controls.usesTouch ? 'tik' : 'klik'} om een ander dier te volgen.`);
       else if (name) this.ui.toast(`${name} ligt eruit`);
       this.sounds.fall();
     }
@@ -225,7 +239,7 @@ export class Game {
       this.sounds.fall();
       const fresh = found.filter((player) => !before?.found.includes(player));
       if (fresh.includes(selfId) && before?.outside) this.ui.toast('Je bleef te lang buiten en ligt eruit.');
-      else if (fresh.includes(selfId)) this.ui.toast(phase === 'over' ? 'Je bent gevonden.' : 'Je bent gevonden. Je kijkt nu mee; klik om een ander dier te volgen.');
+      else if (fresh.includes(selfId)) this.ui.toast(phase === 'over' ? 'Je bent gevonden.' : `Je bent gevonden. Je kijkt nu mee; ${this.controls.usesTouch ? 'tik' : 'klik'} om een ander dier te volgen.`);
       else this.ui.toast(`${fresh.length ? `${fresh.map((player) => this.nameOf(player)).join(' en ')} is gevonden.` : 'Gevonden!'}${hidden ? ` Nog ${hidden} te gaan.` : ''}`);
     }
     if (phase === 'over' && before && before.phase !== 'over') this.sounds.start();
@@ -283,8 +297,9 @@ export class Game {
     if (round?.mode === 'petryk') this.guidePetryk(round, self, poses);
 
     this.ui.setPrompt(this.nearby(self));
-    this.ui.setHint(!this.controls.locked && !this.ui.openPanel && round?.phase !== 'shed' && !isBlind(round, selfId));
     this.ui.setStamina(round && isControlling(round, selfId) ? this.room.stamina : null);
+    this.ui.touch.showStick(this.controls.pad.stick);
+    this.ui.setHint(!this.controls.usesTouch && !this.controls.locked && !this.ui.openPanel && round?.phase !== 'shed' && !isBlind(round, selfId));
     this.ui.setSlow(isControlling(round, selfId) && self.slow);
     const ear = { body: self, camera: this.view.viewpoint, reach: !round ? HEARING.garden : round.mode === 'hide' ? HEARING.hide : HEARING.round };
     this.gardenSounds.update(animals, self.id, ear, map, dt);

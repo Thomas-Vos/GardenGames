@@ -4,7 +4,25 @@ Garden Games speel je in je browser, en via internet kom je bij elkaar in de tui
 
 **<https://selfhostsander.github.io/GardenGames/>**
 
-Je hoeft niets te installeren, en je hebt geen account en geen uitnodiging nodig. Gebruik wel een computer met een muis en een toetsenbord. Op de website staat altijd de nieuwste versie.
+Je hoeft niets te installeren, en je hebt geen account en geen uitnodiging nodig. Het werkt op een computer met een muis en een toetsenbord, en op een telefoon of tablet. Op de website staat altijd de nieuwste versie.
+
+## Besturen
+
+| | Computer | Telefoon |
+|---|---|---|
+| Lopen | **W A S D** | Zet je linkerduim links op het scherm en duw een kant op |
+| Rennen | **Shift** | Duw je duim verder, tot buiten de ring |
+| Sturen | Muis | Veeg rechts op het scherm |
+| Rondkijken zonder te sturen | Rechtermuisknop | Houd **Kijk rond** vast en veeg |
+| Pikken, aanvallen en voerbakken gebruiken | Klik of **E** | **Pik**, of een korte tik rechts op het scherm |
+| Springen | Spatie | **Spring** |
+| Menu | **Esc** | **Menu** rechtsboven |
+
+Tips voor op je telefoon:
+
+- Houd je telefoon liggend. Dan zie je meer van de tuin. Staand kan ook.
+- Wil je het hele scherm gebruiken? Kies op Android **Volledig scherm** in het menu. Op een iPhone zet je de website via de deelknop op je beginscherm en open je het spel daar.
+- Hoor je niets op een iPhone? Kijk of hij op stil staat.
 
 ## Samen spelen
 
@@ -14,13 +32,13 @@ Spreek af wie de **host** is. De anderen komen naar zijn of haar tuin. Je kunt m
 
 1. Open het spel en vul je naam in.
 2. Linksboven staat je kamercode van 5 tekens. Stuur die naar de anderen.
-3. Houd het tabblad open en zichtbaar en laat je computer niet in slaapstand gaan. Sluit je het spel, dan is de tuin weg voor iedereen.
+3. Houd het tabblad open en zichtbaar en laat je computer niet in slaapstand gaan. Sluit je het spel, dan is de tuin weg voor iedereen. Host daarom liever op een computer: op een telefoon staat de tuin al stil als je even een andere app opent.
 
 **Ga je op bezoek?**
 
 1. Open het spel en vul je naam in.
-2. Loop naar het bordje aan de schutting en druk op **E**. Of druk op **Esc** en kies **Kamercode**.
-3. Vul de code van de host in en klik op **Vlieg erheen**.
+2. Loop naar het bordje aan de schutting en druk op **E** (of tik op **Pik**). Of open het menu en kies **Kamercode**.
+3. Vul de code van de host in en kies **Vlieg erheen**.
 
 Je kunt alleen samen spelen als iedereen dezelfde versie heeft. Ververs de pagina dus even voordat je begint.
 

@@ -14,11 +14,16 @@ import { buildHideHouse } from './hideHouse';
 import { buildOrchard, type OrchardView } from './orchard';
 import { createLeaf } from './leaf';
 import { Puff } from './puff';
+import { Sharpness } from './sharpness';
 import { SKY_HORIZON, sky } from './textures';
 
 const FIELD_OF_VIEW = 62;
 /** Zoveel graden wijder kijkt de camera op volle rensnelheid. */
 const RUN_VIEW = 5;
+/** Zoveel graden zie je in elk geval in de breedte, ook op een telefoon die je rechtop houdt. */
+const MIN_WIDE_VIEW = 46;
+/** Onder deze verhouding van breedte en hoogte is een scherm smal. */
+const NARROW = 0.7;
 /** Dichterbij dan dit is een dier onzichtbaar, anders kijk je er van binnen tegenaan. */
 const HIDE_DISTANCE = 0.5;
 /** Pas hierna zie je het weer, anders knippert het als de camera precies op de grens staat. */
@@ -79,10 +84,15 @@ export class SceneView {
   private puffs: Puff[] = [];
   private fallen: Fallen[] = [];
   private readonly rig = new CameraRig();
+  private view = FIELD_OF_VIEW;
+  private width = 0;
+  private height = 0;
+  /** Alleen op een telefoon of tablet, die zijn minder snel. */
+  private readonly sharpness = matchMedia('(pointer: coarse)').matches ? new Sharpness(window.devicePixelRatio) : null;
 
   constructor(private readonly canvas: HTMLCanvasElement, private map: GameMap) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(this.sharpness?.ratio ?? Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
@@ -97,7 +107,7 @@ export class SceneView {
     // Van rechtsvoor, zodat het bordje aan de schutting in de zon hangt.
     sun.position.set(4.4, 9.5, 6.3);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.setScalar(this.sharpness ? 1024 : 2048);
     sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.015;
     Object.assign(sun.shadow.camera, SHADOW_AREA.garden);
@@ -106,7 +116,6 @@ export class SceneView {
     this.garden = buildGarden();
     this.scene.add(this.garden.root);
     this.resize();
-    window.addEventListener('resize', () => this.resize());
   }
 
   /** Wisselt van tuin. De grote tuin en de rest van het huis worden pas gebouwd als ze voor het eerst nodig zijn. */
@@ -166,10 +175,21 @@ export class SceneView {
     this.orchard?.setDoor(open);
   }
 
+  /** Volgt de maat van het canvas zelf. Op een telefoon verandert die ook als de adresbalk verdwijnt. */
   private resize(): void {
-    const { innerWidth: width, innerHeight: height } = window;
+    const { clientWidth: width, clientHeight: height } = this.canvas;
+    if (width === this.width && height === this.height) return;
+    [this.width, this.height] = [width, height];
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / Math.max(1, height);
+    this.applyView();
+  }
+
+  /** Op een smal scherm kijkt de camera hoger en lager, anders zie je opzij bijna niets. */
+  private applyView(): void {
+    const half = THREE.MathUtils.degToRad(MIN_WIDE_VIEW + this.view - FIELD_OF_VIEW) / 2;
+    const tall = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(half) / this.camera.aspect));
+    this.camera.fov = Math.max(this.view, tall);
     this.camera.updateProjectionMatrix();
   }
 
@@ -275,7 +295,9 @@ export class SceneView {
 
   /** `side` is de schouder waar je overheen kijkt: -1 is links, 1 is rechts en 0 is recht erachter. */
   updateCamera(x: number, y: number, z: number, yaw: number, pitch: number, side: -1 | 0 | 1, dt: number): void {
-    this.rig.update(this.map, { x, y, z }, yaw, pitch, side, dt);
+    // Op een smal scherm minder opzij, anders loopt je dier bijna uit beeld.
+    const share = Math.min(1, this.camera.aspect / NARROW);
+    this.rig.update(this.map, { x, y, z }, yaw, pitch, side * share, dt);
     const { position } = this.camera;
     position.copy(this.rig.position);
     this.camera.rotation.set(this.rig.pitch, this.rig.yaw, 0, 'YXZ');
@@ -296,10 +318,9 @@ export class SceneView {
   /** Kijkt iets wijder als je rent, wat sneller aanvoelt. Niet voor wie beweging in zijn systeem heeft uitgezet. */
   updateFieldOfView(speed: number, dt: number): void {
     const wanted = FIELD_OF_VIEW + (this.calm.matches ? 0 : RUN_VIEW * runShare(speed));
-    const { fov } = this.camera;
-    if (Math.abs(wanted - fov) < 0.01) return;
-    this.camera.fov = fov + (wanted - fov) * Math.min(1, dt * 5);
-    this.camera.updateProjectionMatrix();
+    if (Math.abs(wanted - this.view) < 0.01) return;
+    this.view += (wanted - this.view) * Math.min(1, dt * 5);
+    this.applyView();
   }
 
   /** Plek op het scherm boven een dier, of null als dat achter de camera zit. */
@@ -318,6 +339,8 @@ export class SceneView {
   }
 
   render(dt: number): void {
+    this.resize();
+    if (this.sharpness?.frame(dt)) this.renderer.setPixelRatio(this.sharpness.ratio);
     this.orchard?.update(dt);
     this.time += dt;
     if (this.child?.root.visible) this.child.update(dt, this.childCalls);
