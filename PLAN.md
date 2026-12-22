@@ -3,20 +3,6 @@
 Werktitel: **Garden Games** (projectmap `GardenGames`). Makers: Sander (Windows) en Thomas (MacBook), elk met een eigen Claude.
 Status op 22 december 2026: alleen dit plan bestaat. Er is nog geen code. De repository staat op https://github.com/Thomas-Vos/GardenGames.
 
-## Voor Thomas
-1. Lees dit plan en geef door wat je anders wilt.
-2. Haal de laatste versie van de repository op.
-3. Je hebt alles al geïnstalleerd. Controleer in Terminal of beide opdrachten een versienummer geven:
-   ```bash
-   git --version
-   ```
-   ```bash
-   node --version
-   ```
-4. Geef dit bestand aan je Claude met deze tekst:
-   > Lees PLAN.md. Leg kort uit wat we gaan maken en controleer of mijn MacBook er klaar voor is. Bouw nog niets voordat Sander en ik het eens zijn over wie de basis maakt.
-5. Staat de lobby in de repository? Haal hem dan op en test samen.
-
 ## Voor Claude (bij Sander en bij Thomas)
 - Vraag altijd toestemming voordat je iets installeert, maakt, wijzigt, uitvoert of pusht.
 - Praat Nederlands en leg technische keuzes in gewone taal uit.
