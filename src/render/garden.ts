@@ -4,6 +4,7 @@ import { bowlBoard, cloth, gardenThings, signBoard, type GardenLook } from '../m
 import { isOver } from '../sim/shape';
 import { buildHedge } from './hedge';
 import { buildHouse } from './house';
+import { buildPlant } from './plants';
 import { lumpy } from './shapes';
 import * as tex from './textures';
 import { buildThing, markLoose, type Looks } from './things';
@@ -273,14 +274,10 @@ export function buildGarden(): GardenView {
   add(clothShape, new THREE.MeshLambertMaterial({ map: tex.stripes(), side: THREE.DoubleSide, flatShading: true }), hammock.x, 0, hammock.z);
 
   // Losse bladeren en bloemen buigen mee, dus die botsen niet.
-  for (const { x, z } of layout.plants) {
-    const plant = group(x, z, x);
-    for (let i = 0; i < 9; i++) {
-      const stem = markLoose(add(new THREE.ConeGeometry(0.09, 0.95, 4), leaf, 0, 0.75, 0, plant), 'leaves');
-      stem.rotation.set(Math.sin(i * 2.4) * 0.6, i, Math.cos(i * 2.4) * 0.6);
-      stem.position.set(-Math.sin(stem.rotation.z) * 0.32, 0.75, Math.sin(stem.rotation.x) * 0.32);
-    }
-  }
+  layout.plants.forEach(({ x, z }, i) => {
+    const plant = buildPlant(i);
+    group(x, z).add(plant.tub, markLoose(plant.leaves, 'leaves'));
+  });
   const pot = group(layout.flowerPot.x, layout.flowerPot.z);
   const petal = new THREE.IcosahedronGeometry(0.075, 0);
   const pinks = [lambert('#c77a97'), lambert('#b25c80'), lambert('#d3a0b3')];
