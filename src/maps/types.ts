@@ -37,3 +37,16 @@ export interface GameMap {
   /** Spelers komen in een kring rond dit punt binnen. */
   spawn: { x: number; z: number; radius: number; yaw: number };
 }
+
+/** Een map waarop een ronde gespeeld kan worden. Iedereen begint in een dichte schuur. */
+export interface RoundMap extends GameMap {
+  start: {
+    /** Eén plek in de schuur voor elk dier. */
+    slots: readonly { x: number; z: number }[];
+    yaw: number;
+    /** Punten waar iedereen langs loopt om buiten te komen. */
+    exit: readonly { x: number; z: number }[];
+    /** Dezelfde map, maar met de schuurdeur open. */
+    open: GameMap;
+  };
+}

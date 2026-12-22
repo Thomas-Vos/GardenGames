@@ -10,6 +10,10 @@ export interface AnimalPose {
   /** Negatief als het dier achteruit loopt. */
   speed: number;
   pecks: number;
+  /** Aantal aanvallen die raak waren. */
+  attacks?: number;
+  angry?: boolean;
+  dead?: boolean;
 }
 
 /** Wat een dier op dit moment doet. Elk dier vertaalt dit naar zijn eigen beweging. */
@@ -24,6 +28,8 @@ export interface Motion {
   time: number;
   /** 0 is kop omhoog, 1 is kop op de grond. */
   peck: number;
+  /** 1 op het hoogtepunt van een aanval. */
+  attack: number;
   /** Hoe groot de passen zijn: 0 is stilstaan of springen, 1 is lopen, en bij rennen iets meer dan 1. */
   walking: number;
   /** Afgelegde meters, bij rennen minder omdat de passen dan groter zijn. Loopt terug bij achteruit lopen en kan dus onder nul komen. */
@@ -49,6 +55,62 @@ export const strideScale = (speed: number) => 1 + (RUN_STRIDE - 1) * runShare(sp
 
 const LANDING_TIME = 1.3;
 const LANDING_HEIGHT = 3.2;
+const ATTACK_TIME = 0.34;
+/** Zo ver schiet een aanvallend dier naar voren. */
+const LUNGE = 0.16;
+const FALL_TIME = 0.75;
+/** Net niet precies op de rug, dat ziet er natuurlijker uit. */
+const ON_BACK = Math.PI * 0.94;
+const ON_SIDE = Math.PI * 0.53;
+
+let markParts: { bar: THREE.BufferGeometry; dot: THREE.BufferGeometry; material: THREE.MeshBasicMaterial } | null = null;
+
+/** Het laagste en het gemiddelde punt van een gekanteld dier. */
+function extent(points: readonly THREE.Vector3[], pitch: number, roll: number): { lowest: number; middle: number } {
+  const turn = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(pitch, 0, roll, 'YXZ')).elements;
+  let lowest = Infinity;
+  let total = 0;
+  for (const { x, y, z } of points) {
+    const height = turn[1]! * x + turn[5]! * y + turn[9]! * z;
+    lowest = Math.min(lowest, height);
+    total += height;
+  }
+  return { lowest, middle: total / points.length };
+}
+
+interface Rest {
+  pitch: number;
+  roll: number;
+  /** Hoe hoog het midden van het dier dan boven de grond ligt. */
+  height: number;
+}
+
+/** Hoe een dood dier blijft liggen: op zijn rug, of op zijn zij als het op zijn rug zou wiebelen. */
+function restingPose(points: readonly THREE.Vector3[]): Rest {
+  const settle = (roll: number): Rest => {
+    let best: Rest = { pitch: 0, roll, height: Infinity };
+    for (let pitch = -1.1; pitch <= 1.1; pitch += 0.05) {
+      const { lowest, middle } = extent(points, pitch, roll);
+      if (middle - lowest < best.height) best = { pitch, roll, height: middle - lowest };
+    }
+    return best;
+  };
+  const back = settle(ON_BACK);
+  const side = settle(ON_SIDE);
+  return side.height < back.height * 0.75 ? side : back;
+}
+
+/** Rood uitroepteken boven een boos dier. */
+function angryMark(): THREE.Group {
+  const { bar, dot, material } = (markParts ??= {
+    bar: new THREE.CylinderGeometry(0.03, 0.015, 0.13, 6).translate(0, 0.085, 0),
+    dot: new THREE.IcosahedronGeometry(0.02, 1),
+    material: new THREE.MeshBasicMaterial({ color: '#d8301c' }),
+  });
+  const mark = new THREE.Group();
+  mark.add(new THREE.Mesh(bar, material), new THREE.Mesh(dot, material));
+  return mark;
+}
 
 let shadowParts: { plane: THREE.PlaneGeometry; material: THREE.MeshBasicMaterial } | null = null;
 
@@ -66,12 +128,18 @@ export const hopPhase = (distance: number, hopsPerMetre: number) => THREE.MathUt
 export abstract class AnimalModel {
   readonly root = new THREE.Group();
   private readonly shadow: THREE.Mesh;
-  private readonly motion: Motion = { air: 0, jump: 0, flying: 0, time: 0, peck: 0, walking: 0, distance: 0 };
+  private readonly motion: Motion = { air: 0, jump: 0, flying: 0, time: 0, peck: 0, attack: 0, walking: 0, distance: 0 };
   private landing = LANDING_TIME;
   private pace = 0;
   private lastYaw: number | null = null;
   private peckTime = 0;
   private lastPecks: number | null = null;
+  private attackTime = 0;
+  private lastAttacks: number | null = null;
+  private fallTime = 0;
+  private points: THREE.Vector3[] | null = null;
+  private resting: Rest | null = null;
+  private mark: THREE.Group | null = null;
 
   constructor(private readonly shadowWidth: number, private readonly shadowLength: number) {
     const { plane, material } = shadow();
@@ -107,6 +175,11 @@ export abstract class AnimalModel {
     this.landing = LANDING_TIME;
   }
 
+  /** Staat er meteen, zonder uit de lucht te komen. */
+  settle(): void {
+    this.landing = 0;
+  }
+
   /** Gaat verder waar het vorige dier was, als een speler in een ander dier verandert. */
   takeOver(previous: AnimalModel): void {
     this.landing = previous.landing;
@@ -119,6 +192,7 @@ export abstract class AnimalModel {
   /** `floor` is de hoogte van wat er onder het dier zit, `slope` hoe scheef dat is. */
   update(pose: AnimalPose, floor: number, dt: number, slope = FLAT): void {
     const { motion } = this;
+    if (pose.dead) return this.fall(pose, floor, dt);
     this.landing = Math.max(0, this.landing - dt);
     motion.time += dt;
     motion.air = (this.landing / LANDING_TIME) ** 1.6;
@@ -142,6 +216,15 @@ export abstract class AnimalModel {
     this.peckTime = Math.max(0, this.peckTime - dt);
     motion.peck = Math.sin((this.peckTime / PECK_TIME) * Math.PI);
 
+    const attacks = pose.attacks ?? 0;
+    if (this.lastAttacks !== null && attacks > this.lastAttacks) this.attackTime = ATTACK_TIME;
+    this.lastAttacks = attacks;
+    this.attackTime = Math.max(0, this.attackTime - dt);
+    motion.attack = Math.sin((this.attackTime / ATTACK_TIME) * Math.PI);
+    this.root.position.x -= sin * motion.attack * LUNGE;
+    this.root.position.z -= cos * motion.attack * LUNGE;
+    this.showMark(pose.angry ?? false);
+
     // Op de plek draaien gaat met kleine pasjes.
     const turned = this.lastYaw === null || dt === 0 ? 0 : Math.abs(wrapAngle(pose.yaw - this.lastYaw)) / dt;
     this.lastYaw = pose.yaw;
@@ -151,5 +234,51 @@ export abstract class AnimalModel {
     motion.walking = this.pace * (1 - motion.flying);
     motion.distance += (pose.speed / stride + (Math.abs(pose.speed) < 0.2 ? Math.min(1, turned * 0.25) : 0)) * dt;
     this.animate(motion);
+  }
+
+  /** Valt opzij en blijft liggen. */
+  private fall(pose: AnimalPose, floor: number, dt: number): void {
+    const { root, motion, shadow } = this;
+    this.showMark(false);
+    if (this.fallTime >= FALL_TIME) return;
+    this.fallTime = Math.min(FALL_TIME, this.fallTime + dt);
+    shadow.visible = false;
+    Object.assign(motion, { air: 0, jump: 0, flying: 0, peck: 0, attack: 0, walking: 0 });
+    this.animate(motion);
+    const share = this.fallTime / FALL_TIME;
+    // Langzaam omvallen, dan snel, met een klein stuitertje.
+    const turn = share < 0.7 ? (share / 0.7) ** 2 : 1 - Math.sin(((share - 0.7) / 0.3) * Math.PI) * 0.05;
+    const rest = (this.resting ??= restingPose(this.outline()));
+    root.rotation.set(rest.pitch * turn, pose.yaw, rest.roll * turn, 'YXZ');
+    // Precies zo hoog dat het laagste punt de grond raakt, hoe het dier ook gebouwd is.
+    const { lowest } = extent(this.outline(), rest.pitch * turn, rest.roll * turn);
+    root.position.set(pose.x, floor - lowest * root.scale.y, pose.z);
+  }
+
+  /** Alle punten van het dier, gezien vanuit het dier zelf. */
+  private outline(): THREE.Vector3[] {
+    if (this.points) return this.points;
+    const { root } = this;
+    root.updateMatrixWorld(true);
+    const toRoot = root.matrixWorld.clone().invert();
+    const points: THREE.Vector3[] = [];
+    root.traverse((part) => {
+      if (!(part instanceof THREE.Mesh) || !part.visible || part === this.shadow || part.parent === this.mark) return;
+      const source = (part.geometry as THREE.BufferGeometry).attributes.position!;
+      for (let i = 0; i < source.count; i++) {
+        points.push(new THREE.Vector3().fromBufferAttribute(source, i).applyMatrix4(part.matrixWorld).applyMatrix4(toRoot));
+      }
+    });
+    return (this.points = points);
+  }
+
+  private showMark(visible: boolean): void {
+    if (visible && !this.mark) {
+      this.mark = angryMark();
+      this.root.add(this.mark);
+    }
+    if (!this.mark) return;
+    this.mark.visible = visible;
+    this.mark.position.y = 0.5 + Math.abs(Math.sin(this.motion.time * 7)) * 0.05;
   }
 }

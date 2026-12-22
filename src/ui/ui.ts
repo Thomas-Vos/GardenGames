@@ -2,17 +2,19 @@ import type { NetworkStatus } from '../net/network';
 import type { InteractableId } from '../maps/types';
 import type { AnimalPortraits } from '../render/portraits';
 import { ANIMALS, animalName } from '../sim/animals';
+import { ROUND_ANIMALS, type RoundInfo } from '../sim/impostor';
 import { MAX_NAME_LENGTH, MIN_PLAYERS, type LobbyState } from '../sim/lobby';
 import { SENSITIVITY, type Settings } from '../settings';
 import { CODE_LENGTH } from '../net/code';
 import { el, setText } from './dom';
 
-export type PanelId = 'welcome' | 'menu' | 'sign' | 'mode' | 'animal' | 'settings' | 'started';
+export type PanelId = 'welcome' | 'menu' | 'sign' | 'mode' | 'animal' | 'settings' | 'over';
 
 export interface UiState {
   lobby: LobbyState;
   selfId: number;
   isHost: boolean;
+  round: RoundInfo | null;
   /** De code van de tuin waar je nu in staat, of null als die er (nog) niet is. */
   code: string | null;
   status: NetworkStatus;
@@ -60,6 +62,9 @@ export class Ui {
   private readonly hint = el('p', { className: 'hint' }, 'Klik in de tuin om met de muis te sturen');
   private readonly countdown = el('div', { className: 'countdown', hidden: true });
   private readonly toasts = el('div', { className: 'toasts' });
+  /** Dekt alles af zolang iedereen in de donkere schuur staat. */
+  private readonly shed = el('div', { className: 'shed', hidden: true });
+  private readonly slow = el('p', { className: 'slow', hidden: true }, 'Au! Je bent even trager');
   private readonly labels = new Map<number, HTMLElement>();
   private readonly labelLayer = el('div', { className: 'labels' });
   private current: { id: PanelId; panel: Panel } | null = null;
@@ -74,11 +79,11 @@ export class Ui {
     root.append(
       this.labelLayer,
       el('section', { className: 'corner' }, this.codeLine, this.ownerLine, this.players),
-      this.prompt, this.hint, this.countdown, this.toasts, this.dialog,
+      this.prompt, this.hint, this.slow, this.countdown, this.shed, this.toasts, this.dialog,
     );
     this.dialog.addEventListener('cancel', (event) => {
       event.preventDefault();
-      if (this.current?.id !== 'started') this.close();
+      if (this.current?.id !== 'over') this.close();
     });
     // Toetsen in een menu mogen de duif niet besturen.
     this.dialog.addEventListener('keydown', (event) => event.stopPropagation());
@@ -111,7 +116,7 @@ export class Ui {
 
   update(state: UiState): void {
     this.state = state;
-    const { lobby } = state;
+    const { lobby, round } = state;
     setText(
       this.codeLine,
       state.code ? `Kamercode ${state.code}`
@@ -122,14 +127,25 @@ export class Ui {
     setText(this.ownerLine, `Tuin van ${hostOf(state)?.name ?? 'de host'}`);
     this.players.replaceChildren(
       ...lobby.players.map((player) =>
-        el('li', { className: player.ready ? 'ready' : '' },
+        el('li', { className: round?.out.includes(player.id) ? 'out' : player.ready && !round ? 'ready' : '' },
           el('span', {}, player.name + (player.id === state.selfId ? ' (jij)' : '')),
-          el('small', {}, player.ready ? 'klaar' : player.id === lobby.hostId ? 'host' : ''),
+          el('small', {}, round ? (round.out.includes(player.id) ? 'ligt eruit' : 'doet mee')
+            : player.ready ? 'klaar' : player.id === lobby.hostId ? 'host' : ''),
         ),
       ),
     );
     this.countdown.hidden = lobby.phase !== 'countdown';
     setText(this.countdown, String(lobby.countdown));
+    const inShed = round?.phase === 'shed';
+    if (inShed && this.shed.hidden) {
+      const kind = round.animals.find(({ id }) => id === round.bodyId)?.kind;
+      this.shed.replaceChildren(
+        el('p', {}, 'De schuur is dicht. In deze ronde ben jij:'),
+        el('strong', {}, kind ? animalName(kind) : ''),
+        el('p', {}, 'Niemand anders weet dit. Straks lopen jullie vanzelf naar buiten.'),
+      );
+    }
+    this.shed.hidden = !inShed;
     this.current?.panel.update(state);
   }
 
@@ -140,6 +156,10 @@ export class Ui {
 
   setHint(visible: boolean): void {
     this.hint.hidden = !visible;
+  }
+
+  setSlow(slow: boolean): void {
+    this.slow.hidden = !slow;
   }
 
   toast(text: string, isProblem = false): void {
@@ -179,7 +199,7 @@ export class Ui {
       case 'mode': return this.modePanel();
       case 'animal': return this.animalPanel();
       case 'settings': return this.settingsPanel();
-      case 'started': return this.startedPanel();
+      case 'over': return this.overPanel();
     }
   }
 
@@ -219,20 +239,25 @@ export class Ui {
   private menuPanel(): Panel {
     const ready = el('button', { type: 'button', onclick: () => this.actions.toggleReady() });
     const leave = el('button', { type: 'button', onclick: () => this.actions.leaveGarden() }, 'Terug naar mijn eigen tuin');
+    const stop = el('button', { type: 'button', onclick: () => { this.close(); this.actions.backToGarden(); } }, 'Stop de ronde voor iedereen');
+    const lobbyOnly = [['Kamercode', 'sign'], ['Gamemode', 'mode'], ['Dier', 'animal']] as const;
     const go = (text: string, id: PanelId) => el('button', { type: 'button', onclick: () => this.open(id) }, text);
+    const lobbyButtons = lobbyOnly.map(([text, id]) => go(text, id));
     const resume = el('button', { type: 'button', className: 'main', onclick: () => this.close() }, 'Verder spelen');
     resume.dataset.focus = '';
     const element = el('div', { className: 'menu' },
       el('h2', {}, 'Menu'),
       resume, ready,
-      go('Kamercode', 'sign'), go('Gamemode', 'mode'), go('Dier', 'animal'), go('Instellingen', 'settings'),
-      leave, controlsList(),
+      ...lobbyButtons, go('Instellingen', 'settings'),
+      stop, leave, controlsList(),
     );
     return {
       element,
       update: (state) => {
         setText(ready, selfOf(state)?.ready ? 'Toch niet klaar' : 'Ik ben klaar');
         leave.hidden = state.isHost;
+        stop.hidden = !state.isHost || !state.round;
+        for (const button of [ready, ...lobbyButtons]) button.hidden = state.round !== null;
       },
     };
   }
@@ -309,7 +334,16 @@ export class Ui {
     return {
       element: el('div', {},
         el('h2', {}, 'Gamemode'),
-        el('p', {}, 'Er zijn nog geen gamemodes. Straks kiest de host hier wat jullie gaan spelen.'),
+        el('h3', {}, 'Impostor Finder'),
+        el('ul', { className: 'rules' },
+          el('li', {}, `In een grote tuin lopen ${ROUND_ANIMALS} dieren. Sommige zijn spelers, de rest is AI.`),
+          el('li', {}, 'In de schuur word je een willekeurig dier. Alleen jij weet welk.'),
+          el('li', {}, 'Doe de AI-dieren na: loop rond, pik en kijk om je heen. Stilstaan valt op.'),
+          el('li', {}, 'Klik vlak bij een dier om het aan te vallen. Een speler ligt er dan uit.'),
+          el('li', {}, 'Was het een AI-dier? Dan achtervolgt het je 20 seconden, en een pik maakt je trager.'),
+          el('li', {}, 'De laatste speler die overblijft, wint.'),
+        ),
+        el('p', { className: 'note' }, 'Deathmatch en Free for All komen later.'),
         close,
       ),
       update: () => {},
@@ -396,21 +430,27 @@ export class Ui {
     return { element: form, update: () => {} };
   }
 
-  private startedPanel(): Panel {
+  private overPanel(): Panel {
+    const title = el('h2');
     const list = el('ul', { className: 'players' });
     const back = el('button', { type: 'button', className: 'main', onclick: () => this.actions.backToGarden() }, 'Iedereen terug naar de tuin');
     const leave = el('button', { type: 'button', onclick: () => this.actions.leaveGarden() }, 'Terug naar mijn eigen tuin');
-    const wait = el('p', { className: 'note' }, 'De host brengt jullie terug naar de tuin.');
+    const wait = el('p', { className: 'note' }, 'De host brengt jullie zo terug naar de tuin.');
     return {
-      element: el('div', {},
-        el('h2', {}, 'De lobby werkt!'),
-        el('p', {}, 'Hier begint straks het spel. Deze spelers doen mee:'),
-        list, back, wait, leave,
-      ),
+      element: el('div', {}, title, el('p', {}, 'Dit waren de spelers:'), list, back, wait, leave),
       update: (state) => {
-        list.replaceChildren(...state.lobby.players.map((p) => el('li', {}, el('span', {}, p.name))));
         back.hidden = !state.isHost;
         wait.hidden = leave.hidden = state.isHost;
+        const { round, lobby } = state;
+        if (!round) return;
+        const name = (id: number) => lobby.players.find((p) => p.id === id)?.name ?? 'Vertrokken speler';
+        setText(title, round.winner === null ? 'Niemand wint' : round.winner === state.selfId ? 'Jij wint!' : `${name(round.winner)} wint!`);
+        list.replaceChildren(...round.reveal.map(({ player, body }) => {
+          const kind = round.animals.find(({ id }) => id === body)?.kind;
+          return el('li', { className: player === round.winner ? 'ready' : '' },
+            el('span', {}, name(player) + (player === state.selfId ? ' (jij)' : '')),
+            el('small', {}, kind ? animalName(kind) : ''));
+        }));
       },
     };
   }
@@ -425,7 +465,7 @@ function controlsList(): HTMLElement {
     row(['Muis'], 'sturen'),
     row(['Rechtermuisknop'], 'rondkijken'),
     row(['Spatie'], 'springen'),
-    row(['E'], 'pikken en gebruiken'),
+    row(['Klik', 'E'], 'pikken en gebruiken'),
     row(['Q'], 'andere schouder'),
     row(['Esc'], 'menu'),
   );

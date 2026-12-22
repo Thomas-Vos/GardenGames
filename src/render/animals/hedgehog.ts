@@ -115,7 +115,7 @@ export class HedgehogModel extends AnimalModel {
     }
   }
 
-  protected animate({ air, jump, peck, walking, distance }: Readonly<Motion>): void {
+  protected animate({ air, jump, peck, attack, walking, distance }: Readonly<Motion>): void {
     // Snelle kleine pasjes, met een waggelend lijf.
     const stride = distance * 15;
     const swing = Math.sin(stride) * walking;
@@ -123,7 +123,9 @@ export class HedgehogModel extends AnimalModel {
     this.legs.forEach((leg, i) => (leg.rotation.x = (i === 0 || i === 3 ? swing : -swing) * 0.75 + stretch * 0.5));
     this.body.position.y = Math.abs(Math.cos(stride)) * 0.008 * walking;
     this.body.rotation.z = swing * 0.05;
-    this.body.rotation.x = stretch * 0.25 - peck * 0.06;
+    // Een aanval: kop omlaag en met de stekels vooruit.
+    this.body.rotation.x = stretch * 0.25 - peck * 0.06 - attack * 0.55;
+    this.body.position.y += attack * 0.07;
     this.head.rotation.x = -peck * 0.6 + Math.sin(stride * 0.5) * 0.06 * walking;
     this.head.position.z = NECK.z - peck * 0.018;
   }

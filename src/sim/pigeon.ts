@@ -8,6 +8,9 @@ export const PIGEON_RADIUS = 0.16;
 /** Van poten tot kruin. */
 export const PIGEON_HEIGHT = 0.4;
 export const PECK_TIME = 0.4;
+/** Zo lang ben je trager na een pik van een boos dier, en hoeveel van je snelheid er dan over is. */
+export const SLOW_TIME = 5;
+const SLOW_PACE = 0.75;
 export const GRAVITY = 9.5;
 /** Net hoog genoeg voor het bankje. De tafel haal je alleen via een lantaarn. */
 export const JUMP_HEIGHT = 0.68;
@@ -48,6 +51,8 @@ export interface PigeonState {
   peckLeft: number;
   /** Aantal keer gepikt. Zo mist niemand een pik, ook niet bij een haperende verbinding. */
   pecks: number;
+  /** Seconden dat het dier nog trager is. */
+  slowLeft: number;
 }
 
 export const NO_INPUT: PigeonInput = { moveX: 0, moveZ: 0, yaw: 0, peck: false, jump: false, sprint: false };
@@ -74,7 +79,8 @@ export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap)
     moveZ /= length;
   }
 
-  const pace = input.sprint ? RUN_SPEED : WALK_SPEED;
+  const slowLeft = Math.max(0, state.slowLeft - STEP);
+  const pace = (input.sprint ? RUN_SPEED : WALK_SPEED) * (slowLeft > 0 ? SLOW_PACE : 1);
   const maxChange = ACCELERATION * STEP;
   const dvx = moveX * pace - state.vx;
   const dvz = moveZ * pace - state.vz;
@@ -113,7 +119,7 @@ export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap)
     vy = 0;
   }
 
-  return { x, z, y, yaw, vx, vz, vy, peckLeft, pecks };
+  return { x, z, y, yaw, vx, vz, vy, peckLeft, pecks, slowLeft };
 }
 
 export function spawnPigeon(map: GameMap, index: number): PigeonState {
@@ -131,6 +137,7 @@ export function spawnPigeon(map: GameMap, index: number): PigeonState {
     vy: 0,
     peckLeft: 0,
     pecks: 0,
+    slowLeft: 0,
   };
 }
 

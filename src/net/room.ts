@@ -1,6 +1,9 @@
 import type { AnimalKind } from '../sim/animals';
+import type { GameMap } from '../maps/types';
+import type { RoundInfo } from '../sim/impostor';
 import type { LobbyState } from '../sim/lobby';
 import { wrapAngle, type PigeonInput, type PigeonState } from '../sim/pigeon';
+import { FINE, type Condition } from './protocol';
 
 /** Een verbinding met één andere browser. De rooms weten niet dat dit PeerJS is. */
 export interface Channel {
@@ -11,7 +14,7 @@ export interface Channel {
   onClose: (() => void) | null;
 }
 
-export interface Pose {
+export interface Pose extends Condition {
   id: number;
   x: number;
   z: number;
@@ -20,13 +23,22 @@ export interface Pose {
   /** Negatief als de duif achteruit loopt. */
   speed: number;
   pecks: number;
+  /** Trager door een pik van een boos dier. */
+  slow: boolean;
 }
 
 /** De tuin waar je nu in staat: die van jezelf of die van een ander. */
 export interface Room {
   readonly isHost: boolean;
+  /** Jouw nummer in de lobby. */
   readonly selfId: number;
+  /** Het dier dat jij bent. In de tuin is dat hetzelfde nummer, in een ronde niet. */
+  readonly bodyId: number;
   readonly lobby: LobbyState;
+  /** De ronde die bezig is, of null als je in de tuin bent. */
+  readonly round: RoundInfo | null;
+  /** Waar je nu rondloopt: de tuin of de map van de ronde. */
+  readonly map: GameMap;
   /** Eén vaste stap van het spel. `now` is in seconden. */
   step(input: PigeonInput, now: number): void;
   /** Waar elke duif getekend moet worden. `alpha` is hoe ver we tussen twee stappen zitten. */
@@ -35,6 +47,8 @@ export interface Room {
   setName(name: string): void;
   /** Verander in een ander dier. Iedereen in de tuin ziet dat. */
   setAnimal(animal: AnimalKind): void;
+  /** Stopt de ronde en brengt iedereen terug naar de tuin. Alleen de host kan dat. */
+  backToGarden(): void;
   /** Sluit de tuin of verlaat hem. */
   leave(): void;
 }
@@ -46,11 +60,15 @@ export const STEPS_PER_UPDATE = 2;
 /** Anderen tekenen we iets later, zodat haperingen in het netwerk niet opvallen. */
 const DRAW_DELAY = 0.13;
 
-export function toPose(id: number, state: PigeonState): Pose {
-  const { x, y, z, yaw, vx, vz, pecks } = state;
+/** Of je je dier nu zelf bestuurt. In de tuin altijd, in een ronde alleen zolang je meedoet. */
+export const isControlling = (round: RoundInfo | null, selfId: number): boolean =>
+  !round || (round.phase === 'playing' && !round.out.includes(selfId));
+
+export function toPose(id: number, state: PigeonState, { attacks, angry, dead }: Condition = FINE): Pose {
+  const { x, y, z, yaw, vx, vz, pecks, slowLeft } = state;
   const speed = Math.hypot(vx, vz);
   const forward = -Math.sin(yaw) * vx - Math.cos(yaw) * vz;
-  return { id, x, y, z, yaw, speed: forward < -0.3 * speed ? -speed : speed, pecks };
+  return { id, x, y, z, yaw, speed: forward < -0.3 * speed ? -speed : speed, pecks, slow: slowLeft > 0, attacks, angry, dead };
 }
 
 export function blendPose(from: Pose, to: Pose, t: number): Pose {
@@ -62,6 +80,10 @@ export function blendPose(from: Pose, to: Pose, t: number): Pose {
     yaw: from.yaw + wrapAngle(to.yaw - from.yaw) * t,
     speed: from.speed + (to.speed - from.speed) * t,
     pecks: from.pecks,
+    slow: from.slow,
+    attacks: from.attacks,
+    angry: from.angry,
+    dead: from.dead,
   };
 }
 
@@ -72,6 +94,11 @@ export class PoseBuffer {
   push(time: number, poses: Pose[]): void {
     this.snapshots.push({ time, poses: new Map(poses.map((pose) => [pose.id, pose])) });
     if (this.snapshots.length > 30) this.snapshots.shift();
+  }
+
+  /** Voor een andere map: oude plekken tellen niet meer. */
+  clear(): void {
+    this.snapshots.length = 0;
   }
 
   sample(now: number): Pose[] {

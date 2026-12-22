@@ -1,5 +1,7 @@
+import { orchard } from '../maps/orchard';
 import type { GameMap } from '../maps/types';
 import type { AnimalKind } from '../sim/animals';
+import { ImpostorRound, type RoundInfo } from '../sim/impostor';
 import { Lobby, type LobbyState } from '../sim/lobby';
 import { STEP, spawnPigeon, stepPigeon, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import { PROTOCOL_VERSION, packPigeon, parseClientMessage, type ClientMessage, type HostMessage, type HostReason } from './protocol';
@@ -29,7 +31,10 @@ export class HostRoom implements Room {
   readonly isHost = true;
   readonly selfId = HOST_ID;
   lobby: LobbyState;
+  round: RoundInfo | null = null;
 
+  private game: ImpostorRound | null = null;
+  private sentVersion = -1;
   private readonly rules: Lobby;
   private readonly guests = new Map<number, Guest>();
   private readonly waiting = new Map<Channel, number>();
@@ -41,10 +46,18 @@ export class HostRoom implements Room {
   private now = 0;
   private open = true;
 
-  constructor(private readonly map: GameMap, name: string, animal?: AnimalKind) {
+  constructor(private readonly garden: GameMap, name: string, animal?: AnimalKind) {
     this.rules = new Lobby(HOST_ID, name, animal);
     this.lobby = this.rules.state();
-    this.previous = this.current = spawnPigeon(map, HOST_ID);
+    this.previous = this.current = spawnPigeon(garden, HOST_ID);
+  }
+
+  get map(): GameMap {
+    return this.game?.map ?? this.garden;
+  }
+
+  get bodyId(): number {
+    return this.game?.bodyOf(HOST_ID)?.id ?? HOST_ID;
   }
 
   /** Iemand klopt aan. Die hoort pas bij de tuin na een geldig `join`-bericht. */
@@ -66,7 +79,8 @@ export class HostRoom implements Room {
   step(input: PigeonInput, now: number): void {
     this.now = now;
     this.previous = this.current;
-    this.current = stepPigeon(this.current, input, this.map);
+    if (this.game) this.game.control(HOST_ID, input);
+    else this.current = stepPigeon(this.current, input, this.garden);
 
     for (const [id, guest] of [...this.guests]) {
       if (now - guest.lastHeard > SILENCE_LIMIT) {
@@ -79,7 +93,8 @@ export class HostRoom implements Room {
         const next = guest.queue.shift();
         if (!next) break;
         guest.credit -= 1;
-        guest.state = stepPigeon(guest.state, next.input, this.map);
+        if (this.game) this.game.control(id, next.input);
+        else guest.state = stepPigeon(guest.state, next.input, this.garden);
         guest.ack = next.seq;
       }
     }
@@ -89,12 +104,22 @@ export class HostRoom implements Room {
       channel.close();
     }
 
-    if (this.rules.tick(STEP)) this.publishLobby();
+    if (this.game) {
+      this.game.tick();
+      this.current = this.game.bodyOf(HOST_ID)!.state;
+      this.publishRound();
+    }
+    if (this.rules.tick(STEP)) {
+      this.publishLobby();
+      if (this.rules.hasStarted && !this.game) this.startRound();
+    }
     if (++this.steps % STEPS_PER_UPDATE === 0) this.publishPositions();
   }
 
   poses(now: number, alpha: number): Pose[] {
-    const self = blendPose(toPose(HOST_ID, this.previous), toPose(HOST_ID, this.current), alpha);
+    const { bodyId } = this;
+    const condition = this.game?.bodyOf(HOST_ID) ?? undefined;
+    const self = blendPose(toPose(bodyId, this.previous, condition), toPose(bodyId, this.current, condition), alpha);
     self.pecks = this.current.pecks;
     return [self, ...this.buffer.sample(now)];
   }
@@ -114,10 +139,14 @@ export class HostRoom implements Room {
     this.publishLobby();
   }
 
-  /** Na het testscherm: iedereen terug naar de tuin. */
   backToGarden(): void {
+    this.game = this.round = null;
+    this.previous = this.current = spawnPigeon(this.garden, HOST_ID);
+    for (const [id, guest] of this.guests) guest.state = spawnPigeon(this.garden, id);
+    this.buffer.clear();
     this.rules.reset();
     this.publishLobby();
+    this.publishPositions();
   }
 
   leave(): void {
@@ -131,7 +160,7 @@ export class HostRoom implements Room {
 
   private admit(channel: Channel, name: string, animal: AnimalKind): void {
     const id = this.nextId++;
-    const guest: Guest = { channel, state: spawnPigeon(this.map, id), queue: [], ack: 0, credit: 0, lastHeard: this.now };
+    const guest: Guest = { channel, state: spawnPigeon(this.garden, id), queue: [], ack: 0, credit: 0, lastHeard: this.now };
     this.guests.set(id, guest);
     channel.onClose = () => this.dismiss(id);
     channel.onMessage = (data) => {
@@ -171,8 +200,10 @@ export class HostRoom implements Room {
 
   private dismiss(id: number): void {
     if (!this.guests.delete(id)) return;
+    this.game?.leave(id);
     this.rules.remove(id);
     this.publishLobby();
+    this.publishRound();
     this.publishPositions();
   }
 
@@ -181,8 +212,32 @@ export class HostRoom implements Room {
     for (const { channel } of this.guests.values()) send(channel, { type: 'lobby', lobby: this.lobby });
   }
 
+  private startRound(): void {
+    this.game = new ImpostorRound(orchard, this.lobby.players.map(({ id }) => id));
+    this.sentVersion = -1;
+    this.previous = this.current = this.game.bodyOf(HOST_ID)!.state;
+    this.buffer.clear();
+    this.publishRound();
+    this.publishPositions();
+  }
+
+  /** Vertelt elke speler alleen wat die mag weten. */
+  private publishRound(): void {
+    if (!this.game || this.game.version === this.sentVersion) return;
+    this.sentVersion = this.game.version;
+    this.round = this.game.info(HOST_ID);
+    for (const [id, { channel }] of this.guests) send(channel, { type: 'round', round: this.game.info(id) });
+  }
+
   private publishPositions(): void {
     const guests = [...this.guests];
+    if (this.game) {
+      const { bodies } = this.game;
+      this.buffer.push(this.now, bodies.filter(({ id }) => id !== this.bodyId).map((body) => toPose(body.id, body.state, body)));
+      const pigeons = bodies.map((body) => packPigeon(body.id, body.state, body));
+      for (const [, guest] of guests) send(guest.channel, { type: 'positions', ack: guest.ack, pigeons });
+      return;
+    }
     this.buffer.push(this.now, guests.map(([id, guest]) => toPose(id, guest.state)));
     if (guests.length === 0) return;
     const pigeons = [packPigeon(HOST_ID, this.current), ...guests.map(([id, guest]) => packPigeon(id, guest.state))];

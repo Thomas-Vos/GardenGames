@@ -44,6 +44,29 @@ export class Sounds {
     this.tone(260, 620, 0.3, 0.1, 'triangle', 0.1);
   }
 
+  /** Een aanval die raak is. */
+  hit(): void {
+    this.noise(0.07, 1100, 0.4);
+    this.tone(210, 90, 0.12, 0.2, 'square');
+  }
+
+  /** Een dier dat boos wordt. */
+  angry(): void {
+    for (let i = 0; i < 3; i++) this.tone(420 + i * 60, 260, 0.09, 0.16, 'sawtooth', i * 0.1);
+  }
+
+  /** Een speler ligt eruit. */
+  fall(): void {
+    this.tone(480, 120, 0.55, 0.18, 'triangle');
+    setTimeout(() => this.noise(0.12, 260, 0.4), 480);
+  }
+
+  /** De schuurdeur gaat open. */
+  door(): void {
+    this.tone(150, 230, 0.5, 0.09, 'sawtooth');
+    this.noise(0.25, 380, 0.2);
+  }
+
   land(): void {
     this.noise(0.05, 420, 0.2);
   }

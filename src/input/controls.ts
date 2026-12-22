@@ -40,7 +40,9 @@ export class Controls {
       // Op een Mac is Ctrl met een klik hetzelfde als de rechtermuisknop.
       if (event.button === RIGHT_BUTTON || (event.button === LEFT_BUTTON && event.ctrlKey)) this.look.start();
       this.dragging = true;
+      // De eerste klik pakt alleen de muis vast.
       if (!this.locked) this.lock();
+      else if (event.button === LEFT_BUTTON && !event.ctrlKey) this.onPeck();
     });
     window.addEventListener('mouseup', (event) => {
       if (event.button === RIGHT_BUTTON || event.ctrlKey || event.buttons === 0) this.look.stop();

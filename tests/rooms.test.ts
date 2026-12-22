@@ -173,6 +173,85 @@ describe('samen in een tuin', () => {
   });
 });
 
+describe('ronde Impostor Finder', () => {
+  async function started() {
+    const host = new HostRoom(garden, 'Thomas', 'frog');
+    const { guest, hostSide } = await visit(host, 'Sander');
+    host.setReady(true);
+    guest.setReady(true);
+    run(5.5, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    return { host, guest, hostSide };
+  }
+  const own = (room: HostRoom | GuestRoom) => room.poses(FakeChannel.time, 1).find((p) => p.id === room.bodyId)!;
+
+  it('zet iedereen in de schuur, met elk een eigen geheim dier', async () => {
+    const { host, guest } = await started();
+    for (const room of [host, guest]) {
+      expect(room.round!.phase).toBe('shed');
+      expect(room.map.id).toBe('orchard');
+      expect(room.poses(FakeChannel.time, 1)).toHaveLength(15);
+      expect(room.round!.reveal).toEqual([]);
+    }
+    expect(host.bodyId).not.toBe(guest.bodyId);
+    expect(host.round!.animals).toEqual(guest.round!.animals);
+  });
+
+  it('verraadt in geen enkel bericht wie een mens is', async () => {
+    const { host, guest, hostSide } = await started();
+    const sent: { type: string; pigeons?: object[] }[] = [];
+    const send = hostSide.send.bind(hostSide);
+    hostSide.send = (message) => { sent.push(message as never); send(message); };
+    run(18, [[host, NO_INPUT], [guest, { ...NO_INPUT, moveX: 0.5 }]]);
+    const positions = sent.filter((m) => m.type === 'positions');
+    expect(positions.length).toBeGreaterThan(100);
+    for (const { pigeons } of positions) expect(new Set(pigeons!.map((p) => Object.keys(p).join())).size).toBe(1);
+    const rounds = sent.filter((m) => m.type === 'round');
+    expect(rounds.length).toBeGreaterThan(0);
+    // Het nummer van het dier van de host komt alleen in de lijst van alle dieren voor.
+    for (const message of rounds) expect(JSON.stringify(message).split(String(host.bodyId))).toHaveLength(2);
+  });
+
+  it('geeft na de schuur de besturing, op beide schermen op dezelfde plek', async () => {
+    const { host, guest } = await started();
+    FakeChannel.delay = 0.1;
+    run(17, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    expect(guest.round!.phase).toBe('playing');
+    const before = own(guest);
+    run(0.8, [[host, NO_INPUT], [guest, { ...NO_INPUT, moveX: -Math.sign(before.x || 1) }]]);
+    run(1, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    const after = own(guest);
+    expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(0.3);
+    const onHost = host.poses(FakeChannel.time, 1).find((p) => p.id === guest.bodyId)!;
+    expect(onHost.x).toBeCloseTo(after.x, 2);
+    expect(onHost.z).toBeCloseTo(after.z, 2);
+  });
+
+  it('eindigt als de ander weggaat, en brengt je daarna terug naar de tuin', async () => {
+    const { host, guest } = await started();
+    const { bodyId } = guest;
+    guest.leave();
+    run(0.2, [[host, NO_INPUT]]);
+    expect(host.round).toMatchObject({ phase: 'over', winner: 0 });
+    expect(host.round!.reveal).toContainEqual({ player: 1, body: bodyId });
+    host.backToGarden();
+    expect(host.round).toBeNull();
+    expect(host.bodyId).toBe(host.selfId);
+    expect(host.map.id).toBe('garden');
+    expect(host.poses(FakeChannel.time, 1)).toHaveLength(1);
+  });
+
+  it('brengt ook de gast terug in de tuin, en die kan daar weer lopen', async () => {
+    const { host, guest } = await started();
+    host.backToGarden();
+    run(0.5, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    expect(guest.round).toBeNull();
+    expect(guest.map.id).toBe('garden');
+    const { z } = own(guest);
+    run(0.5, [[host, NO_INPUT], [guest, { ...NO_INPUT, moveZ: -1 }]]);
+    expect(own(guest).z).toBeLessThan(z - 0.4);
+  });
+});
+
 describe('weggaan', () => {
   it('haalt een vertrokken gast uit de tuin', async () => {
     const host = new HostRoom(garden, 'Thomas');

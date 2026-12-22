@@ -410,7 +410,7 @@ export function buildGarden(): GardenView {
   const startBowl = bowl(layout.bowls.start, '#9c4a3b');
 
   sign.write([{ text: 'KAMERCODE', size: 0.13 }, { text: '…', size: 0.36 }]);
-  modeBowl.write([{ text: 'Gamemode', size: 0.24 }, { text: 'komt later', size: 0.16 }]);
+  modeBowl.write([{ text: 'Gamemode', size: 0.24 }, { text: 'Impostor Finder', size: 0.16 }]);
   animalBowl.write([{ text: 'Dier', size: 0.3 }, { text: 'verander jezelf', size: 0.16 }]);
   settingsBowl.write([{ text: 'Instellingen', size: 0.24 }]);
   startBowl.write([{ text: 'Start', size: 0.3 }]);

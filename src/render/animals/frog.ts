@@ -71,6 +71,11 @@ function createParts() {
     body: merge(...body),
     hind: [hindLeg(-1), hindLeg(1)] as const,
     front: [frontLeg(-1), frontLeg(1)] as const,
+    // Eén meter lang; de animatie maakt hem korter.
+    tongue: merge(
+      painted(new THREE.CylinderGeometry(0.009, 0.012, 1, 6).rotateX(-Math.PI / 2).translate(0, 0, -0.5), '#c4606a'),
+      painted(new THREE.IcosahedronGeometry(0.022, 1).scale(1, 0.8, 3).translate(0, 0, -1), '#d0707a'),
+    ),
     skin: new THREE.MeshLambertMaterial({ map: frogSkin(), vertexColors: true, flatShading: true }),
   };
 }
@@ -81,6 +86,7 @@ export class FrogModel extends AnimalModel {
   private readonly body = new THREE.Group();
   private readonly hind: THREE.Group[] = [];
   private readonly front: THREE.Group[] = [];
+  private readonly tongue: THREE.Group;
 
   constructor() {
     super(0.46, 0.5);
@@ -89,13 +95,18 @@ export class FrogModel extends AnimalModel {
     this.body.scale.setScalar(1.45);
     this.root.add(this.body);
     this.part(this.body, p.body, p.skin);
+    this.tongue = this.joint(this.body, 0, 0.082, -0.135, p.tongue, p.skin);
+    this.tongue.visible = false;
     [-1, 1].forEach((side, i) => {
       this.hind.push(this.joint(this.body, side * HIP.x, HIP.y, HIP.z, p.hind[i]!, p.skin));
       this.front.push(this.joint(this.body, side * SHOULDER.x, SHOULDER.y, SHOULDER.z, p.front[i]!, p.skin));
     });
   }
 
-  protected animate({ air, jump, peck, walking, distance }: Readonly<Motion>): void {
+  protected animate({ air, jump, peck, attack, walking, distance }: Readonly<Motion>): void {
+    // Een aanval: de tong schiet naar voren.
+    this.tongue.visible = attack > 0.02;
+    this.tongue.scale.z = Math.max(0.01, attack * 0.32);
     // Sprongen met gestrekte achterpoten.
     const hop = hopPhase(distance, 1.5);
     const lift = Math.sin(hop * Math.PI) * walking;

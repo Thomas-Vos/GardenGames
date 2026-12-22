@@ -6,6 +6,7 @@ import { groundHeight } from '../sim/pigeon';
 import { createAnimal } from './animals';
 import { runShare, type AnimalModel, type AnimalPose, type Slope } from './animals/animal';
 import { buildGarden, type GardenView } from './garden';
+import { buildOrchard, type OrchardView } from './orchard';
 import { Puff } from './puff';
 import { SKY_HORIZON, sky } from './textures';
 
@@ -33,6 +34,12 @@ interface Animal {
   swapped: boolean;
 }
 
+/** Hoe ver de zon rond het midden van een map schaduw geeft. */
+const SHADOW_AREA = {
+  garden: { left: -9, right: 9.5, top: 8, bottom: -9, near: 1, far: 28 },
+  orchard: { left: -14, right: 14, top: 12, bottom: -11, near: -6, far: 32 },
+};
+
 /** Zonder `kind` is het een duif. */
 export type AnimalView = AnimalPose & { id: number; kind?: AnimalKind };
 
@@ -47,6 +54,8 @@ export class SceneView {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.03, 90);
   private readonly animals = new Map<number, Animal>();
+  private readonly sun = new THREE.DirectionalLight('#ffebcb', 3.6);
+  private orchard: OrchardView | null = null;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private puffs: Puff[] = [];
   private distance = CAMERA_DISTANCE;
@@ -54,7 +63,7 @@ export class SceneView {
   /** Negatief is links van het dier, positief is rechts. */
   private shoulder = 0;
 
-  constructor(private readonly canvas: HTMLCanvasElement, private readonly map: GameMap) {
+  constructor(private readonly canvas: HTMLCanvasElement, private map: GameMap) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
@@ -67,20 +76,41 @@ export class SceneView {
     this.scene.fog = new THREE.Fog(SKY_HORIZON, 12, 60);
     // Weinig licht van rondom en een sterke zon: dat geeft diepe schaduwen.
     this.scene.add(new THREE.HemisphereLight('#c3d6e8', '#8a8268', 2.3));
-    const sun = new THREE.DirectionalLight('#ffebcb', 3.6);
+    const { sun } = this;
     // Van rechtsvoor, zodat het bordje aan de schutting in de zon hangt.
     sun.position.set(4.4, 9.5, 6.3);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.015;
-    Object.assign(sun.shadow.camera, { left: -9, right: 9.5, top: 8, bottom: -9, near: 1, far: 28 });
+    Object.assign(sun.shadow.camera, SHADOW_AREA.garden);
     this.scene.add(sun);
 
     this.garden = buildGarden();
     this.scene.add(this.garden.root);
     this.resize();
     window.addEventListener('resize', () => this.resize());
+  }
+
+  /** Wisselt van tuin. De grote tuin wordt pas gebouwd als hij voor het eerst nodig is. */
+  setMap(map: GameMap): void {
+    if (map.id === this.map.id) return;
+    this.map = map;
+    const inOrchard = map.id === 'orchard';
+    if (inOrchard && !this.orchard) {
+      this.orchard = buildOrchard();
+      this.scene.add(this.orchard.root);
+    }
+    if (this.orchard) this.orchard.root.visible = inOrchard;
+    this.garden.root.visible = !inOrchard;
+    const { camera } = this.sun.shadow;
+    Object.assign(camera, inOrchard ? SHADOW_AREA.orchard : SHADOW_AREA.garden);
+    camera.updateProjectionMatrix();
+    this.clearAnimals();
+  }
+
+  setShedDoor(open: boolean): void {
+    this.orchard?.setDoor(open);
   }
 
   private resize(): void {
@@ -100,6 +130,8 @@ export class SceneView {
       if (!animal) {
         animal = { kind, model: createAnimal(kind), changing: null, swapped: false };
         this.animals.set(pose.id, animal);
+        // In een ronde landt niemand: iedereen staat al in de schuur.
+        if (this.map.id === 'orchard') animal.model.settle();
         this.scene.add(animal.model.root);
       } else if (animal.kind !== kind) {
         Object.assign(animal, { kind, changing: 0, swapped: false });
@@ -217,6 +249,7 @@ export class SceneView {
   }
 
   render(dt: number): void {
+    this.orchard?.update(dt);
     this.scene.backgroundRotation.y += dt * 0.003;
     this.renderer.render(this.scene, this.camera);
   }

@@ -15,6 +15,8 @@ De eerste map is een achtertuin met een deel van het huis. Later komen er meer m
 
 Je ziet alles vanaf duifhoogte: een tuinstoel is enorm en een schutting is een muur. De camera kijkt net scheef over de schouder van je dier; je kiest zelf of dat de linker- of rechterschouder is.
 
+De tweede map is de boomgaard, een veel grotere tuin met een rode schuur, appelbomen, een ondiepe vijver, een moestuin met een vogelverschrikker, heggen, hooibalen en een picknicktafel. Hier speel je Impostor Finder.
+
 ## Grafische stijl
 Low poly 3D, maar net iets realistischer dan een tekenfilm. Dit geldt voor alles: dieren, voorwerpen en alle maps.
 
@@ -115,18 +117,23 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 | **Impostor Finder** | Iedereen is een impostor en een willekeurig dier. Je zoekt de andere spelers en valt ze van dichtbij aan. Eén leven; de regels staan hieronder | De laatste speler die overblijft |
 
 ### Impostor Finder
+- **De menigte:** er lopen altijd 15 dieren in de boomgaard, spelers meegeteld: vijf soorten, van elke soort drie. AI-dieren vullen de plekken aan. Er doen hooguit 8 spelers mee.
 - **Je dier:** in de schuur word je een willekeurig dier, met de deur dicht. Alleen jij ziet welk dier je bent. Bij de start lopen er van elk dier evenveel rond, spelers meegeteld.
-- **Niet opvallen:** de AI-dieren staan niet stil, maar lopen rond en vertonen gedrag. Dat doe je zo goed mogelijk na. Wie stilstaat of zich anders gedraagt, valt op.
-- **Aanvallen:** met de linkermuisknop, dezelfde knop als gewoon pikken. Je moet dichtbij staan. Elk dier doet het op zijn eigen manier: een duif en een kip pikken, een kikker gebruikt zijn tong en een konijn bijt.
-- **Een speler geraakt:** het dier gaat dood en valt natuurlijk neer, bijvoorbeeld op zijn rug. Dat ziet iedereen. Die speler ligt eruit.
-- **Een AI-dier geraakt:** het dier wordt boos en achtervolgt je 20 seconden. Haalt het je in, dan pikt het je en word je iets trager.
-- **Einde:** er is geen tijdslimiet. De ronde duurt tot er één speler over is.
+- **Niet opvallen:** de AI-dieren staan niet stil, maar lopen rond, pikken een paar keer, kijken om zich heen en rennen of springen soms. Dat doe je zo goed mogelijk na. Wie stilstaat of zich anders gedraagt, valt op.
+- **Aanvallen:** met de linkermuisknop, dezelfde knop als gewoon pikken. Je moet dichtbij staan. Elk dier doet het op zijn eigen manier: een duif en een kip pikken, een kikker gebruikt zijn tong, een konijn bijt en een egel stoot met zijn stekels.
+- **Een speler geraakt:** het dier gaat dood en valt natuurlijk neer, bijvoorbeeld op zijn rug. Dat ziet iedereen. Die speler ligt eruit en kijkt daarna mee met de dieren die nog leven.
+- **Een AI-dier geraakt:** het dier wordt boos, krijgt een rood uitroepteken boven zijn kop en achtervolgt je 20 seconden. Haalt het je in, dan pikt het je en ben je 5 seconden een kwart trager.
+- **Einde:** er is geen tijdslimiet. De ronde duurt tot er één speler over is. Daarna zie je wie welk dier was.
 
 ## Ideeën die nog open zijn
 Deze ideeën worden nu nog niet gemaakt. De code houdt er wel rekening mee, zodat ze later makkelijk toe te voegen zijn.
 
 - **Huis:** een woonkamer naast de keuken, met een kattenluik als tweede ingang. Binnen zijn meer schuilplekken maar minder duiven, dus val je sneller op.
 - **Extra's in de tuin:** moestuin, vijver of boom.
-- **Impostor Finder:** hoe valt een egel aan? Hoeveel trager word je van een boos dier, en hoe lang? Welk gedrag vertonen de AI-dieren? Wat doet een speler die eruit ligt?
 - **Rondes:** hoe lang duurt een ronde Deathmatch?
 - **Weinig spelers:** vullen AI-agenten de ronde aan?
+- **Gamemodes:**
+  - **Hide & seek:** de spelers verstoppen zich en een zoeker probeert ze te vinden.
+  - **Tikkertje:** één speler is de tikker en probeert de anderen te tikken; wie getikt wordt, is de nieuwe tikker.
+  - **Red light, green light:** bij groen licht loop je naar de finish, bij rood licht sta je stil; wie dan nog beweegt, is af.
+  - **Race met RC-auto's:** je racet met RC-auto's over een baan van A naar B.

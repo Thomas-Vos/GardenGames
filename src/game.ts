@@ -1,6 +1,7 @@
 import { Sounds } from './audio/sounds';
 import { Controls } from './input/controls';
 import type { GameMap, InteractableId } from './maps/types';
+import { isControlling } from './net/room';
 import { parseCode } from './net/code';
 import { GuestRoom, JoinError, type JoinProblem } from './net/guestRoom';
 import { HostRoom, refuse } from './net/hostRoom';
@@ -11,9 +12,10 @@ import { animalPortraits } from './render/portraits';
 import { SceneView } from './render/scene';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { DEFAULT_ANIMAL, isBird, type AnimalKind } from './sim/animals';
+import type { RoundInfo } from './sim/impostor';
 import { nearestInteractable } from './sim/interact';
 import { cleanName, type LobbyState } from './sim/lobby';
-import { STEP, groundHeight } from './sim/pigeon';
+import { STEP, groundHeight, wrapAngle } from './sim/pigeon';
 import { startTicker } from './ticker';
 import { problems } from './ui/messages';
 import { Ui, startBowlText, type UiState } from './ui/ui';
@@ -23,6 +25,8 @@ const STEP_MS = STEP * 1000;
 const STRIDE = 0.28;
 /** Zoveel stappen onthoudt het spel een sprong die je net vóór het landen indrukt. */
 const JUMP_MEMORY = 4;
+/** Verder weg dan dit hoor je andere dieren in een ronde niet. */
+const HEARING = 4.5;
 
 /** Verbindt de tuin, de besturing, het netwerk en de menu's met elkaar. */
 export class Game {
@@ -34,6 +38,9 @@ export class Game {
   private readonly settings: Settings;
   private room: Room;
   private lastLobby: LobbyState;
+  private lastRound: RoundInfo | null = null;
+  /** Het dier dat je volgt als je eruit ligt. */
+  private watching: number | null = null;
   /** De code waarmee je op bezoek bent. Zo kun jij ook vrienden uitnodigen. */
   private visitCode: string | null = null;
   private joining = false;
@@ -44,22 +51,24 @@ export class Game {
   private walked = 0;
   private lastPose: Pose | null = null;
   private readonly otherPecks = new Map<number, number>();
+  private readonly otherAttacks = new Map<number, number>();
+  private readonly angry = new Set<number>();
   private readonly flying = new Map<number, boolean>();
 
-  constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, private readonly map: GameMap) {
+  constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, private readonly garden: GameMap) {
     const { settings, isNew } = loadSettings();
     this.settings = settings;
-    this.view = new SceneView(canvas, map);
+    this.view = new SceneView(canvas, garden);
     this.controls = new Controls(canvas);
-    this.controls.look.face(map.spawn.yaw);
-    this.room = new HostRoom(map, settings.name, settings.animal);
+    this.controls.look.face(garden.spawn.yaw);
+    this.room = new HostRoom(garden, settings.name, settings.animal);
     this.lastLobby = this.room.lobby;
 
     this.ui = new Ui(uiRoot, this.uiState(), {
       join: (code) => this.join(code),
       leaveGarden: () => this.goHome(),
       toggleReady: () => this.toggleReady(),
-      backToGarden: () => this.room instanceof HostRoom && this.room.backToGarden(),
+      backToGarden: () => this.room.backToGarden(),
       changeSettings: (change) => this.changeSettings(change),
       animalPortraits,
       panelChanged: (open) => {
@@ -111,6 +120,7 @@ export class Game {
       this.jumpMemory = Math.max(0, this.jumpMemory - 1);
       this.room.step(input, this.simulated / 1000);
     }
+    if (this.room.round !== this.lastRound) this.roundChanged();
     if (this.room.lobby !== this.lastLobby) this.lobbyChanged();
   }
 
@@ -132,12 +142,53 @@ export class Game {
       if (!after.players.some((p) => p.id === player.id)) this.ui.toast(`${player.name} is weggevlogen`);
     }
     if (after.phase === 'countdown' && after.countdown !== before.countdown) this.sounds.tick();
-    if (after.phase === 'started' && before.phase !== 'started') {
-      this.sounds.start();
-      this.ui.open('started');
+    this.refresh();
+  }
+
+  private roundChanged(): void {
+    const before = this.lastRound;
+    const after = (this.lastRound = this.room.round);
+    const { selfId } = this.room;
+    if (!before !== !after) this.enterMap();
+    this.view.setShedDoor(after?.phase === 'leaving');
+    if (after && after.phase !== before?.phase) {
+      if (after.phase === 'shed') this.ui.close();
+      if (after.phase === 'leaving') this.sounds.door();
+      if (after.phase === 'playing') {
+        const self = this.selfPose();
+        if (self) this.controls.look.face(self.yaw);
+        this.sounds.start();
+        this.ui.toast('Jij bestuurt nu je dier. Doe de andere dieren na!');
+      }
+    }
+    for (const player of after?.out ?? []) {
+      if (before?.out.includes(player)) continue;
+      const name = this.lastLobby.players.find((p) => p.id === player)?.name;
+      if (player === selfId) this.ui.toast(after?.phase === 'over' ? 'Je ligt eruit.' : 'Je ligt eruit. Je kijkt nu mee; klik om een ander dier te volgen.');
+      else if (name) this.ui.toast(`${name} ligt eruit`);
+      this.sounds.fall();
     }
     this.refresh();
-    if (after.phase !== 'started' && this.ui.openPanel === 'started') this.ui.close();
+    if (after?.phase === 'over' && before?.phase !== 'over') this.ui.open('over');
+    if (!after && this.ui.openPanel === 'over') this.ui.close();
+  }
+
+  /** Een andere tuin: alles wat bij de vorige hoorde telt niet meer. */
+  private enterMap(): void {
+    const { map } = this.room;
+    this.watching = null;
+    this.lastPose = null;
+    this.otherPecks.clear();
+    this.otherAttacks.clear();
+    this.angry.clear();
+    this.flying.clear();
+    this.view.setMap(map);
+    this.view.clearAnimals();
+    this.controls.look.face(map.spawn.yaw);
+  }
+
+  private selfPose(): Pose | undefined {
+    return this.room.poses(performance.now() / 1000, 1).find((pose) => pose.id === this.room.bodyId);
   }
 
   // --- Beeld ---
@@ -148,29 +199,35 @@ export class Game {
     const clock = performance.now();
     const alpha = Math.min(1, Math.max(0, (clock - this.simulated) / STEP_MS));
     const poses = this.room.poses(clock / 1000, alpha);
-    const self = poses.find((pose) => pose.id === this.room.selfId);
+    const self = poses.find((pose) => pose.id === (this.watching ?? this.room.bodyId));
     if (!self) return;
 
     this.view.updateAnimals(poses.map((pose) => ({ ...pose, kind: this.kindOf(pose.id) })), dt);
     const { look } = this.controls;
+    const { round, selfId } = this.room;
+    // Zolang je dier vanzelf loopt, kijkt de camera met hem mee.
+    if (round?.phase === 'shed' || round?.phase === 'leaving') look.face(look.heading + wrapAngle(self.yaw - look.heading) * Math.min(1, dt * 4));
     look.update(dt);
     this.view.updateCamera(self.x, self.y, self.z, look.cameraYaw, look.cameraPitch, this.settings.shoulder === 'left' ? -1 : 1, dt);
     this.view.updateFieldOfView(self.speed, dt);
     this.view.render(dt);
 
     const labels = new Map<number, { x: number; y: number }>();
-    for (const { id } of poses) {
+    // In een ronde hangt er nergens een naam, anders is het geheim weg.
+    for (const { id } of round ? [] : poses) {
       const point = id === self.id ? null : this.view.labelPoint(id);
       if (point) labels.set(id, point);
     }
     this.ui.updateLabels(labels);
 
     this.ui.setPrompt(this.nearby(self));
-    this.ui.setHint(!this.controls.locked && !this.ui.openPanel);
+    this.ui.setHint(!this.controls.locked && !this.ui.openPanel && round?.phase !== 'shed');
+    this.ui.setSlow(isControlling(round, selfId) && self.slow);
     this.playMovement(self, poses);
   }
 
   private playMovement(self: Pose, poses: Pose[]): void {
+    const near = (pose: Pose) => !this.room.round || Math.hypot(pose.x - self.x, pose.z - self.z) < HEARING;
     if (this.lastPose?.id === self.id) {
       if (!this.isFlying(self)) this.walked += Math.min(0.1, Math.hypot(self.x - this.lastPose.x, self.z - this.lastPose.z));
       if (this.walked > STRIDE * strideScale(self.speed)) {
@@ -180,37 +237,54 @@ export class Game {
     }
     this.lastPose = self;
     for (const pose of poses) {
-      const { id, pecks } = pose;
+      const { id, pecks, attacks, angry } = pose;
+      const audible = near(pose);
+      if (attacks > (this.otherAttacks.get(id) ?? attacks) && audible) this.sounds.hit();
+      this.otherAttacks.set(id, attacks);
+      if (angry && !this.angry.has(id)) {
+        this.angry.add(id);
+        if (audible) this.sounds.angry();
+      } else if (!angry) this.angry.delete(id);
       const flying = this.isFlying(pose);
       const wasFlying = this.flying.get(id) ?? flying;
-      if (flying && !wasFlying && isBird(this.kindOf(id))) this.sounds.flap();
-      if (!flying && wasFlying) this.sounds.land();
+      if (audible && flying && !wasFlying && isBird(this.kindOf(id))) this.sounds.flap();
+      if (audible && !flying && wasFlying) this.sounds.land();
       this.flying.set(id, flying);
-      if (pecks > (this.otherPecks.get(id) ?? pecks)) this.sounds.peck();
+      if (audible && pecks > (this.otherPecks.get(id) ?? pecks)) this.sounds.peck();
       this.otherPecks.set(id, pecks);
     }
   }
 
   private kindOf(id: number): AnimalKind {
-    return this.room.lobby.players.find((p) => p.id === id)?.animal ?? DEFAULT_ANIMAL;
+    const { round, lobby } = this.room;
+    if (round) return round.animals.find((animal) => animal.id === id)?.kind ?? DEFAULT_ANIMAL;
+    return lobby.players.find((p) => p.id === id)?.animal ?? DEFAULT_ANIMAL;
   }
 
   private isFlying(pose: Pose): boolean {
-    return pose.y - groundHeight(pose.x, pose.z, pose.y, this.map) > 0.03;
+    return pose.y - groundHeight(pose.x, pose.z, pose.y, this.room.map) > 0.03;
   }
 
   // --- Acties van de speler ---
 
   private nearby(self: Pose): InteractableId | null {
-    return nearestInteractable(this.map, self.x, self.z)?.id ?? null;
+    return nearestInteractable(this.room.map, self.x, self.z)?.id ?? null;
   }
 
   private usePeck(): void {
+    const { round, selfId } = this.room;
+    if (round && round.phase !== 'shed' && round.phase !== 'leaving' && !isControlling(round, selfId)) return this.watchNext();
     this.peck = true;
-    const self = this.room.poses(performance.now() / 1000, 1).find((pose) => pose.id === this.room.selfId);
+    const self = this.selfPose();
     const near = self ? this.nearby(self) : null;
     if (near === 'start') this.toggleReady();
     else if (near) this.ui.open(near);
+  }
+
+  /** Wie eruit ligt, kijkt steeds met een ander levend dier mee. */
+  private watchNext(): void {
+    const alive = this.room.poses(performance.now() / 1000, 1).filter((pose) => !pose.dead).map(({ id }) => id).sort((a, b) => a - b);
+    this.watching = alive.find((id) => id > (this.watching ?? -1)) ?? alive[0] ?? null;
   }
 
   private toggleReady(): void {
@@ -225,7 +299,7 @@ export class Game {
     this.joining = true;
     try {
       const channel = await this.network.connect(code);
-      const room = await GuestRoom.join(channel, this.map, this.settings.name, this.settings.animal);
+      const room = await GuestRoom.join(channel, this.garden, this.settings.name, this.settings.animal);
       room.onEnd = (reason) => {
         if (this.room === room) this.goHome(reason);
       };
@@ -244,7 +318,7 @@ export class Game {
   }
 
   private goHome(problem?: JoinProblem): void {
-    this.moveTo(new HostRoom(this.map, this.settings.name, this.settings.animal));
+    this.moveTo(new HostRoom(this.garden, this.settings.name, this.settings.animal));
     if (problem) this.ui.toast(problems[problem], true);
     this.ui.close();
   }
@@ -254,10 +328,8 @@ export class Game {
     this.room = room;
     this.visitCode = visitCode;
     this.lastLobby = room.lobby;
-    this.otherPecks.clear();
-    this.flying.clear();
-    this.controls.look.face(this.map.spawn.yaw);
-    this.view.clearAnimals();
+    this.lastRound = room.round;
+    this.enterMap();
     this.refresh();
     this.sounds.coo();
   }
@@ -282,11 +354,11 @@ export class Game {
   // --- Teksten bijwerken ---
 
   private uiState(): UiState {
-    const { lobby, selfId, isHost } = this.room;
+    const { lobby, selfId, isHost, round } = this.room;
     const { status } = this.network;
     const ownCode = status === 'online' ? this.network.code : null;
     const code = isHost ? ownCode : this.visitCode;
-    return { lobby, selfId, isHost, code, status, settings: this.settings };
+    return { lobby, selfId, isHost, round, code, status, settings: this.settings };
   }
 
   private refresh(): void {

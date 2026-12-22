@@ -1,9 +1,11 @@
+import { orchard } from '../maps/orchard';
 import type { GameMap } from '../maps/types';
 import { DEFAULT_ANIMAL, type AnimalKind } from '../sim/animals';
+import type { RoundInfo } from '../sim/impostor';
 import type { LobbyState } from '../sim/lobby';
 import { stepPigeon, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import { PROTOCOL_VERSION, parseHostMessage, type ClientMessage, type HostReason, type PigeonEntry } from './protocol';
-import { PoseBuffer, SILENCE_LIMIT, blendPose, toPose, type Channel, type Pose, type Room } from './room';
+import { PoseBuffer, SILENCE_LIMIT, blendPose, isControlling, toPose, type Channel, type Pose, type Room } from './room';
 
 /** Waarom meedoen niet lukte of waarom je de tuin uit bent. */
 export type JoinProblem = HostReason | 'bad-code' | 'own-code' | 'not-found' | 'offline' | 'failed' | 'lost';
@@ -28,7 +30,11 @@ export class GuestRoom implements Room {
   /** Wordt één keer aangeroepen als de tuin wegvalt. */
   onEnd: (reason: JoinProblem) => void = () => {};
 
+  round: RoundInfo | null = null;
+
   private readonly buffer = new PoseBuffer();
+  /** Na een wissel van map of besturing geldt eerst de plek die de host geeft. */
+  private placed = true;
   private pending: { seq: number; input: PigeonInput }[] = [];
   private seq = 0;
   private previous: PigeonState;
@@ -43,7 +49,7 @@ export class GuestRoom implements Room {
 
   private constructor(
     private readonly channel: Channel,
-    private readonly map: GameMap,
+    private readonly garden: GameMap,
     readonly selfId: number,
     public lobby: LobbyState,
     start: PigeonEntry,
@@ -51,6 +57,18 @@ export class GuestRoom implements Room {
     this.previous = this.current = stripId(start);
     channel.onMessage = (data) => this.receive(data);
     channel.onClose = () => this.end('host-stopped');
+  }
+
+  get map(): GameMap {
+    return this.round ? orchard : this.garden;
+  }
+
+  get bodyId(): number {
+    return this.round?.bodyId ?? this.selfId;
+  }
+
+  private get predicts(): boolean {
+    return this.placed && isControlling(this.round, this.selfId);
   }
 
   /** Vraagt of je erin mag en wacht op de eerste gegevens van de host. */
@@ -97,7 +115,7 @@ export class GuestRoom implements Room {
     this.pending.push(entry);
     if (this.pending.length > MAX_PENDING) this.pending.shift();
     this.previous = this.current;
-    this.current = stepPigeon(this.current, input, this.map);
+    if (this.predicts) this.current = stepPigeon(this.current, input, this.map);
     this.offsetX *= 0.8;
     this.offsetZ *= 0.8;
     this.offsetY *= 0.8;
@@ -105,12 +123,16 @@ export class GuestRoom implements Room {
   }
 
   poses(now: number, alpha: number): Pose[] {
-    const self = blendPose(toPose(this.selfId, this.previous), toPose(this.selfId, this.current), alpha);
+    const others = this.buffer.sample(now);
+    if (!this.predicts) return others;
+    const { bodyId } = this;
+    const latest = others.find((pose) => pose.id === bodyId);
+    const self = blendPose(toPose(bodyId, this.previous, latest), toPose(bodyId, this.current, latest), alpha);
     self.x += this.offsetX;
     self.z += this.offsetZ;
     self.y = Math.max(this.map.terrain(self.x, self.z), self.y + this.offsetY);
     self.pecks = this.current.pecks;
-    return [self, ...this.buffer.sample(now).filter((pose) => pose.id !== this.selfId)];
+    return [self, ...others.filter((pose) => pose.id !== bodyId)];
   }
 
   setReady(ready: boolean): void {
@@ -125,6 +147,8 @@ export class GuestRoom implements Room {
     send(this.channel, { type: 'animal', animal });
   }
 
+  backToGarden(): void {}
+
   leave(): void {
     this.ended = true;
     this.channel.close();
@@ -134,7 +158,11 @@ export class GuestRoom implements Room {
     const message = parseHostMessage(data);
     if (!message || this.ended) return;
     this.heard = true;
-    if (message.type === 'lobby') this.lobby = message.lobby;
+    if (message.type === 'lobby') {
+      this.lobby = message.lobby;
+      if (this.round && message.lobby.phase !== 'started') this.changeRound(null);
+    }
+    if (message.type === 'round') this.changeRound(message.round);
     if (message.type === 'positions') this.reconcile(message.ack, message.pigeons);
     if (message.type === 'error') {
       this.channel.close();
@@ -142,13 +170,33 @@ export class GuestRoom implements Room {
     }
   }
 
+  private changeRound(round: RoundInfo | null): void {
+    const before = this.round;
+    this.round = round;
+    if (!before !== !round) this.buffer.clear();
+    if (!before !== !round || (before?.phase !== 'playing' && round?.phase === 'playing')) this.placed = false;
+  }
+
   private reconcile(ack: number, pigeons: PigeonEntry[]): void {
     if (this.now !== null) this.buffer.push(this.now, pigeons.map((p) => toPose(p.id, p)));
-    const self = pigeons.find((p) => p.id === this.selfId);
+    const self = pigeons.find((p) => p.id === this.bodyId);
     if (!self) return;
 
     this.pending = this.pending.filter((entry) => entry.seq > ack);
     let state = stripId(self);
+    if (!this.predicts) {
+      this.previous = this.current = state;
+      this.offsetX = this.offsetZ = this.offsetY = 0;
+      if (this.placed || !isControlling(this.round, this.selfId)) return;
+      // Vanaf hier loopt je dier weer meteen. Het schuift bij vanaf waar je het net nog zag.
+      this.placed = true;
+      const seen = this.now === null ? undefined : this.buffer.sample(this.now).find((pose) => pose.id === this.bodyId);
+      if (!seen) return;
+      this.offsetX = seen.x - state.x;
+      this.offsetZ = seen.z - state.z;
+      this.offsetY = seen.y - state.y;
+      return;
+    }
     for (const { input } of this.pending) state = stepPigeon(state, input, this.map);
 
     const shiftX = state.x - this.current.x;
@@ -179,6 +227,6 @@ function send(channel: Channel, message: ClientMessage): void {
   channel.send(message);
 }
 
-function stripId({ id: _id, ...state }: PigeonEntry): PigeonState {
+function stripId({ id: _id, attacks: _attacks, angry: _angry, dead: _dead, ...state }: PigeonEntry): PigeonState {
   return state;
 }

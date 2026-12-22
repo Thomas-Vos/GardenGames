@@ -1,9 +1,10 @@
 import { DEFAULT_ANIMAL, isAnimalKind, type AnimalKind } from '../sim/animals';
+import type { RoundInfo, RoundPhase } from '../sim/impostor';
 import type { LobbyPlayer, LobbyState, Phase } from '../sim/lobby';
 import type { PigeonInput, PigeonState } from '../sim/pigeon';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 9;
+export const PROTOCOL_VERSION = 10;
 
 /** Redenen die de host kan geven om je niet (meer) toe te laten. */
 export const HOST_REASONS = ['version', 'full', 'started', 'host-away', 'host-stopped'] as const;
@@ -19,11 +20,22 @@ export type ClientMessage =
 export type HostMessage =
   | { type: 'welcome'; id: number }
   | { type: 'lobby'; lobby: LobbyState }
+  /** Persoonlijk: elke speler hoort alleen welk dier hij zelf is. */
+  | { type: 'round'; round: RoundInfo }
   /** `ack` is het laatste invoernummer van de ontvanger dat de host verwerkt heeft. */
   | { type: 'positions'; ack: number; pigeons: PigeonEntry[] }
   | { type: 'error'; reason: HostReason };
 
-export interface PigeonEntry extends PigeonState {
+/** Wat er in een ronde nog meer aan een dier te zien is. */
+export interface Condition {
+  attacks: number;
+  angry: boolean;
+  dead: boolean;
+}
+
+export const FINE: Condition = { attacks: 0, angry: false, dead: false };
+
+export interface PigeonEntry extends PigeonState, Condition {
   id: number;
 }
 
@@ -73,6 +85,10 @@ export function parseHostMessage(data: unknown): HostMessage | null {
       const lobby = parseLobby(data.lobby);
       return lobby && { type: 'lobby', lobby };
     }
+    case 'round': {
+      const round = parseRound(data.round);
+      return round && { type: 'round', round };
+    }
     case 'positions': {
       if (!isCount(data.ack) || !Array.isArray(data.pigeons) || data.pigeons.length > 200) return null;
       const pigeons = data.pigeons.map(parsePigeon);
@@ -98,17 +114,37 @@ function parseLobby(data: unknown): LobbyState | null {
   return { hostId: data.hostId, countdown: data.countdown, phase: data.phase, players };
 }
 
+function parseRound(data: unknown): RoundInfo | null {
+  if (!isObject(data) || !isCount(data.bodyId)) return null;
+  const { phase, bodyId, animals, out, winner, reveal } = data;
+  if (!isOneOf<RoundPhase>(['shed', 'leaving', 'playing', 'over'], phase)) return null;
+  if (winner !== null && !isCount(winner)) return null;
+  const isList = (value: unknown): value is unknown[] => Array.isArray(value) && value.length <= 200;
+  if (!isList(animals) || !isList(out) || !isList(reveal) || !out.every(isCount)) return null;
+  const parsed: RoundInfo = { phase, bodyId, animals: [], out, winner, reveal: [] };
+  for (const animal of animals) {
+    if (!isObject(animal) || !isCount(animal.id) || !isAnimalKind(animal.kind)) return null;
+    parsed.animals.push({ id: animal.id, kind: animal.kind });
+  }
+  for (const entry of reveal) {
+    if (!isObject(entry) || !isCount(entry.player) || !isCount(entry.body)) return null;
+    parsed.reveal.push({ player: entry.player, body: entry.body });
+  }
+  return parsed;
+}
+
 function parsePigeon(data: unknown): PigeonEntry | null {
   if (!isObject(data)) return null;
-  const { id, x, z, y, yaw, vx, vz, vy, peckLeft, pecks } = data;
+  const { id, x, z, y, yaw, vx, vz, vy, peckLeft, pecks, slowLeft, attacks, angry, dead } = data;
   if (!isCount(id) || !isCount(pecks)) return null;
-  if (!isNumber(y) || !isNumber(vy)) return null;
+  if (!isNumber(y) || !isNumber(vy) || !isNumber(slowLeft) || !isCount(attacks)) return null;
+  if (typeof angry !== 'boolean' || typeof dead !== 'boolean') return null;
   if (!isNumber(x) || !isNumber(z) || !isNumber(yaw) || !isNumber(vx) || !isNumber(vz) || !isNumber(peckLeft)) return null;
-  return { id, x, z, y, yaw, vx, vz, vy, peckLeft, pecks };
+  return { id, x, z, y, yaw, vx, vz, vy, peckLeft, pecks, slowLeft, attacks, angry, dead };
 }
 
 /** Kortere getallen op de lijn. Een tiende millimeter is nauwkeurig genoeg. */
-export function packPigeon(id: number, state: PigeonState): PigeonEntry {
+export function packPigeon(id: number, state: PigeonState, { attacks, angry, dead }: Condition = FINE): PigeonEntry {
   const round = (value: number) => Math.round(value * 1e4) / 1e4;
   return {
     id,
@@ -121,5 +157,9 @@ export function packPigeon(id: number, state: PigeonState): PigeonEntry {
     vy: round(state.vy),
     peckLeft: round(state.peckLeft),
     pecks: state.pecks,
+    slowLeft: round(state.slowLeft),
+    attacks,
+    angry,
+    dead,
   };
 }
