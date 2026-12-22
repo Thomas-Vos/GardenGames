@@ -1,6 +1,7 @@
 import type { NetworkStatus } from '../net/network';
 import type { InteractableId } from '../maps/types';
-import { ANIMALS, animalName, type AnimalKind } from '../sim/animals';
+import type { AnimalPortraits } from '../render/portraits';
+import { ANIMALS, animalName } from '../sim/animals';
 import { MAX_NAME_LENGTH, MIN_PLAYERS, type LobbyState } from '../sim/lobby';
 import { SENSITIVITY, type Settings } from '../settings';
 import { CODE_LENGTH } from '../net/code';
@@ -25,14 +26,16 @@ export interface UiActions {
   toggleReady(): void;
   backToGarden(): void;
   changeSettings(change: Partial<Settings>): void;
-  /** Een plaatje van elk dier, als adres voor een `img`. */
-  animalPortraits(): ReadonlyMap<AnimalKind, string>;
+  /** Bewegende plaatjes van alle dieren. */
+  animalPortraits(): AnimalPortraits;
   panelChanged(open: boolean): void;
 }
 
 interface Panel {
   element: HTMLElement;
   update(state: UiState): void;
+  /** Wordt aangeroepen als het paneel weggaat. */
+  closed?(): void;
 }
 
 const prompts: Record<InteractableId, (state: UiState) => string> = {
@@ -87,6 +90,7 @@ export class Ui {
   }
 
   open(id: PanelId): void {
+    this.current?.panel.closed?.();
     const panel = this.build(id);
     this.current = { id, panel };
     this.dialog.replaceChildren(panel.element);
@@ -99,6 +103,7 @@ export class Ui {
 
   close(): void {
     if (!this.current) return;
+    this.current.panel.closed?.();
     this.current = null;
     this.dialog.close();
     this.actions.panelChanged(false);
@@ -317,15 +322,17 @@ export class Ui {
     const choice = el('p', { className: 'note' });
     choice.setAttribute('role', 'status');
     const showChoice = () => setText(choice, `Jouw keuze: ${animalName(chosen)}`);
-    const options = ANIMALS.map(({ kind, name }) => {
+    const tiles = new Map(ANIMALS.map(({ kind, name }) => {
       const input = el('input', {
         type: 'radio', name: 'animal', value: kind, checked: kind === chosen,
-        onchange: () => { chosen = kind; showChoice(); },
+        onchange: () => { chosen = kind; showChoice(); portraits.hop(kind); },
       });
       if (input.checked) input.dataset.focus = '';
-      return el('label', {}, input, el('img', { src: portraits.get(kind) ?? '', alt: '' }), name);
-    });
-    const group = el('div', { className: 'animals' }, ...options);
+      const picture = portraits.canvas(kind);
+      picture.setAttribute('aria-hidden', 'true');
+      return [kind, el('label', {}, input, picture, name)] as const;
+    }));
+    const group = el('div', { className: 'animals' }, ...tiles.values());
     group.setAttribute('role', 'radiogroup');
     group.setAttribute('aria-label', 'Dieren');
     const form = el('form', {
@@ -341,8 +348,13 @@ export class Ui {
       group, choice,
       el('button', { type: 'submit', className: 'main' }, 'Verander'),
     );
+    // Onder de muis draait een dier rond, en het gekozen dier blijft lopen.
+    portraits.start((kind) =>
+      tiles.get(kind)!.matches(':hover') ? 'turn' : kind === chosen ? 'walk' : 'rest',
+    );
     return {
       element: form,
+      closed: () => portraits.stop(),
       update: showChoice,
     };
   }
