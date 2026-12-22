@@ -18,6 +18,19 @@ Je ziet alles vanaf duifhoogte: een tuinstoel is enorm en een schutting is een m
 ## Grafische stijl
 Low poly 3D met grove, simpele textures. Dit geldt voor alles: duiven, voorwerpen en alle maps.
 
+## Techniek
+Het spel draait in de webbrowser. Spelers hoeven niets te installeren.
+
+| Onderdeel | Waarmee |
+|---|---|
+| Spel en lobby | TypeScript |
+| 3D-beeld | Three.js |
+| Samen online | PeerJS (peer-to-peer, zonder eigen server; de browser van de host berekent het spel) |
+| Invulvelden, zoals de kamercode | HTML en CSS |
+| Draaien en testen | Vite en Vitest |
+
+De low poly duiven en voorwerpen worden eerst zoveel mogelijk in code gemaakt. Eigen modellen, bijvoorbeeld uit Blender, kunnen later.
+
 ## De lobby
 De lobby is geen los menu: **de tuin is het menu**. Je loopt meteen als duif rond en ziet je vrienden daar ook lopen.
 
