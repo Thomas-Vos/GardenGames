@@ -57,7 +57,7 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
  C  rieten                  statafel |
  H  stoel        GRAS       lantaarns| HUIS
  U                                   | raam
- T  BORDJE     o   o   o    bloempot |
+ T  BORDJE    o  o  o  o    bloempot |
  T  met code   voerbakken            |
  I  bankje    [ blauw-wit kleed ]    |
  +-----------------------------------+

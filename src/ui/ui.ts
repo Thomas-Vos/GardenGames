@@ -1,11 +1,12 @@
 import type { NetworkStatus } from '../net/network';
 import type { InteractableId } from '../maps/types';
+import { ANIMALS, animalName, type AnimalKind } from '../sim/animals';
 import { MAX_NAME_LENGTH, MIN_PLAYERS, type LobbyState } from '../sim/lobby';
 import { SENSITIVITY, type Settings } from '../settings';
 import { CODE_LENGTH } from '../net/code';
 import { el, setText } from './dom';
 
-export type PanelId = 'welcome' | 'menu' | 'sign' | 'mode' | 'settings' | 'started';
+export type PanelId = 'welcome' | 'menu' | 'sign' | 'mode' | 'animal' | 'settings' | 'started';
 
 export interface UiState {
   lobby: LobbyState;
@@ -24,6 +25,8 @@ export interface UiActions {
   toggleReady(): void;
   backToGarden(): void;
   changeSettings(change: Partial<Settings>): void;
+  /** Een plaatje van elk dier, als adres voor een `img`. */
+  animalPortraits(): ReadonlyMap<AnimalKind, string>;
   panelChanged(open: boolean): void;
 }
 
@@ -35,6 +38,7 @@ interface Panel {
 const prompts: Record<InteractableId, (state: UiState) => string> = {
   sign: () => 'Kamercode bekijken of invullen',
   mode: () => 'Gamemode bekijken',
+  animal: () => 'Kies in het geheim je dier',
   settings: () => 'Instellingen openen',
   start: (state) => (selfOf(state)?.ready ? 'Toch niet klaar' : 'Ik ben klaar'),
 };
@@ -168,6 +172,7 @@ export class Ui {
       case 'menu': return this.menuPanel();
       case 'sign': return this.signPanel();
       case 'mode': return this.modePanel();
+      case 'animal': return this.animalPanel();
       case 'settings': return this.settingsPanel();
       case 'started': return this.startedPanel();
     }
@@ -215,7 +220,7 @@ export class Ui {
     const element = el('div', { className: 'menu' },
       el('h2', {}, 'Menu'),
       resume, ready,
-      go('Kamercode', 'sign'), go('Gamemode', 'mode'), go('Instellingen', 'settings'),
+      go('Kamercode', 'sign'), go('Gamemode', 'mode'), go('Dier', 'animal'), go('Instellingen', 'settings'),
       leave, controlsList(),
     );
     return {
@@ -303,6 +308,33 @@ export class Ui {
         close,
       ),
       update: () => {},
+    };
+  }
+
+  private animalPanel(): Panel {
+    const portraits = this.actions.animalPortraits();
+    const choice = el('p', { className: 'note' });
+    choice.setAttribute('role', 'status');
+    const options = ANIMALS.map(({ kind, name }) => {
+      const input = el('input', {
+        type: 'radio', name: 'animal', value: kind, checked: kind === this.state.settings.animal,
+        onchange: () => this.actions.changeSettings({ animal: kind }),
+      });
+      if (input.checked) input.dataset.focus = '';
+      return el('label', {}, input, el('img', { src: portraits.get(kind) ?? '', alt: '' }), name);
+    });
+    const group = el('div', { className: 'animals' }, ...options);
+    group.setAttribute('role', 'radiogroup');
+    group.setAttribute('aria-label', 'Dieren');
+    const form = el('form', { onsubmit: (event) => { event.preventDefault(); this.close(); } },
+      el('h2', {}, 'Kies je dier'),
+      el('p', {}, 'Dit dier word je als het spel begint. Alleen jij ziet je keuze: in de tuin blijft iedereen een duif.'),
+      group, choice,
+      el('button', { type: 'submit', className: 'main' }, 'Klaar'),
+    );
+    return {
+      element: form,
+      update: ({ settings }) => setText(choice, `Jouw keuze: ${animalName(settings.animal)}`),
     };
   }
 

@@ -3,7 +3,7 @@ export type Collider =
   | { kind: 'box'; x: number; z: number; halfW: number; halfD: number; height: number }
   | { kind: 'circle'; x: number; z: number; r: number; height: number };
 
-export type InteractableId = 'sign' | 'mode' | 'settings' | 'start';
+export type InteractableId = 'sign' | 'mode' | 'animal' | 'settings' | 'start';
 
 /** Iets waar je naartoe loopt om het te gebruiken. */
 export interface Interactable {

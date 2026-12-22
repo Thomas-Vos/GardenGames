@@ -18,9 +18,10 @@ export const layout = {
   bench: { x: -5.4, z: 3.5 },
   sign: { x: -5.9, z: 0.9 },
   bowls: {
-    mode: { x: -1.7, z: 0.5 },
-    settings: { x: 0, z: 0.2 },
-    start: { x: 1.7, z: 0.5 },
+    mode: { x: -2.55, z: 0.5 },
+    animal: { x: -0.85, z: 0.2 },
+    settings: { x: 0.85, z: 0.2 },
+    start: { x: 2.55, z: 0.5 },
   },
   rug: { x: 0, z: 3.1, width: 3.2, depth: 2 },
 } as const;
@@ -46,6 +47,7 @@ export const garden: GameMap = {
   interactables: [
     { id: 'sign', x: sign.x + 0.3, z: sign.z, reach: 1.1 },
     { id: 'mode', ...bowls.mode, reach: 0.8 },
+    { id: 'animal', ...bowls.animal, reach: 0.8 },
     { id: 'settings', ...bowls.settings, reach: 0.8 },
     { id: 'start', ...bowls.start, reach: 0.8 },
   ],

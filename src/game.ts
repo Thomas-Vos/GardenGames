@@ -6,6 +6,7 @@ import { GuestRoom, JoinError, type JoinProblem } from './net/guestRoom';
 import { HostRoom, refuse } from './net/hostRoom';
 import { Network } from './net/network';
 import type { Pose, Room } from './net/room';
+import { animalPortraits } from './render/portraits';
 import { SceneView } from './render/scene';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { nearestInteractable } from './sim/interact';
@@ -58,6 +59,7 @@ export class Game {
       toggleReady: () => this.toggleReady(),
       backToGarden: () => this.room instanceof HostRoom && this.room.backToGarden(),
       changeSettings: (change) => this.changeSettings(change),
+      animalPortraits,
       panelChanged: (open) => {
         this.controls.setActive(!open);
         if (!open) this.controls.lock();

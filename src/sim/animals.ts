@@ -14,3 +14,9 @@ export const ANIMALS = [
 ] as const;
 
 export type AnimalKind = (typeof ANIMALS)[number]['kind'];
+
+export const DEFAULT_ANIMAL: AnimalKind = 'pigeon';
+
+export const isAnimalKind = (value: unknown): value is AnimalKind => ANIMALS.some(({ kind }) => kind === value);
+
+export const animalName = (kind: AnimalKind): string => ANIMALS.find((animal) => animal.kind === kind)!.name;

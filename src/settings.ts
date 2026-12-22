@@ -1,3 +1,4 @@
+import { DEFAULT_ANIMAL, isAnimalKind, type AnimalKind } from './sim/animals';
 import { DEFAULT_NAME, cleanName } from './sim/lobby';
 
 export interface Settings {
@@ -6,6 +7,8 @@ export interface Settings {
   volume: number;
   /** 1 is normaal. */
   sensitivity: number;
+  /** Het dier dat je in het spel wordt. Geheim: dit gaat pas bij het begin van een ronde naar de host. */
+  animal: AnimalKind;
 }
 
 const KEY = 'garden-games-settings';
@@ -30,6 +33,7 @@ export function loadSettings(): { settings: Settings; isNew: boolean } {
       name: hasName ? cleanName(saved.name as string) : DEFAULT_NAME,
       volume: clamp(saved.volume, 0, 1, 0.6),
       sensitivity: clamp(saved.sensitivity, SENSITIVITY.min, SENSITIVITY.max, 1),
+      animal: isAnimalKind(saved.animal) ? saved.animal : DEFAULT_ANIMAL,
     },
   };
 }

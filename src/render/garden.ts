@@ -365,11 +365,14 @@ export function buildGarden(): GardenView {
     return text;
   };
   const modeBowl = bowl(layout.bowls.mode, '#40706d');
+  const animalBowl = bowl(layout.bowls.animal, '#5f7a3c');
   const settingsBowl = bowl(layout.bowls.settings, '#a9783a');
   const startBowl = bowl(layout.bowls.start, '#9c4a3b');
 
   sign.write([{ text: 'KAMERCODE', size: 0.13 }, { text: '…', size: 0.36 }]);
   modeBowl.write([{ text: 'Gamemode', size: 0.24 }, { text: 'komt later', size: 0.16 }]);
+  // Hier staat nooit wat je gekozen hebt: dat blijft geheim.
+  animalBowl.write([{ text: 'Dier', size: 0.3 }, { text: 'geheime keuze', size: 0.16 }]);
   settingsBowl.write([{ text: 'Instellingen', size: 0.24 }]);
   startBowl.write([{ text: 'Start', size: 0.3 }]);
 
