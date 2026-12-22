@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { garden, layout } from '../src/maps/garden';
+import { doorLeaf } from '../src/maps/house';
 import { cameraDistance } from '../src/sim/camera';
 import { nearestInteractable } from '../src/sim/interact';
 import {
@@ -101,7 +102,8 @@ describe('springen', () => {
       const end = flight(at(x, z + 0.8), go(0, -1)).at(-1)!;
       expect(height(end)).toBe(0);
     }
-    expect(flight(at(garden.bounds.maxX - 0.3, 3), go(1, 0)).at(-1)!.x).toBeLessThan(garden.bounds.maxX);
+    expect(flight(at(layout.house.front - 0.3, 1), go(1, 0)).at(-1)!.x).toBeLessThan(layout.house.front);
+    expect(flight(at(0, 4.7), go(0, 1)).at(-1)!.z).toBeLessThan(layout.bounds.maxZ);
   });
 
   const { table, tableLantern, bowls } = layout;
@@ -243,6 +245,73 @@ describe('botsen', () => {
     for (let i = 0; i < 8; i++) {
       const { x, z } = spawnPigeon(garden, i);
       expect(resolveCollisions(x, z, PIGEON_RADIUS, garden)).toEqual({ x, z });
+    }
+  });
+});
+
+describe('keuken', () => {
+  const { front, door, kitchen } = layout.house;
+  const at = (x: number, z: number): PigeonState => ({ ...spawnPigeon(garden, 0), x, z, y: garden.terrain(x, z) });
+  const outside = at(front - 1, door.z - 0.12);
+
+  it('loop je door de open deur in, en ook weer uit', () => {
+    const inside = walk(outside, go(1, -0.03), 1.6);
+    expect(inside.x).toBeGreaterThan(kitchen.minX + 1);
+    expect(inside.y).toBe(0);
+    expect(walk(inside, go(-1, 0.03), 1.6).x).toBeLessThan(front - 0.5);
+  });
+
+  it('kom je alleen door de deur binnen', () => {
+    for (let z = layout.bounds.minZ + 0.2; z < layout.bounds.maxZ; z += 0.1) {
+      if (Math.abs(z - door.z) < door.width / 2 + 0.1) continue;
+      let state = { ...at(front - 0.2, z), y: 0 };
+      for (let i = 0; i < 40; i++) state = stepPigeon(state, { ...go(1, 0), jump: true }, garden);
+      expect(state.x).toBeLessThan(front);
+    }
+  });
+
+  it('loop je niet door de deur zelf of door de muren', () => {
+    // Tegen de open deur aan schuif je erlangs, maar je komt er nooit doorheen.
+    let state = at(6.55, 4.6);
+    for (let i = 0; i < 60; i++) {
+      state = stepPigeon(state, go(0, -1), garden);
+      const along = Math.min(doorLeaf.length, Math.max(0, (state.x - doorLeaf.x) * Math.sin(door.angle) - (state.z - doorLeaf.z) * Math.cos(door.angle)));
+      const gap = Math.hypot(state.x - doorLeaf.x - Math.sin(door.angle) * along, state.z - doorLeaf.z + Math.cos(door.angle) * along);
+      expect(gap).toBeGreaterThan(PIGEON_RADIUS);
+    }
+    state = at(8, 2.6);
+    let seed = 23;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 12000; i++) {
+      const angle = Math.floor(i / 20) * 2.4 + random() * 0.3;
+      state = stepPigeon(state, { ...go(Math.sin(angle), Math.cos(angle)), jump: random() < 0.1 }, garden);
+      expect(state.y + PIGEON_HEIGHT).toBeLessThan(kitchen.height);
+      if (state.x > kitchen.minX) {
+        expect(state.z).toBeGreaterThan(kitchen.minZ + PIGEON_RADIUS - 0.01);
+        expect(state.z).toBeLessThan(kitchen.maxZ - PIGEON_RADIUS + 0.01);
+        expect(state.x).toBeLessThan(kitchen.maxX - PIGEON_RADIUS + 0.01);
+      }
+      const free = resolveCollisions(state.x, state.z, PIGEON_RADIUS, garden, state.y);
+      expect(Math.hypot(free.x - state.x, free.z - state.z)).toBeLessThan(0.17);
+    }
+  });
+
+  it('kun je onder de tafel door lopen', () => {
+    const { table } = kitchen;
+    const end = walk(at(table.x, table.z - 1), go(0, 1), 1);
+    expect(end.z).toBeGreaterThan(table.z + 0.4);
+  });
+
+  it('houdt de camera onder het plafond', () => {
+    const target = { x: 8, y: 0.4, z: 2.6 };
+    for (let i = 0; i < 12; i++) {
+      for (const pitch of [0.2, 0.8, 1.3]) {
+        const direction = { x: Math.sin(i / 2) * Math.cos(pitch), y: Math.sin(pitch), z: Math.cos(i / 2) * Math.cos(pitch) };
+        const distance = cameraDistance(garden, target, direction, 5);
+        expect(target.y + direction.y * distance).toBeLessThan(kitchen.height);
+        expect(target.x + direction.x * distance).toBeLessThan(kitchen.maxX);
+        expect(target.z + direction.z * distance).toBeGreaterThan(kitchen.minZ);
+      }
     }
   });
 });

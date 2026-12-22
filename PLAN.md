@@ -66,7 +66,8 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
 - Een hoge schutting van houten planken met een snoer lampjes
 - Een grijsblauwe stenen schuur met een deur waar de dieren door kunnen, een donker raam, een rek aan de muur en een houten poort ernaast
 - Een gestreepte hangmat met planten ernaast
-- Het huis van grijze steen, met twee verdiepingen, een puntdak en een keukendeur die op een kier staat
+- Het huis van grijze steen, met twee verdiepingen, een puntdak en een keukendeur die openstaat
+- De keuken achter die deur, met aanrecht, koelkast en een eettafel waar je onderdoor loopt. Een binnendeur is nog dicht; daar komt later de woonkamer
 - Een rieten stoel, een bankje, een statafel met lantaarns en een bloempot met roze bloemen
 - Een blauw-wit kleed op het gras, waar spelers binnenkomen
 - Zonnig weer met een blauwe lucht
@@ -116,7 +117,7 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 ## Ideeën die nog open zijn
 Deze ideeën worden nu nog niet gemaakt. De code houdt er wel rekening mee, zodat ze later makkelijk toe te voegen zijn.
 
-- **Huis:** keuken en woonkamer, met de keukendeur op een kier en een kattenluik als ingangen. Door de keukendeur kom je in de keuken. Binnen zijn meer schuilplekken maar minder duiven, dus val je sneller op.
+- **Huis:** een woonkamer naast de keuken, met een kattenluik als tweede ingang. Binnen zijn meer schuilplekken maar minder duiven, dus val je sneller op.
 - **Extra's in de tuin:** moestuin, vijver of boom.
 - **Impostor Finder:** waarmee wijs je iemand aan, en wat gebeurt er als je een AI-dier aanwijst? En waar krijg je je willekeurige dier, zonder dat iemand het ziet?
 - **Rondes:** hoe lang duurt een ronde?

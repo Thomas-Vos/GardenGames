@@ -70,7 +70,7 @@ export class SceneView {
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.015;
-    Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 8, bottom: -8, near: 1, far: 28 });
+    Object.assign(sun.shadow.camera, { left: -9, right: 9.5, top: 8, bottom: -9, near: 1, far: 28 });
     this.scene.add(sun);
 
     this.garden = buildGarden();

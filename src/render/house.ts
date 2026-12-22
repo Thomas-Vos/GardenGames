@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { layout } from '../maps/garden';
+import { doorLeaf, house } from '../maps/house';
+import { buildKitchen } from './kitchen';
+import { box, lambert } from './shapes';
 import * as tex from './textures';
 
-const WALL = 0.25;
+const WALL = house.wall;
 /** Zoveel meter gevel past er in één texture met bakstenen. */
 const BRICKS = 1.65;
 const ROOF_THICKNESS = 0.16;
 /** Hoe ver het dak over de gevel en over de zijmuren steekt. */
 const OVERHANG = { front: 0.4, side: 0.45 };
-/** Op een kier, maar wijd genoeg voor een dier. */
-const DOOR_ANGLE = 0.55;
 
 interface Opening {
   z: number;
@@ -30,14 +30,10 @@ const WINDOWS: Opening[] = [
   { z: 0.2, y: 6.2, width: 0.9, height: 1.1, panes: 2 },
 ];
 
-const lambert = (color: string, map: THREE.Texture | null = null) => new THREE.MeshLambertMaterial({ color, map, flatShading: true });
-
 function repeated(texture: THREE.Texture, x: number, y: number): THREE.MeshLambertMaterial {
   texture.repeat.set(x, y);
   return lambert('#ffffff', texture);
 }
-
-const box = (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z);
 
 /**
  * Het huis naast de tuin: twee verdiepingen, een zolder onder een puntdak en een
@@ -45,7 +41,7 @@ const box = (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z);
  */
 export function buildHouse(): THREE.Group {
   const root = new THREE.Group();
-  const { front, minZ, maxZ, depth, eaves, ridge, door } = layout.house;
+  const { front, minZ, maxZ, depth, eaves, ridge, door } = house;
   const width = maxZ - minZ;
   const middle = (minZ + maxZ) / 2;
   const pitch = Math.atan2(ridge - eaves, width / 2);
@@ -150,24 +146,24 @@ export function buildHouse(): THREE.Group {
   add(new THREE.CylinderGeometry(0.045, 0.045, eaves, 6), metal, front - 0.06, eaves / 2, maxZ - 0.35);
 
   root.add(buildDoor(add, doorWood, white, pane, metal, tiles));
-  buildKitchen(add);
+  root.add(buildKitchen());
   return root;
 }
 
 type Add = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, parent?: THREE.Object3D) => THREE.Mesh;
 
 function buildDoor(add: Add, wood: THREE.Material, white: THREE.Material, pane: THREE.Material, metal: THREE.Material, tiles: THREE.Material): THREE.Group {
-  const { front, door } = layout.house;
+  const { front, door } = house;
   // Kozijn
-  const post = 0.07;
+  const { post } = door;
   for (const side of [-1, 1]) add(box(0.2, door.height, post), white, front + 0.1, door.height / 2, door.z + side * (door.width / 2 - post / 2));
   add(box(0.2, post, door.width), white, front + 0.1, door.height - post / 2, door.z);
 
   // Het scharnier zit rechts; de deur draait naar binnen, zodat hij in de tuin niet in de weg staat.
   const hinge = new THREE.Group();
-  hinge.position.set(front + 0.16, 0, door.z + door.width / 2 - post);
-  hinge.rotation.y = -DOOR_ANGLE;
-  const w = door.width - post * 2;
+  hinge.position.set(doorLeaf.x, 0, doorLeaf.z);
+  hinge.rotation.y = -door.angle;
+  const w = doorLeaf.length;
   const h = door.height - post - 0.03;
   add(box(0.06, h, w), wood, 0, h / 2 + 0.02, -w / 2, hinge);
   for (const face of [-1, 1]) {
@@ -190,48 +186,4 @@ function buildDoor(add: Add, wood: THREE.Material, white: THREE.Material, pane: 
   add(new THREE.ConeGeometry(0.1, 0.09, 6), metal, front - 0.13, 1.84, lampZ);
   add(box(door.mat.depth, 0.014, door.mat.width), lambert('#75603f'), front - door.mat.depth / 2 - 0.04, 0.001, door.z).castShadow = false;
   return hinge;
-}
-
-/** Alleen wat je door de kier ziet. De echte keuken komt later. */
-function buildKitchen(add: Add): void {
-  const { front, maxZ, door } = layout.house;
-  const lit = (color: string, map: THREE.Texture | null = null) => {
-    const material = lambert(color, map);
-    material.emissive.set(color).multiplyScalar(0.3);
-    material.emissiveMap = map;
-    return material;
-  };
-  const from = front + WALL;
-  const length = 3.2;
-  const left = door.z - 1.9;
-  const right = maxZ - WALL;
-  const width = right - left;
-  const middle = (left + right) / 2;
-  const height = 2.7;
-  const wall = lit('#d8c9a4');
-  const back = from + length;
-
-  const floorTexture = tex.kitchenFloor();
-  floorTexture.repeat.set(length / 1.2, width / 1.2);
-  // De vloer loopt door tot in de deuropening.
-  add(box(WALL, 0.02, door.width), lit('#8d8a84'), front + WALL / 2, -0.004, door.z);
-  add(box(length, 0.02, width), lit('#ffffff', floorTexture), from + length / 2, -0.004, middle);
-  add(box(0.05, height, width), wall, back, height / 2, middle);
-  add(box(length, height, 0.05), wall, from + length / 2, height / 2, left);
-  add(box(length, height, 0.05), wall, from + length / 2, height / 2, right - 0.03);
-  add(box(length, 0.05, width), lit('#d9d4c8'), from + length / 2, height, middle);
-
-  // Aanrecht langs de achterwand, met fornuis en bovenkastjes.
-  const cupboard = lit('#7f957f');
-  const knob = lit('#c9b27a');
-  add(box(0.6, 0.86, width), cupboard, back - 0.33, 0.45, middle);
-  add(box(0.66, 0.05, width), lit('#a07c52'), back - 0.35, 0.9, middle);
-  add(box(0.36, 0.6, width), cupboard, back - 0.2, 1.95, middle);
-  add(box(0.02, 0.5, width), lit('#c6d2cf'), back - 0.03, 1.2, middle);
-  for (let z = left + 0.3; z < right; z += 0.55) {
-    add(box(0.012, 0.7, 0.015), lit('#55665a'), back - 0.636, 0.48, z + 0.27);
-    add(new THREE.SphereGeometry(0.02, 6, 5), knob, back - 0.65, 0.72, z);
-  }
-  add(box(0.03, 0.55, 0.5), lit('#303335'), back - 0.65, 0.48, door.z - 0.7);
-  add(new THREE.CylinderGeometry(0.13, 0.12, 0.17, 10), lit('#a4483a'), back - 0.35, 1.01, door.z - 0.7);
 }

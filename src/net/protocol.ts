@@ -3,7 +3,7 @@ import type { LobbyPlayer, LobbyState, Phase } from '../sim/lobby';
 import type { PigeonInput, PigeonState } from '../sim/pigeon';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 7;
+export const PROTOCOL_VERSION = 8;
 
 /** Redenen die de host kan geven om je niet (meer) toe te laten. */
 export const HOST_REASONS = ['version', 'full', 'started', 'host-away', 'host-stopped'] as const;

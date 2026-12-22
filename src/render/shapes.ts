@@ -117,3 +117,7 @@ export function lumpy(radius: number, detail: number, amount: number): THREE.Buf
   geometry.computeVertexNormals();
   return geometry;
 }
+
+export const box = (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z);
+
+export const lambert = (color: string, map: THREE.Texture | null = null) => new THREE.MeshLambertMaterial({ color, map, flatShading: true });

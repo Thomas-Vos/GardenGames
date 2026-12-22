@@ -1,8 +1,10 @@
+import { house, houseColliders } from './house';
 import { createTerrain, type Hill } from './terrain';
 import type { Collider, GameMap } from './types';
 
 /** Plekken van alle voorwerpen. Botsingen en 3D-beeld gebruiken dezelfde getallen. */
 export const layout = {
+  /** Alleen de tuin zelf, zonder het huis. */
   bounds: { minX: -6, maxX: 6, minZ: -5, maxZ: 5 },
   hammock: { x: -1, z: -3.7, length: 3.2 },
   plants: [
@@ -28,16 +30,8 @@ export const layout = {
     start: { x: 2.55, z: 0.5 },
   },
   rug: { x: 0, z: 3.1, width: 3.2, depth: 2 },
-  /** Langs de rechterkant. `front` is de gevel; de deur komt later uit in de keuken. */
-  house: {
-    front: 6,
-    minZ: -5.3,
-    maxZ: 5.7,
-    depth: 7.5,
-    eaves: 5.3,
-    ridge: 8.9,
-    door: { z: 3.1, width: 1.05, height: 2.1, mat: { width: 0.8, depth: 0.5 } },
-  },
+  /** Langs de rechterkant, met de keuken erin. */
+  house,
 } as const;
 
 /**
@@ -80,16 +74,30 @@ const standing: Collider[] = [
   ...Object.values(bowls).map((p): Collider => ({ kind: 'box', x: p.x, z: p.z - 0.345, halfW: 0.34, halfD: 0.04, height: 0.74 })),
 ];
 
-const colliders = standing.map((c): Collider => {
+const { minX, maxX, minZ, maxZ } = layout.bounds;
+/** De map loopt door tot achter in de keuken. */
+const bounds = { minX, maxX: house.kitchen.maxX, minZ, maxZ: house.kitchen.maxZ };
+
+/** De keuken is dieper dan de tuin, dus de heg houdt je hier tegen in plaats van de rand van de map. */
+const hedge: Collider = {
+  kind: 'box',
+  x: (minX + maxX) / 2,
+  z: (maxZ + bounds.maxZ) / 2,
+  halfW: (maxX - minX) / 2,
+  halfD: (bounds.maxZ - maxZ) / 2,
+  height: house.eaves,
+};
+
+const inGarden = standing.map((c): Collider => {
   const ground = terrain(c.x, c.z);
   return { ...c, height: c.height + ground, ...(c.base === undefined ? {} : { base: c.base + ground }) };
 });
 
 export const garden: GameMap = {
   id: 'garden',
-  bounds: layout.bounds,
+  bounds,
   terrain,
-  colliders,
+  colliders: [...inGarden, hedge, ...houseColliders],
   interactables: [
     { id: 'sign', x: sign.x + 0.3, z: sign.z, reach: 1.1 },
     { id: 'mode', ...bowls.mode, reach: 0.8 },
