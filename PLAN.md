@@ -115,6 +115,7 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 | **Deathmatch** | Na een uitschakeling kom je terug als een ander dier. Een speler raken levert een punt op, een AI-dier raken kost een punt | De meeste punten als de tijd op is |
 | **Free for All** | Eén leven, ieder voor zich | De laatste speler |
 | **Impostor Finder** | Iedereen is een impostor en een willekeurig dier. Je zoekt de andere spelers en valt ze van dichtbij aan. Eén leven; de regels staan hieronder | De laatste speler die overblijft |
+| **Petryk** | Je houdt zo lang mogelijk een slablaadje vast, terwijl de andere dieren het proberen af te pakken. Roept het kindje, dan ren je met het blaadje naar hem toe voor extra punten; de regels staan hieronder | De meeste punten |
 
 ### Impostor Finder
 - **De menigte:** er lopen altijd 15 dieren in de boomgaard, spelers meegeteld: vijf soorten, van elke soort drie. AI-dieren vullen de plekken aan. Er doen hooguit 8 spelers mee.
@@ -125,6 +126,12 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 - **Een AI-dier geraakt:** het dier wordt boos, krijgt een rood uitroepteken boven zijn kop en achtervolgt je 20 seconden. Haalt het je in, dan pikt het je en ben je 5 seconden een kwart trager.
 - **Einde:** er is geen tijdslimiet. De ronde duurt tot er één speler over is. Daarna zie je wie welk dier was.
 
+### Petryk
+- **Het slablaadje:** je probeert het slablaadje zo lang mogelijk vast te houden.
+- **Afpakken:** de andere dieren proberen het blaadje van je af te pakken.
+- **Punten:** hoe langer je het blaadje vasthebt, hoe meer punten je krijgt.
+- **Het kindje:** roept het kindje "Petryk, kapustochka!", dan moet je met het slablaadje naar hem toe rennen. Daarmee verdien je extra punten.
+
 ## Ideeën die nog open zijn
 Deze ideeën worden nu nog niet gemaakt. De code houdt er wel rekening mee, zodat ze later makkelijk toe te voegen zijn.
 
@@ -132,6 +139,7 @@ Deze ideeën worden nu nog niet gemaakt. De code houdt er wel rekening mee, zoda
 - **Extra's in de tuin:** moestuin, vijver of boom.
 - **Rondes:** hoe lang duurt een ronde Deathmatch?
 - **Weinig spelers:** vullen AI-agenten de ronde aan?
+- **Petryk:** hoe pak je het slablaadje af? Waar ligt het blaadje aan het begin? Waar staat het kindje en hoe vaak roept het? Hoeveel extra punten krijg je bij het kindje, en houd je het blaadje daarna? Wanneer eindigt de ronde? Kunnen AI-dieren het blaadje ook afpakken?
 - **Gamemodes:**
   - **Hide & seek:** de spelers verstoppen zich en een zoeker probeert ze te vinden.
   - **Tikkertje:** één speler is de tikker en probeert de anderen te tikken; wie getikt wordt, is de nieuwe tikker.
