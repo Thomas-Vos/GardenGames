@@ -158,7 +158,8 @@ export class Game {
         const self = this.selfPose();
         if (self) this.controls.look.face(self.yaw);
         this.sounds.start();
-        this.ui.toast('Jij bestuurt nu je dier. Doe de andere dieren na!');
+        const alone = this.room.lobby.players.length === 1;
+        this.ui.toast(alone ? 'Oefenronde: jij bestuurt nu je dier. Stoppen doe je met Esc.' : 'Jij bestuurt nu je dier. Doe de andere dieren na!');
       }
     }
     for (const player of after?.out ?? []) {

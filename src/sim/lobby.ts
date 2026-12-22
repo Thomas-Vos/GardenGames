@@ -1,7 +1,6 @@
 import { DEFAULT_ANIMAL, type AnimalKind } from './animals';
 
 export const MAX_PLAYERS = 8;
-export const MIN_PLAYERS = 2;
 export const COUNTDOWN_SECONDS = 5;
 export const MAX_NAME_LENGTH = 16;
 export const DEFAULT_NAME = 'Player';
@@ -56,6 +55,8 @@ export class Lobby {
   remove(id: number): void {
     const index = this.players.findIndex((p) => p.id === id);
     if (index >= 0) this.players.splice(index, 1);
+    // Blijf je alleen over, dan begint er niet vanzelf een oefenronde.
+    if (this.players.length === 1) this.players[0]!.ready = false;
     this.check();
   }
 
@@ -103,7 +104,7 @@ export class Lobby {
 
   private check(): void {
     if (this.phase === 'started') return;
-    const everyoneReady = this.players.length >= MIN_PLAYERS && this.players.every((p) => p.ready);
+    const everyoneReady = this.players.every((p) => p.ready);
     if (everyoneReady && this.phase === 'garden') {
       this.phase = 'countdown';
       this.timeLeft = COUNTDOWN_SECONDS;

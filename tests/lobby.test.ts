@@ -8,10 +8,18 @@ function lobbyWith(...names: string[]): Lobby {
 }
 
 describe('klaar en aftellen', () => {
-  it('begint niet met één speler', () => {
+  it('kan ook met één speler, om te oefenen', () => {
     const lobby = lobbyWith('Thomas');
-    lobby.setReady(0, true);
     expect(lobby.state().phase).toBe('garden');
+    lobby.setReady(0, true);
+    expect(lobby.state().phase).toBe('countdown');
+  });
+
+  it('begint geen oefenronde als je alleen overblijft', () => {
+    const lobby = lobbyWith('Thomas', 'Sander');
+    lobby.setReady(0, true);
+    lobby.remove(1);
+    expect(lobby.state()).toMatchObject({ phase: 'garden', players: [{ ready: false }] });
   });
 
   it('telt af van 5 als iedereen klaar is en start daarna', () => {

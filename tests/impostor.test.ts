@@ -164,6 +164,20 @@ describe('aanvallen', () => {
   });
 });
 
+describe('oefenronde', () => {
+  it('loopt door zonder winnaar, ook na een aanval op een AI-dier', () => {
+    const round = playing([0]);
+    const [bot] = wildBodies(round, [0]);
+    bot!.state = { ...bot!.state, x: 0, z: 0, y: orchard.terrain(0, 0) };
+    face(round.bodyOf(0)!, bot!);
+    round.control(0, peck);
+    expect(round.bodyOf(0)!.attacks).toBe(1);
+    seconds(30, () => { round.control(0, NO_INPUT); round.tick(); });
+    expect(round.phase).toBe('playing');
+    expect(round.winner).toBeNull();
+  });
+});
+
 describe('weggaan tijdens de ronde', () => {
   it('laat het dier doorlopen en de ander winnen', () => {
     const round = playing([0, 1]);

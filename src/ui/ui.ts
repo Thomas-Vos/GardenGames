@@ -3,7 +3,7 @@ import type { InteractableId } from '../maps/types';
 import type { AnimalPortraits } from '../render/portraits';
 import { ANIMALS, animalName } from '../sim/animals';
 import { ROUND_ANIMALS, type RoundInfo } from '../sim/impostor';
-import { MAX_NAME_LENGTH, MIN_PLAYERS, type LobbyState } from '../sim/lobby';
+import { MAX_NAME_LENGTH, type LobbyState } from '../sim/lobby';
 import { SENSITIVITY, type Settings } from '../settings';
 import { CODE_LENGTH } from '../net/code';
 import { el, setText } from './dom';
@@ -257,6 +257,7 @@ export class Ui {
         setText(ready, selfOf(state)?.ready ? 'Toch niet klaar' : 'Ik ben klaar');
         leave.hidden = state.isHost;
         stop.hidden = !state.isHost || !state.round;
+        setText(stop, state.lobby.players.length === 1 ? 'Terug naar de tuin' : 'Stop de ronde voor iedereen');
         for (const button of [ready, ...lobbyButtons]) button.hidden = state.round !== null;
       },
     };
@@ -342,6 +343,7 @@ export class Ui {
           el('li', {}, 'Klik vlak bij een dier om het aan te vallen. Een speler ligt er dan uit.'),
           el('li', {}, 'Was het een AI-dier? Dan achtervolgt het je 20 seconden, en een pik maakt je trager.'),
           el('li', {}, 'De laatste speler die overblijft, wint.'),
+          el('li', {}, 'Ben je alleen? Dan is het een oefenronde zonder einde. Stoppen doe je met Esc.'),
         ),
         el('p', { className: 'note' }, 'Deathmatch en Free for All komen later.'),
         close,
@@ -474,6 +476,6 @@ function controlsList(): HTMLElement {
 /** Tekst op de startbak in de tuin. */
 export function startBowlText(lobby: LobbyState): string {
   if (lobby.phase === 'countdown') return `Start over ${lobby.countdown}`;
-  if (lobby.players.length < MIN_PLAYERS) return 'wacht op een vriend';
+  if (lobby.players.length === 1) return 'alleen oefenen';
   return `${lobby.players.filter((p) => p.ready).length} van ${lobby.players.length} klaar`;
 }
