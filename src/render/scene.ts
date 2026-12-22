@@ -9,6 +9,7 @@ import { runShare, type AnimalModel, type AnimalPose, type Slope } from './anima
 import { createChild, type ChildView } from './child';
 import { Fallen } from './fallen';
 import { buildGarden, type GardenView } from './garden';
+import { buildHideHouse } from './hideHouse';
 import { buildOrchard, type OrchardView } from './orchard';
 import { createLeaf } from './leaf';
 import { Puff } from './puff';
@@ -67,6 +68,8 @@ export class SceneView {
   private readonly animals = new Map<number, Animal>();
   private readonly sun = new THREE.DirectionalLight('#ffebcb', 3.6);
   private orchard: OrchardView | null = null;
+  /** De kamers achter de binnendeur, alleen bij Hide & seek. */
+  private hideHouse: THREE.Group | null = null;
   private child: ChildView | null = null;
   private childCalls = false;
   /** Het slablaadje als het los ligt. */
@@ -110,7 +113,7 @@ export class SceneView {
     window.addEventListener('resize', () => this.resize());
   }
 
-  /** Wisselt van tuin. De grote tuin wordt pas gebouwd als hij voor het eerst nodig is. */
+  /** Wisselt van tuin. De grote tuin en de rest van het huis worden pas gebouwd als ze voor het eerst nodig zijn. */
   setMap(map: GameMap): void {
     if (map.id === this.map.id) return;
     this.map = map;
@@ -121,6 +124,13 @@ export class SceneView {
     }
     if (this.orchard) this.orchard.root.visible = inOrchard;
     this.garden.root.visible = !inOrchard;
+    const inHouse = map.hide !== undefined;
+    if (inHouse && !this.hideHouse) {
+      this.hideHouse = buildHideHouse();
+      this.scene.add(this.hideHouse);
+    }
+    if (this.hideHouse) this.hideHouse.visible = inHouse;
+    this.garden.innerDoor.visible = !inHouse;
     this.placeChild(map);
     this.showPetryk(null, false);
     const { camera } = this.sun.shadow;
@@ -174,7 +184,9 @@ export class SceneView {
       const kind = pose.kind ?? 'pigeon';
       present.add(pose.id);
       let animal = this.animals.get(pose.id);
-      const restarts = animal !== undefined && animal.pose.life !== pose.life;
+      const inLobby = this.map.id === 'garden';
+      // In een ronde betekent een ander levensgetal alleen dat het dier is verplaatst.
+      const restarts = inLobby && animal !== undefined && animal.pose.life !== pose.life;
       if (animal && restarts) {
         // Dit dier valt om waar je het net nog zag. De speler gaat verder met een nieuw dier.
         this.fallen.push(new Fallen(animal.model, animal.pose, groundHeight(animal.pose.x, animal.pose.z, animal.pose.y, this.map)));
@@ -183,8 +195,8 @@ export class SceneView {
       if (!animal) {
         animal = { kind, model: createAnimal(kind), changing: null, swapped: false, pose };
         this.animals.set(pose.id, animal);
-        // In een ronde landt niemand: iedereen staat al in de schuur.
-        if (this.map.id === 'orchard') animal.model.settle();
+        // In een ronde landt niemand: iedereen staat er al.
+        if (!inLobby) animal.model.settle();
         else if (restarts) animal.model.land(RESTART_TIME);
         this.scene.add(animal.model.root);
       } else if (animal.kind !== kind) {

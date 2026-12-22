@@ -16,9 +16,10 @@ export const ATTACK_REACH = 0.65;
 /** Hoe ver opzij je nog raakt, in radialen. */
 const ATTACK_ANGLE = 1.1;
 /** Zo hoeven de nummers van dieren nooit te botsen met die van spelers in de lobby. */
-const FIRST_BODY = 1000;
+export const FIRST_BODY = 1000;
 
-export type RoundPhase = 'shed' | 'leaving' | 'playing' | 'over';
+/** In 'hiding' verstoppen de spelers zich; dat komt alleen bij Hide & seek voor, en die heeft geen schuur. */
+export type RoundPhase = 'shed' | 'leaving' | 'hiding' | 'playing' | 'over';
 
 /** Wat een speler in elke gamemode over de ronde weet. */
 export interface RoundBasics {

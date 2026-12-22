@@ -2,7 +2,7 @@ import { GardenSounds } from './audio/gardenSounds';
 import { Sounds } from './audio/sounds';
 import { Controls } from './input/controls';
 import type { GameMap, InteractableId } from './maps/types';
-import { isControlling, kindOf } from './net/room';
+import { isBlind, isControlling, kindOf } from './net/room';
 import { parseCode } from './net/code';
 import { GuestRoom, JoinError, type JoinProblem } from './net/guestRoom';
 import { HostRoom, refuse } from './net/hostRoom';
@@ -13,6 +13,7 @@ import { CHANGE_TIME, SceneView } from './render/scene';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { ANIMALS } from './sim/animals';
 import { nearestInteractable } from './sim/interact';
+import type { HideInfo } from './sim/hide';
 import { cleanName, type LobbyState } from './sim/lobby';
 import { MODES, isGameMode, modeName, type GameMode, type RoundInfo } from './sim/modes';
 import { CHILD_POINTS, type PetrykInfo } from './sim/petryk';
@@ -26,7 +27,7 @@ const STEP_MS = STEP * 1000;
 /** Zoveel stappen onthoudt het spel een sprong die je net vóór het landen indrukt. */
 const JUMP_MEMORY = 4;
 /** Verder weg dan dit hoor je andere dieren niet. In een ronde is dat dichterbij. */
-const HEARING = { garden: 9, round: 4.5 };
+const HEARING = { garden: 9, round: 4.5, hide: 3 };
 
 /** Verbindt de tuin, de besturing, het netwerk en de menu's met elkaar. */
 export class Game {
@@ -158,9 +159,9 @@ export class Game {
     if (!before !== !after) this.enterMap();
     this.view.setShedDoor(after?.phase === 'leaving');
     if (after && after.phase !== before?.phase) {
-      if (after.phase === 'shed') this.ui.close();
+      if (after.phase === 'shed' || after.phase === 'hiding') this.ui.close();
       if (after.phase === 'leaving') this.sounds.door();
-      if (after.phase === 'playing') {
+      if (after.phase === 'playing' && after.mode !== 'hide') {
         const self = this.selfPose();
         if (self) this.controls.look.face(self.yaw);
         this.sounds.start();
@@ -170,6 +171,7 @@ export class Game {
       }
     }
     this.petrykChanged(before?.mode === 'petryk' ? before : null, after?.mode === 'petryk' ? after : null);
+    this.hideChanged(before?.mode === 'hide' ? before : null, after?.mode === 'hide' ? after : null);
     const outBefore = before?.mode === 'impostor' ? before.out : [];
     for (const player of after?.mode === 'impostor' ? after.out : []) {
       if (outBefore.includes(player)) continue;
@@ -204,6 +206,31 @@ export class Game {
     if (after.phase === 'over' && before?.phase === 'playing') this.sounds.start();
   }
 
+  /** Laat zien en horen wat er bij Hide & seek veranderd is. Voor de zoeker nooit waar iemand zit. */
+  private hideChanged(before: HideInfo | null, after: HideInfo | null): void {
+    if (!after) return;
+    const { selfId } = this.room;
+    const { phase, seeker, timeLeft, found, caught, hidden } = after;
+    const seeks = seeker === selfId;
+    if (phase === 'hiding') {
+      if (!before && !seeks) this.ui.toast(`${this.nameOf(seeker)} is de zoeker. Ren het huis in en verstop je!`);
+      if (timeLeft <= 5 && timeLeft !== before?.timeLeft) this.sounds.tick();
+    }
+    if (phase === 'playing' && before?.phase !== 'playing') {
+      this.sounds.start();
+      this.ui.toast(seeks ? 'Zoeken maar! Ze zitten in het huis.' : after.placed
+        ? 'Je was nog buiten. Je zit nu op een willekeurige verstopplek.' : `${this.nameOf(seeker)} komt eraan. Blijf stil zitten!`);
+    }
+    if (caught > (before?.caught ?? 0)) {
+      this.sounds.fall();
+      const fresh = found.filter((player) => !before?.found.includes(player));
+      if (fresh.includes(selfId) && before?.outside) this.ui.toast('Je bleef te lang buiten en ligt eruit.');
+      else if (fresh.includes(selfId)) this.ui.toast(phase === 'over' ? 'Je bent gevonden.' : 'Je bent gevonden. Je kijkt nu mee; klik om een ander dier te volgen.');
+      else this.ui.toast(`${fresh.length ? `${fresh.map((player) => this.nameOf(player)).join(' en ')} is gevonden.` : 'Gevonden!'} Nog ${hidden} te gaan.`);
+    }
+    if (phase === 'over' && before && before.phase !== 'over') this.sounds.start();
+  }
+
   private childDistance(self = this.selfPose()): number {
     const child = this.room.map.petryk?.child;
     return child && self ? Math.hypot(child.x - self.x, child.z - self.z) : 0;
@@ -235,7 +262,8 @@ export class Game {
     const clock = performance.now();
     const alpha = Math.min(1, Math.max(0, (clock - this.simulated) / STEP_MS));
     const poses = this.room.poses(clock / 1000, alpha);
-    const self = poses.find((pose) => pose.id === (this.watching ?? this.room.bodyId));
+    // Is het dier dat je volgt weg, dan kijk je weer bij jezelf.
+    const self = poses.find((pose) => pose.id === this.watching) ?? poses.find((pose) => pose.id === this.room.bodyId);
     if (!self) return;
 
     const { round, selfId, map } = this.room;
@@ -255,9 +283,9 @@ export class Game {
     if (round?.mode === 'petryk') this.guidePetryk(round, self, poses);
 
     this.ui.setPrompt(this.nearby(self));
-    this.ui.setHint(!this.controls.locked && !this.ui.openPanel && round?.phase !== 'shed');
+    this.ui.setHint(!this.controls.locked && !this.ui.openPanel && round?.phase !== 'shed' && !isBlind(round, selfId));
     this.ui.setSlow(isControlling(round, selfId) && self.slow);
-    const ear = { body: self, camera: this.view.viewpoint, reach: round ? HEARING.round : HEARING.garden };
+    const ear = { body: self, camera: this.view.viewpoint, reach: !round ? HEARING.garden : round.mode === 'hide' ? HEARING.hide : HEARING.round };
     this.gardenSounds.update(animals, self.id, ear, map, dt);
   }
 
@@ -275,6 +303,15 @@ export class Game {
       const child = map.petryk?.child;
       const childPoint = child && callLeft > 0 ? this.view.screenPoint(child.x, map.terrain(child.x, child.z) + 1.15, child.z) : null;
       if (childPoint) labels.set('kindje', { ...childPoint, text: 'Petryk, kapustochka!', look: 'bubble' });
+      return labels;
+    }
+    if (round?.mode === 'hide') {
+      // Wie zelf nog verstopt zit of zoekt, ziet geen namen. Die zouden dwars door de muren heen wijzen.
+      if (round.phase === 'playing' && !round.found.includes(this.room.selfId)) return labels;
+      for (const { player, body } of round.names) {
+        const point = body === self.id ? null : this.view.labelPoint(body);
+        if (point) labels.set(`speler ${player}`, { ...point, text: this.nameOf(player), ...(player === round.seeker ? { look: 'seeker' } : {}) });
+      }
       return labels;
     }
     // Bij Impostor Finder hangt er nergens een naam, anders is het geheim weg.
@@ -304,6 +341,7 @@ export class Game {
 
   private usePeck(): void {
     const { round, selfId } = this.room;
+    if (isBlind(round, selfId)) return;
     if (round && round.phase !== 'shed' && round.phase !== 'leaving' && !isControlling(round, selfId)) return this.watchNext();
     this.peck = true;
     const self = this.selfPose();

@@ -17,6 +17,8 @@ Je ziet alles vanaf duifhoogte: een tuinstoel is enorm en een schutting is een m
 
 De tweede map is de boomgaard, een veel grotere tuin met een rode schuur, appelbomen, een ondiepe vijver, een moestuin met een vogelverschrikker, heggen, hooibalen en een picknicktafel. Hier speel je Impostor Finder en Petryk.
 
+De derde map is het huis zelf: dezelfde tuin en keuken als in de lobby, maar met de binnendeur open en vier kamers erachter. Dat huis is alleen open bij Hide & seek.
+
 ## Grafische stijl
 Low poly 3D, maar net iets realistischer dan een tekenfilm. Dit geldt voor alles: dieren, voorwerpen en alle maps.
 
@@ -59,7 +61,7 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
  C  rieten                  statafel |
  H  stoel        GRAS       lantaarns| HUIS
  U                                   | raam
- T  BORDJE  o  o  o  o  o   bloempot |
+ T  BORDJE  o  o  o  o  o  o   pot   |
  T  met code   voerbakken            |
  I  bankje    [ blauw-wit kleed ]    |
  +-----------------------------------+
@@ -69,7 +71,7 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
 - Een grijsblauwe stenen schuur met een deur waar de dieren door kunnen, een donker raam, een rek aan de muur en een houten poort ernaast
 - Een gestreepte hangmat met planten ernaast
 - Het huis van grijze steen, met twee verdiepingen, een puntdak en een keukendeur die openstaat
-- De keuken achter die deur, met aanrecht, koelkast en een eettafel waar je onderdoor loopt. Een binnendeur is nog dicht; daar komt later de woonkamer
+- De keuken achter die deur, met aanrecht, koelkast en een eettafel waar je onderdoor loopt. De binnendeur naar de rest van het huis is in de lobby dicht en gaat alleen bij Hide & seek open
 - Een rieten stoel, een bankje, een statafel met lantaarns en een bloempot met roze bloemen
 - Een blauw-wit kleed op het gras, waar spelers binnenkomen
 - Zonnig weer met een blauwe lucht
@@ -80,7 +82,7 @@ Je loopt naar een voerbak en pikt erin om hem te gebruiken.
 | Voorwerp | Wat het doet |
 |---|---|
 | **Bordje aan de schutting** | Toont je kamercode en laat je de code van een vriend invullen |
-| **Voerbak Impostor Finder** en **voerbak Petryk** | Elke gamemode heeft een eigen voerbak. De host kiest de gamemode door in die bak te pikken; op het bordje staat dan "gekozen!". Na een wijziging moet iedereen opnieuw klaar zijn. Is de gamemode al gekozen, of ben je gast, dan zie je de regels. Tijdens een ronde kun je niet wisselen. Een nieuwe gamemode krijgt er een bak bij |
+| **Voerbak Impostor Finder**, **voerbak Petryk** en **voerbak Hide & seek** | Elke gamemode heeft een eigen voerbak. De host kiest de gamemode door in die bak te pikken; op het bordje staat dan "gekozen!". Na een wijziging moet iedereen opnieuw klaar zijn. Is de gamemode al gekozen, of ben je gast, dan zie je de regels. Tijdens een ronde kun je niet wisselen. Een nieuwe gamemode krijgt er een bak bij |
 | **Voerbak Dier** | Elke speler kiest welk dier hij of zij is; standaard ben je een duif. Je verandert meteen op die plek, in een wolk van opwaaiende veren en stof. Iedereen in de tuin ziet dat, en dit dier ben je ook in het spel, behalve bij Impostor Finder |
 | **Voerbak Instellingen** | Naam, geluid, muisgevoeligheid en over welke schouder je kijkt |
 | **Voerbak Start** | Pikken betekent "klaar". Zodra één speler klaar is, zien de anderen groot in beeld "Ren naar Start!". Is iedereen klaar, dan telt het spel af |
@@ -92,7 +94,7 @@ Je loopt naar een voerbak en pikt erin om hem te gebruiken.
 ## Gamemodes
 
 ### Begin van elke ronde
-Dit geldt voor iedere gamemode:
+Dit geldt voor iedere gamemode, behalve Hide & seek. Die heeft geen schuur en begint op het kleed in de tuin.
 
 1. De gamemode is gekozen en iedereen is klaar.
 2. Alle spelers lopen vanzelf de schuur in, als het dier dat ze bij de voerbak Dier zijn geworden. In de schuur verandert niemand meer. Impostor Finder is de uitzondering: daar word je in de schuur een willekeurig dier.
@@ -116,6 +118,7 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 | **Free for All** | Eén leven, ieder voor zich | De laatste speler |
 | **Impostor Finder** | Iedereen is een impostor en een willekeurig dier. Je zoekt de andere spelers en valt ze van dichtbij aan. Eén leven; de regels staan hieronder | De laatste speler die overblijft |
 | **Petryk** | Je houdt zo lang mogelijk een slablaadje vast, terwijl de andere dieren het proberen af te pakken. Roept het kindje, dan ren je met het blaadje naar hem toe voor extra punten; de regels staan hieronder | De meeste punten |
+| **Hide & seek** | Eén speler zoekt, de anderen verstoppen zich in het huis; de regels staan hieronder | De zoeker als iedereen gevonden is, anders de verstoppers die over zijn |
 
 ### Impostor Finder
 - **De menigte:** er lopen altijd 15 dieren in de boomgaard, spelers meegeteld: vijf soorten, van elke soort drie. AI-dieren vullen de plekken aan. Er doen hooguit 8 spelers mee.
@@ -137,6 +140,30 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 - **Een speler vertrekt:** had die het blaadje, dan valt het daar op de grond.
 - **Einde:** de ronde duurt 5 minuten, vanaf het moment dat je zelf bestuurt. De meeste punten wint. Bij een gelijke stand zijn er meer winnaars; heeft niemand punten, dan wint niemand. De knop terug naar de tuin verschijnt 5 seconden na het einde, zodat iedereen de eindstand ziet.
 - **Alleen oefenen:** ben je de enige speler, dan duurt de oefenronde ook 5 minuten.
+
+### Hide & seek
+- **Het begin:** iedereen staat als eigen lobbydier op het kleed in de tuin. Eén willekeurige speler is de zoeker. Dat is niet twee rondes achter elkaar dezelfde speler, als het anders kan.
+- **Verstoppen:** de anderen hebben 30 seconden om het huis in te rennen en een plek te zoeken. De zoeker staat zolang vast op het kleed en ziet alleen een donker scherm met een teller.
+- **Te laat:** wie nog buiten is als het zoeken begint, komt op een willekeurige vrije verstopplek terecht. Zo is niemand kansloos.
+- **Zoeken:** de zoeker heeft 3 minuten. Een verstopper vinden doe je door vlak bij hem te pikken, met de linkermuisknop. Door een muur of gordijn heen lukt dat niet: je moet er echt bij kunnen. In het bad moet je zelf springen.
+- **Gevonden:** het dier valt om. Die speler ligt eruit en kijkt mee met de anderen.
+- **Van plek wisselen:** verstoppers mogen zich tijdens het zoeken verplaatsen, maar blijven in het huis. Wie langer dan 5 seconden achter elkaar buiten is, ligt eruit.
+- **Geheim:** de zoeker ziet geen namen, pijlen of andere aanwijzingen. In beeld staat alleen hoeveel dieren er nog verstopt zitten. Wel hoor je dieren die vlakbij zijn, dus stilzitten helpt.
+- **Einde:** is iedereen gevonden, dan wint de zoeker. Is de tijd op, dan winnen alle verstoppers die nog niet gevonden zijn. De knop terug naar de tuin verschijnt na 5 seconden.
+- **Een speler vertrekt:** gaat de zoeker weg, dan stopt de ronde zonder winnaar. Een verstopper die weggaat, telt niet meer mee.
+- **Alleen oefenen:** ben je de enige speler, dan zoek jij. Zes AI-dieren zitten elk op een andere verstopplek en je hoeft maar 5 seconden te wachten. Met meer spelers zijn er geen AI-dieren.
+
+**Het huis**
+
+De hal ligt achter de keuken en komt uit op alle andere kamers. Tussen de woonkamer en de slaapkamer zit ook een deur, en de badkamer heeft een kattenluik naar de hal. Zo kun je overal langs twee kanten weg.
+
+| Kamer | Verstopplekken |
+|---|---|
+| **Keuken** | Onder de eettafel, achter de keukendeur, in een kartonnen doos |
+| **Hal** | Achter de jassen aan de kapstok, onder het bankje, in een kartonnen doos |
+| **Woonkamer** | In de open haard, onder de bank, achter het gordijn, achter de grote plant, boven op de boekenkast (via de lage kast) |
+| **Slaapkamer** | Onder het bed, in de kledingkast, onder het bureau, achter de grote knuffelbeer, boven op de ladekast (via het bed) |
+| **Badkamer** | In de wasmand, in het bad, achter het douchegordijn, boven op de linnenkast (via de krat en de wasmachine) |
 
 ## Voorstel: stamina bij het rennen
 Dit is een voorstel en zit nog niet in het spel. Nu kun je onbeperkt rennen.
@@ -165,12 +192,12 @@ Dit is een voorstel en zit nog niet in het spel. Nu kun je onbeperkt rennen.
 ## Ideeën die nog open zijn
 Deze ideeën worden nu nog niet gemaakt. De code houdt er wel rekening mee, zodat ze later makkelijk toe te voegen zijn.
 
-- **Huis:** een woonkamer naast de keuken, met een kattenluik als tweede ingang. Binnen zijn meer schuilplekken maar minder duiven, dus val je sneller op.
+- **Huis in andere gamemodes:** het huis van Hide & seek ook als map voor bijvoorbeeld Impostor Finder. Binnen zijn meer schuilplekken maar minder duiven, dus val je sneller op.
+- **Bovenverdieping:** een trap naar boven, met nog meer kamers om je te verstoppen.
 - **Extra's in de tuin:** moestuin, vijver of boom.
 - **Rondes:** hoe lang duurt een ronde Deathmatch?
 - **Weinig spelers:** vullen AI-agenten de ronde aan?
 - **Gamemodes:**
-  - **Hide & seek:** de spelers verstoppen zich en een zoeker probeert ze te vinden.
   - **Tikkertje:** één speler is de tikker en probeert de anderen te tikken; wie getikt wordt, is de nieuwe tikker.
   - **Red light, green light:** bij groen licht loop je naar de finish, bij rood licht sta je stil; wie dan nog beweegt, is af.
   - **Race met RC-auto's:** je racet met RC-auto's over een baan van A naar B.

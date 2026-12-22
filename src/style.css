@@ -83,6 +83,8 @@ kbd {
 }
 .label.ready { background: var(--green); }
 
+.label.seeker { background: var(--red); }
+.players .seeker small { color: var(--red); font-weight: bold; }
 .label.holder { background: #4f8a1f; font-size: 17px; }
 .label.leaf { background: #4f8a1f; }
 /* Een groen pijltje dat ook van ver opvalt. */

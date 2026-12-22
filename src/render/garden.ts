@@ -5,6 +5,7 @@ import { MODES, type GameMode } from '../sim/modes';
 import { isOver } from '../sim/shape';
 import { buildHedge } from './hedge';
 import { buildHouse } from './house';
+import { CLOSED_DOOR } from './kitchen';
 import { buildPlant } from './plants';
 import { lumpy } from './shapes';
 import * as tex from './textures';
@@ -21,6 +22,8 @@ export interface GardenView {
   modeBowls: Record<GameMode, TextBoard>;
   settingsBowl: TextBoard;
   startBowl: TextBoard;
+  /** De dichte deur en muur tussen de keuken en de rest van het huis. */
+  innerDoor: THREE.Object3D;
 }
 
 const lambert = (color: string, map?: THREE.Texture) =>
@@ -97,6 +100,7 @@ export function buildGarden(): GardenView {
     green: lambert('#5f7a3c'),
     purple: lambert('#6d5580'),
     ochre: lambert('#a9783a'),
+    blue: lambert('#4a6484'),
     red: lambert('#9c4a3b'),
     roof: lambert('#3a4046'),
   };
@@ -339,5 +343,5 @@ export function buildGarden(): GardenView {
   settingsBowl.write([{ text: 'Instellingen', size: 0.24 }]);
   startBowl.write([{ text: 'Start', size: 0.3 }]);
 
-  return { root, sign, modeBowls, settingsBowl, startBowl };
+  return { root, sign, modeBowls, settingsBowl, startBowl, innerDoor: root.getObjectByName(CLOSED_DOOR)! };
 }

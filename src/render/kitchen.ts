@@ -1,13 +1,19 @@
 import * as THREE from 'three';
 import { house, tableLegs } from '../maps/house';
-import { kitchenThings, type KitchenLook } from '../maps/houseThings';
+import { closedDoorThings, kitchenThings, type KitchenLook } from '../maps/houseThings';
 import { box, lambert } from './shapes';
 import * as tex from './textures';
 import { buildThing, type Looks } from './things';
 
+/** Zo heet het deel dat weg moet als de binnendeur open is. */
+export const CLOSED_DOOR = 'dichte binnendeur';
+
 /** De keuken achter de keukendeur. Maten komen uit de map, zodat je botst op wat je ziet. */
 export function buildKitchen(): THREE.Group {
   const root = new THREE.Group();
+  const closed = new THREE.Group();
+  closed.name = CLOSED_DOOR;
+  root.add(closed);
   const { front, wall, door, kitchen } = house;
   const { minX, maxX, minZ, maxZ, height, counter, cupboards, fridge, table, chair, bin, innerDoor } = kitchen;
   const length = maxX - minX;
@@ -67,7 +73,7 @@ export function buildKitchen(): THREE.Group {
   add(box(wall, 0.02, door.width), lit('#8d8a84'), front + wall / 2, -0.01, door.z);
   add(box(length, 0.05, width), white, midX, height + 0.025, midZ);
   add(box(0.05, height, width), plaster, maxX + 0.025, height / 2, midZ);
-  add(box(length, height, 0.05), plaster, midX, height / 2, minZ - 0.025);
+  add(box(length, height, 0.05), plaster, midX, height / 2, minZ - 0.025, closed);
   const skin = 0.02;
   add(box(length, height, skin), plaster, midX, height / 2, maxZ - skin / 2);
   const doorLeft = door.z - door.width / 2;
@@ -81,14 +87,14 @@ export function buildKitchen(): THREE.Group {
   add(box(length, 0.12, 0.03), white, midX, 0.06, maxZ - skin - 0.015);
   const innerLeft = innerDoor.x - innerDoor.width / 2;
   const innerRight = innerDoor.x + innerDoor.width / 2;
-  for (const [from, to] of [[minX, innerLeft], [innerRight, maxX]] as const) add(box(to - from, 0.12, 0.03), white, (from + to) / 2, 0.06, minZ + 0.015);
+  for (const [from, to] of [[minX, innerLeft], [innerRight, maxX]] as const) add(box(to - from, 0.12, 0.03), white, (from + to) / 2, 0.06, minZ + 0.015, closed);
   edge(midX, minZ, length, 0);
   edge(midX, maxZ, length, Math.PI);
 
   // --- Dichte deur naar de rest van het huis ---
-  add(box(innerDoor.width, innerDoor.height, 0.03), white, innerDoor.x, innerDoor.height / 2, minZ + 0.015);
-  add(box(innerDoor.width - 0.16, innerDoor.height - 0.1, 0.03), wood(1, 1, '#d8b48c'), innerDoor.x, innerDoor.height / 2 - 0.05, minZ + 0.03);
-  for (const y of [0.55, 1.45]) add(box(innerDoor.width - 0.4, 0.7, 0.02), wood(1, 0.5, '#c39f78'), innerDoor.x, y, minZ + 0.05);
+  add(box(innerDoor.width, innerDoor.height, 0.03), white, innerDoor.x, innerDoor.height / 2, minZ + 0.015, closed);
+  add(box(innerDoor.width - 0.16, innerDoor.height - 0.1, 0.03), wood(1, 1, '#d8b48c'), innerDoor.x, innerDoor.height / 2 - 0.05, minZ + 0.03, closed);
+  for (const y of [0.55, 1.45]) add(box(innerDoor.width - 0.4, 0.7, 0.02), wood(1, 0.5, '#c39f78'), innerDoor.x, y, minZ + 0.05, closed);
 
   // --- Aanrecht en bovenkastjes langs de achterwand ---
   const counterLength = counter.endZ - minZ;
@@ -181,5 +187,6 @@ export function buildKitchen(): THREE.Group {
     apple: lit('#b0503c'), orange: lit('#c79a3f'), lime: lit('#8aa04a'),
   };
   for (const thing of kitchenThings) root.add(buildThing(thing, looks));
+  for (const thing of closedDoorThings) closed.add(buildThing(thing, looks));
   return root;
 }

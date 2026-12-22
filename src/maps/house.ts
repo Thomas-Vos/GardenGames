@@ -43,7 +43,7 @@ export const house = {
     ],
     chair: { size: 0.4, seat: 0.46, back: 0.95 },
     bin: { x: 6.6, z: 5.1, r: 0.18, height: 0.6 },
-    /** Nog dicht; hierachter komt later de woonkamer. */
+    /** Dicht in de lobby. Bij Hide & seek loop je hier naar de rest van het huis. */
     innerDoor: { x: 7.7, width: 0.95, height: 2.05 },
   },
 } as const;
@@ -73,12 +73,14 @@ const inside = front + wall;
 const doorLeft = door.z - door.width / 2 + door.post;
 const doorRight = door.z + door.width / 2 - door.post;
 
-/** Alles waar je nergens doorheen kunt: de gevel en de kamers die nog niet bestaan. */
+/** De kamers achter de binnendeur. In de lobby zijn die dicht; bij Hide & seek komen er echte kamers. */
+export const closedRooms: Collider = block(inside, kitchen.maxX, house.minZ, kitchen.minZ, house.eaves);
+
+/** De gevel en alles boven de keuken. */
 const solidParts: Collider[] = [
   block(front, inside, house.minZ, doorLeft, house.eaves),
   block(front, inside, doorRight, house.maxZ, house.eaves),
   block(front, inside, doorLeft, doorRight, house.eaves, door.height - door.post),
-  block(inside, kitchen.maxX, house.minZ, kitchen.minZ, house.eaves),
   block(inside, kitchen.maxX, kitchen.minZ, kitchen.maxZ, house.eaves, kitchen.height),
 ];
 

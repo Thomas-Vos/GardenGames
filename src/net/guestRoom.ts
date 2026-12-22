@@ -1,4 +1,4 @@
-import { roundMaps } from '../maps/orchard';
+import { roundMaps } from '../maps/rounds';
 import type { GameMap } from '../maps/types';
 import { DEFAULT_ANIMAL, type AnimalKind } from '../sim/animals';
 import type { LobbyState } from '../sim/lobby';
@@ -176,7 +176,7 @@ export class GuestRoom implements Room {
     const before = this.round;
     this.round = round;
     if (!before !== !round) this.buffer.clear();
-    if (!before !== !round || (before?.phase !== 'playing' && round?.phase === 'playing')) this.placed = false;
+    if (!before !== !round || (!isControlling(before, this.selfId) && isControlling(round, this.selfId))) this.placed = false;
   }
 
   private reconcile(ack: number, pigeons: PigeonEntry[]): void {

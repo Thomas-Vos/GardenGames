@@ -1,6 +1,6 @@
 import { gardenThings } from './gardenThings';
-import { house, houseColliders } from './house';
-import { facadeThings, kitchenThings } from './houseThings';
+import { closedRooms, house, houseColliders } from './house';
+import { closedDoorThings, facadeThings, kitchenThings } from './houseThings';
 import { layout } from './layout';
 import { createTerrain, type Hill } from './terrain';
 import { MODES } from '../sim/modes';
@@ -42,11 +42,14 @@ const hedge: Collider = {
 const inGarden = gardenThings.flatMap((thing) => collidersOf(thing, terrain(thing.x, thing.z)));
 const inHouse = [...facadeThings, ...kitchenThings].flatMap((thing) => collidersOf(thing));
 
+/** De tuin en de keuken, zonder de dichte binnendeur. Een map waarin die open is, bouwt hierop verder. */
+export const openGarden: readonly Collider[] = [...inGarden, hedge, ...houseColliders, ...inHouse];
+
 export const garden: GameMap = {
   id: 'garden',
   bounds,
   terrain,
-  colliders: [...inGarden, hedge, ...houseColliders, ...inHouse],
+  colliders: [...openGarden, closedRooms, ...closedDoorThings.flatMap((thing) => collidersOf(thing))],
   interactables: [
     { id: 'sign', x: sign.x + 0.3, z: sign.z, reach: 1.1 },
     ...MODES.map(({ mode }) => ({ id: mode, ...bowls[mode], reach: 0.8 })),

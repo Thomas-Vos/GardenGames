@@ -1,9 +1,11 @@
+import { hideHouse } from '../maps/hideHouse';
 import { orchard, petrykOrchard } from '../maps/orchard';
 import type { GameMap } from '../maps/types';
 import type { AnimalKind } from '../sim/animals';
+import { HideRound } from '../sim/hide';
 import { ImpostorRound } from '../sim/impostor';
 import { Lobby, type LobbyState } from '../sim/lobby';
-import type { GameMode, RoundInfo } from '../sim/modes';
+import type { GameMode, RoundGame, RoundInfo } from '../sim/modes';
 import { PetrykRound } from '../sim/petryk';
 import { STEP, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import { Visitors } from '../sim/visitors';
@@ -35,7 +37,9 @@ export class HostRoom implements Room {
   lobby: LobbyState;
   round: RoundInfo | null = null;
 
-  private game: ImpostorRound | PetrykRound | null = null;
+  private game: RoundGame | null = null;
+  /** Wie bij Hide & seek de vorige keer zocht. */
+  private lastSeeker: number | null = null;
   private sentVersion = -1;
   private readonly rules: Lobby;
   /** Iedereen in de lobbytuin, de host ook. */
@@ -116,9 +120,9 @@ export class HostRoom implements Room {
     } else {
       this.visitors.tick();
       this.current = this.visitors.get(HOST_ID).state;
-      // Geraakt: je staat meteen op je nieuwe plek, zonder erheen te schuiven.
-      if (this.current.life !== this.previous.life) this.previous = this.current;
     }
+    // Geraakt of verplaatst: je staat meteen op je nieuwe plek, zonder erheen te schuiven.
+    if (this.current.life !== this.previous.life) this.previous = this.current;
     if (this.rules.tick(STEP)) {
       this.publishLobby();
       if (this.rules.hasStarted && !this.game) this.startRound();
@@ -231,12 +235,24 @@ export class HostRoom implements Room {
 
   private startRound(): void {
     const { mode, players } = this.lobby;
-    this.game = mode === 'petryk' ? new PetrykRound(petrykOrchard, players) : new ImpostorRound(orchard, players.map(({ id }) => id));
+    this.game = this.createRound(mode, players);
     this.sentVersion = -1;
     this.previous = this.current = this.game.bodyOf(HOST_ID)!.state;
     this.buffer.clear();
     this.publishRound();
     this.publishPositions();
+  }
+
+  private createRound(mode: GameMode, players: LobbyState['players']): RoundGame {
+    switch (mode) {
+      case 'impostor': return new ImpostorRound(orchard, players.map(({ id }) => id));
+      case 'petryk': return new PetrykRound(petrykOrchard, players);
+      case 'hide': {
+        const round = new HideRound(hideHouse, players, this.lastSeeker);
+        this.lastSeeker = round.seeker;
+        return round;
+      }
+    }
   }
 
   /** Vertelt elke speler alleen wat die mag weten. */
@@ -248,11 +264,17 @@ export class HostRoom implements Room {
   }
 
   private publishPositions(): void {
-    const animals: (Condition & { id: number; state: PigeonState })[] = this.game?.bodies
+    const { game } = this;
+    const everyone: (Condition & { id: number; state: PigeonState })[] = game?.bodies
       ?? this.visitors.all.map(({ id, state, attacks }) => ({ ...FINE, id, state, attacks }));
-    this.buffer.push(this.now, animals.filter(({ id }) => id !== this.bodyId).map((animal) => toPose(animal.id, animal.state, animal)));
-    const pigeons = animals.map((animal) => packPigeon(animal.id, animal.state, animal));
-    for (const { channel, ack } of this.guests.values()) send(channel, { type: 'positions', ack, pigeons });
+    // Ook de host krijgt alleen te zien wat hij als speler mag weten.
+    const own = game?.visibleTo?.(HOST_ID) ?? everyone;
+    this.buffer.push(this.now, own.filter(({ id }) => id !== this.bodyId).map((animal) => toPose(animal.id, animal.state, animal)));
+    const pigeons = everyone.map((animal) => packPigeon(animal.id, animal.state, animal));
+    for (const [id, { channel, ack }] of this.guests) {
+      const visible = game?.visibleTo?.(id).map((animal) => animal.id);
+      send(channel, { type: 'positions', ack, pigeons: visible ? pigeons.filter((pigeon) => visible.includes(pigeon.id)) : pigeons });
+    }
   }
 }
 

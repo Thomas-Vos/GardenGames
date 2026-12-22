@@ -2,13 +2,16 @@ import type { NetworkStatus } from '../net/network';
 import type { InteractableId } from '../maps/types';
 import type { AnimalPortraits } from '../render/portraits';
 import { ANIMALS, animalName, type AnimalKind } from '../sim/animals';
+import type { HideInfo } from '../sim/hide';
 import type { ImpostorInfo } from '../sim/impostor';
 import { MAX_NAME_LENGTH, shouldRush, type LobbyState } from '../sim/lobby';
 import { MODES, isGameMode, modeName, type GameMode, type RoundInfo } from '../sim/modes';
 import type { PetrykInfo } from '../sim/petryk';
 import { SENSITIVITY, type Settings } from '../settings';
 import { CODE_LENGTH } from '../net/code';
+import { isBlind } from '../net/room';
 import { el, setText } from './dom';
+import { HideHud } from './hideHud';
 import { PetrykHud, ranking, type Directions } from './petrykHud';
 import { rules } from './rules';
 
@@ -40,7 +43,7 @@ export interface UiActions {
   panelChanged(open: boolean): void;
 }
 
-/** Zoveel seconden na het einde van Petryk komt de knop terug naar de tuin pas in beeld. */
+/** Zoveel seconden na het einde van Petryk of Hide & seek komt de knop terug naar de tuin pas in beeld. */
 const BACK_DELAY = 5;
 
 /** De tekstballon blijft onder de balk met de tijd, ook als je vlak voor het kindje staat. */
@@ -51,7 +54,7 @@ export interface Label {
   x: number;
   y: number;
   text: string;
-  look?: 'ready' | 'holder' | 'leaf' | 'bubble';
+  look?: 'ready' | 'holder' | 'leaf' | 'bubble' | 'seeker';
 }
 
 interface Panel {
@@ -87,10 +90,11 @@ export class Ui {
   /** Voor wie nog niet klaar is, zodra een ander dat wel is. */
   private readonly rush = el('p', { className: 'rush', hidden: true });
   private readonly toasts = el('div', { className: 'toasts' });
-  /** Dekt alles af zolang iedereen in de donkere schuur staat. */
+  /** Dekt alles af zolang iedereen in de donkere schuur staat, of zolang jij als zoeker niets mag zien. */
   private readonly shed = el('div', { className: 'shed', hidden: true });
   private readonly slow = el('p', { className: 'slow', hidden: true }, 'Au! Je bent even trager');
   private readonly petryk = new PetrykHud();
+  private readonly hide = new HideHud();
   private readonly labels = new Map<string, HTMLElement>();
   private readonly labelLayer = el('div', { className: 'labels' });
   private current: { id: PanelId; panel: Panel } | null = null;
@@ -106,7 +110,7 @@ export class Ui {
     root.append(
       this.labelLayer,
       el('section', { className: 'corner' }, this.codeLine, this.ownerLine, this.players),
-      this.prompt, this.hint, this.slow, this.petryk.root, this.rush, this.countdown, this.shed, this.toasts, this.dialog,
+      this.prompt, this.hint, this.slow, this.petryk.root, this.hide.root, this.rush, this.countdown, this.shed, this.toasts, this.dialog,
     );
     this.dialog.addEventListener('cancel', (event) => {
       event.preventDefault();
@@ -162,6 +166,7 @@ export class Ui {
     setText(this.ownerLine, `Tuin van ${hostOf(state)?.name ?? 'de host'}`);
     this.players.replaceChildren(...playerRows(state));
     this.petryk.update(round?.mode === 'petryk' ? round : null, state.selfId, (id) => nameOf(state, id));
+    this.hide.update(round?.mode === 'hide' ? round : null, state.selfId);
     this.countdown.hidden = lobby.phase !== 'countdown';
     setText(this.countdown, String(lobby.countdown));
     const waiting = shouldRush(lobby, state.selfId);
@@ -178,7 +183,15 @@ export class Ui {
           : 'Straks lopen jullie vanzelf naar buiten. Midden in de tuin ligt het slablaadje!'),
       );
     }
-    this.shed.hidden = !inShed;
+    const blind = isBlind(round, state.selfId);
+    if (blind && round?.mode === 'hide') {
+      this.shed.replaceChildren(
+        el('p', {}, 'Jij bent de zoeker. Ogen dicht!'),
+        el('strong', {}, String(round.timeLeft)),
+        el('p', {}, 'De anderen verstoppen zich nu in het huis. Vind ze door vlak bij ze te klikken.'),
+      );
+    }
+    this.shed.hidden = !inShed && !blind;
     this.current?.panel.update(state);
   }
 
@@ -500,8 +513,8 @@ export class Ui {
     const leave = el('button', { type: 'button', onclick: () => this.actions.leaveGarden() }, 'Terug naar mijn eigen tuin');
     const wait = el('p', { className: 'note' }, 'De host brengt jullie zo terug naar de tuin.');
     const intro = el('p');
-    // Bij Petryk even wachten, zodat iedereen de eindstand ziet en niemand per ongeluk doorklikt.
-    let mayLeave = this.state.round?.mode !== 'petryk';
+    // Bij Petryk en Hide & seek even wachten, zodat iedereen de eindstand ziet en niemand per ongeluk doorklikt.
+    let mayLeave = this.state.round?.mode === 'impostor';
     const timer = mayLeave ? undefined : setTimeout(() => {
       mayLeave = true;
       showButtons(this.state);
@@ -518,7 +531,7 @@ export class Ui {
         showButtons(state);
         const { round } = state;
         if (!round) return;
-        const result = round.mode === 'petryk' ? petrykResult(state, round) : impostorResult(state, round);
+        const result = round.mode === 'petryk' ? petrykResult(state, round) : round.mode === 'hide' ? hideResult(state, round) : impostorResult(state, round);
         setText(title, result.title);
         setText(intro, result.intro);
         list.replaceChildren(...result.rows);
@@ -539,6 +552,10 @@ function playerRows(state: UiState): HTMLElement[] {
   const { lobby, round } = state;
   if (round?.mode === 'petryk') {
     return ranking(round).map(({ player, points: count }) => playerRow(state, player, points(count), player === round.holder ? 'holder' : ''));
+  }
+  if (round?.mode === 'hide') {
+    return lobby.players.map(({ id }) => (id === round.seeker ? playerRow(state, id, 'zoekt', 'seeker')
+      : round.found.includes(id) ? playerRow(state, id, 'gevonden', 'out') : playerRow(state, id, 'verstopt')));
   }
   return lobby.players.map(({ id, ready }) => {
     if (round) return round.out.includes(id) ? playerRow(state, id, 'ligt eruit', 'out') : playerRow(state, id, 'doet mee');
@@ -575,6 +592,30 @@ function petrykResult(state: UiState, round: PetrykInfo): Result {
     intro: 'De eindstand:',
     rows: ranking(round).map(({ player, points: count, visits }) =>
       playerRow(state, player, points(count) + (visits ? `, ${visits}x bij het kindje` : ''), winners.includes(player) ? 'ready' : '')),
+  };
+}
+
+function hideResult(state: UiState, { seeker, found, caught, hidden, result }: HideInfo): Result {
+  const { lobby, selfId } = state;
+  const isSeeker = seeker === selfId;
+  const practice = lobby.players.length === 1 && isSeeker && found.length === 0 && caught + hidden > 0;
+  const survivors = lobby.players.filter(({ id }) => id !== seeker && !found.includes(id));
+  const seekerWins = result === 'found';
+  const hidersWin = result === 'time';
+  const intro = result === 'left' ? (lobby.players.some(({ id }) => id === seeker) ? 'Er zit niemand meer verstopt.' : 'De zoeker is vertrokken.')
+    : practice ? `Je vond ${caught} van de ${caught + hidden} dieren.`
+    : seekerWins ? 'Iedereen is gevonden.' : 'De tijd is op. Deze dieren zijn niet allemaal gevonden:';
+  return {
+    title: result === 'left' ? 'De ronde stopt'
+      : practice ? (seekerWins ? 'Alles gevonden!' : 'De tijd is op')
+      : seekerWins ? (isSeeker ? 'Jij wint!' : `${nameOf(state, seeker)} wint!`)
+      : survivors.some(({ id }) => id === selfId) ? 'Jij wint!' : 'De verstoppers winnen!',
+    intro,
+    rows: lobby.players.map(({ id }) => {
+      const survives = survivors.some((other) => other.id === id);
+      const note = id === seeker ? 'zoeker' : survives ? 'niet gevonden' : `als ${found.indexOf(id) + 1}e gevonden`;
+      return playerRow(state, id, note, (id === seeker ? seekerWins : survives && hidersWin) ? 'ready' : '');
+    }),
   };
 }
 

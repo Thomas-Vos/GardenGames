@@ -27,6 +27,7 @@ export const layout = {
     animal: { x: -0.85, z: 0.2 },
     settings: { x: 0.85, z: 0.2 },
     start: { x: 2.55, z: 0.5 },
+    hide: { x: 4.25, z: 0.55 },
   },
   rug: { x: 0, z: 3.1, width: 3.2, depth: 2 },
   /** Langs de rechterkant, met de keuken erin. */
