@@ -53,7 +53,7 @@ describe('klaar en aftellen', () => {
 describe('namen', () => {
   it('ruimt namen op', () => {
     expect(cleanName('  Thomas\n\t de   Duif ')).toBe('Thomas de Duif');
-    expect(cleanName('\u202e\u0000')).toBe('Duif');
+    expect(cleanName('\u202e\u0000')).toBe('Player');
     expect(Array.from(cleanName('🐦'.repeat(40)))).toHaveLength(MAX_NAME_LENGTH);
   });
 

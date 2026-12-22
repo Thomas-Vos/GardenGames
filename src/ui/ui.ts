@@ -197,7 +197,7 @@ export class Ui {
   private welcomePanel(): Panel {
     const name = this.nameField();
     name.value = '';
-    name.placeholder = 'Duif';
+    name.placeholder = 'Player';
     name.dataset.focus = '';
     const form = el('form', {
       onsubmit: (event) => {

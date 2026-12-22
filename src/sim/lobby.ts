@@ -4,7 +4,7 @@ export const MAX_PLAYERS = 8;
 export const MIN_PLAYERS = 2;
 export const COUNTDOWN_SECONDS = 5;
 export const MAX_NAME_LENGTH = 16;
-export const DEFAULT_NAME = 'Duif';
+export const DEFAULT_NAME = 'Player';
 
 export type Phase = 'garden' | 'countdown' | 'started';
 
@@ -24,7 +24,7 @@ export interface LobbyState {
   players: LobbyPlayer[];
 }
 
-/** Maakt een naam veilig en kort. Lege namen worden "Duif". */
+/** Maakt een naam veilig en kort. Lege namen worden "Player". */
 export function cleanName(name: string): string {
   const visible = name.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/gu, ' ').trim();
   return Array.from(visible).slice(0, MAX_NAME_LENGTH).join('').trim() || DEFAULT_NAME;
