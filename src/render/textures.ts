@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-/** Grove, in code getekende textures. Een vaste seed geeft overal hetzelfde beeld. */
+/** Korrelige, in code getekende textures. Een vaste seed geeft overal hetzelfde beeld. */
 export function seededRandom(seed: number): () => number {
   let state = seed;
   return () => {
@@ -9,120 +9,339 @@ export function seededRandom(seed: number): () => number {
   };
 }
 
-type Painter = (ctx: CanvasRenderingContext2D, random: () => number, size: number) => void;
+type Random = () => number;
+type Painter = (ctx: CanvasRenderingContext2D, random: Random, size: number) => void;
+
+const pick = (random: Random, colors: readonly string[]) => colors[Math.floor(random() * colors.length)]!;
+
+function createCanvas(width: number, height: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  return { canvas, ctx: canvas.getContext('2d', { willReadFrequently: true })! };
+}
 
 function pixelTexture(size: number, seed: number, paint: Painter): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  paint(canvas.getContext('2d')!, seededRandom(seed), size);
+  const { canvas, ctx } = createCanvas(size, size);
+  paint(ctx, seededRandom(seed), size);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.magFilter = THREE.NearestFilter;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   return texture;
 }
 
-function speckle(ctx: CanvasRenderingContext2D, random: () => number, size: number, colors: string[]): void {
+/** Vloeiende ruis die aan de randen op zichzelf aansluit. */
+function tileNoise(random: Random, cells: number, size: number): (x: number, y: number) => number {
+  const grid = Array.from({ length: cells * cells }, random);
+  const at = (x: number, y: number) => grid[(y % cells) * cells + (x % cells)]!;
+  const smooth = (t: number) => t * t * (3 - 2 * t);
+  return (px, py) => {
+    const x = (px / size) * cells;
+    const y = (py / size) * cells;
+    const x0 = Math.floor(x);
+    const y0 = Math.floor(y);
+    const tx = smooth(x - x0);
+    const ty = smooth(y - y0);
+    const top = at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx;
+    const bottom = at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx;
+    return top * (1 - ty) + bottom * ty;
+  };
+}
+
+/** Vlekken, vuil en korrel over een getekende texture. Elke laag is [aantal vlekken, sterkte]. */
+function weather(ctx: CanvasRenderingContext2D, random: Random, size: number, layers: readonly (readonly [number, number])[]): void {
+  const image = ctx.getImageData(0, 0, size, size);
+  const noises = layers.map(([cells, strength]) => ({ noise: tileNoise(random, cells, size), strength }));
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      ctx.fillStyle = colors[Math.floor(random() * colors.length)]!;
-      ctx.fillRect(x, y, 1, 1);
+      let light = 1;
+      for (const { noise, strength } of noises) light += (noise(x, y) - 0.5) * 2 * strength;
+      const i = (y * size + x) * 4;
+      for (let c = 0; c < 3; c++) image.data[i + c] = image.data[i + c]! * light;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
+export const grass = () =>
+  pixelTexture(256, 11, (ctx, random, size) => {
+    ctx.fillStyle = '#5d6b41';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 13000; i++) {
+      ctx.fillStyle = pick(random, ['#505f36', '#66764a', '#727f52', '#46552f', '#7f8059', '#586b3d']);
+      ctx.fillRect(Math.floor(random() * size), Math.floor(random() * size), 1, 2 + Math.floor(random() * 3));
+    }
+    weather(ctx, random, size, [[5, 0.09], [16, 0.1], [size, 0.1]]);
+  });
+
+const PLANK_TONES = {
+  fence: ['#8d7c68', '#988671', '#837361', '#a08e78'],
+  gate: ['#6d5340', '#765b47', '#634a39', '#7d624d'],
+  sign: ['#a5845b', '#ae8d63', '#9c7c55', '#b4946b'],
+};
+
+/** Vier verticale planken per texture. */
+export const planks = (base: keyof typeof PLANK_TONES) =>
+  pixelTexture(128, base === 'fence' ? 23 : 29, (ctx, random, size) => {
+    const width = size / 4;
+    for (let plank = 0; plank < 4; plank++) {
+      const left = plank * width;
+      ctx.fillStyle = PLANK_TONES[base][plank]!;
+      ctx.fillRect(left, 0, width, size);
+      for (let i = 0; i < 46; i++) {
+        ctx.fillStyle = random() > 0.4 ? 'rgba(40,26,14,0.13)' : 'rgba(255,240,215,0.1)';
+        ctx.fillRect(left + 2 + Math.floor(random() * (width - 3)), Math.floor(random() * size), 1, 10 + Math.floor(random() * 50));
+      }
+      for (let i = 0; i < 2; i++) {
+        const x = left + 7 + random() * (width - 14);
+        const y = random() * size;
+        for (const [radius, color] of [[3.4, 'rgba(50,32,18,0.3)'], [1.8, 'rgba(40,24,12,0.55)']] as const) {
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.ellipse(x, y, radius, radius * 1.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.fillStyle = 'rgba(24,16,10,0.75)';
+      ctx.fillRect(left, 0, 2, size);
+      ctx.fillStyle = 'rgba(255,240,215,0.16)';
+      ctx.fillRect(left + 2, 0, 1, size);
+      ctx.fillStyle = '#45423e';
+      for (const y of [12, size - 14]) ctx.fillRect(left + width / 2, y, 2, 2);
+    }
+    if (base !== 'sign') {
+      // Opspattend vuil en groene aanslag onderaan.
+      const dirt = ctx.createLinearGradient(0, size, 0, size * 0.6);
+      dirt.addColorStop(0, 'rgba(44,48,26,0.55)');
+      dirt.addColorStop(1, 'rgba(44,48,26,0)');
+      ctx.fillStyle = dirt;
+      ctx.fillRect(0, 0, size, size);
+    }
+    weather(ctx, random, size, [[6, 0.12], [24, 0.07], [size, 0.07]]);
+  });
+
+const BRICK_TONES = {
+  shed: { joint: '#535b63', stones: ['#6a7783', '#74808b', '#626e79', '#7b8690'] },
+  house: { joint: '#77746d', stones: ['#94918a', '#9c9992', '#89867f', '#a4a199'] },
+  red: { joint: '#8a7d72', stones: ['#8d5a48', '#96614e', '#825140', '#9d6a56'] },
+  yellow: { joint: '#8f8776', stones: ['#a8976f', '#b09f77', '#9e8d66', '#b7a681'] },
+};
+export type BrickTone = keyof typeof BRICK_TONES;
+
+function paintBricks(ctx: CanvasRenderingContext2D, random: Random, size: number, tone: BrickTone, rows: number): void {
+  const { joint, stones } = BRICK_TONES[tone];
+  const height = size / rows;
+  const width = height * 2;
+  const columns = size / width;
+  ctx.fillStyle = joint;
+  ctx.fillRect(0, 0, size, size);
+  for (let row = 0; row < rows; row++) {
+    const colors = Array.from({ length: columns }, () => pick(random, stones));
+    for (let column = 0; column <= columns; column++) {
+      const x = column * width - (row % 2 ? width / 2 : 0);
+      const y = row * height;
+      ctx.fillStyle = colors[column % columns]!;
+      ctx.fillRect(x + 1, y + 1, width - 2, height - 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.09)';
+      ctx.fillRect(x + 1, y + 1, width - 2, 1);
+      ctx.fillStyle = 'rgba(0,0,0,0.16)';
+      ctx.fillRect(x + 1, y + height - 2, width - 2, 1);
     }
   }
 }
 
-export const grass = () =>
-  pixelTexture(32, 11, (ctx, random, size) => {
-    speckle(ctx, random, size, ['#6fa544', '#69a040', '#76ac49', '#6fa544', '#64983c']);
-    for (let i = 0; i < 26; i++) {
-      ctx.fillStyle = random() > 0.5 ? '#86ba55' : '#588a36';
-      ctx.fillRect(Math.floor(random() * size), Math.floor(random() * size), 1, 2);
+/** Acht rijen stenen per texture. */
+export const bricks = (tone: BrickTone) =>
+  pixelTexture(128, tone === 'shed' ? 41 : 43, (ctx, random, size) => {
+    paintBricks(ctx, random, size, tone, 8);
+    weather(ctx, random, size, [[4, 0.1], [20, 0.09], [size, 0.09]]);
+  });
+
+/** Gevel met vier ramen, voor huizen in de verte. */
+export const facade = (tone: BrickTone) =>
+  pixelTexture(128, 47, (ctx, random, size) => {
+    paintBricks(ctx, random, size, tone, 32);
+    weather(ctx, random, size, [[4, 0.1], [size, 0.06]]);
+    for (const x of [14, 78]) {
+      for (const y of [14, 76]) {
+        ctx.fillStyle = '#c9c5ba';
+        ctx.fillRect(x, y, 36, 34);
+        ctx.fillStyle = '#3c4a56';
+        ctx.fillRect(x + 3, y + 3, 14, 28);
+        ctx.fillRect(x + 19, y + 3, 14, 28);
+        ctx.fillStyle = 'rgba(190,212,226,0.35)';
+        ctx.fillRect(x + 3, y + 3, 14, 9);
+        ctx.fillRect(x + 19, y + 3, 14, 9);
+        ctx.fillStyle = '#8b877d';
+        ctx.fillRect(x - 2, y + 34, 40, 3);
+      }
     }
   });
 
-/** Vier verticale planken per texture. */
-export const planks = (base: 'fence' | 'gate' | 'sign') =>
-  pixelTexture(32, base === 'fence' ? 23 : 29, (ctx, random, size) => {
-    const tones = {
-      fence: ['#a9764a', '#b18052', '#a06f45', '#b5875a'],
-      gate: ['#8f5f3b', '#986741', '#885936', '#9d6d47'],
-      sign: ['#c89a63', '#cfa26b', '#c3945d', '#d2a772'],
-    }[base];
-    const width = size / 4;
-    for (let plank = 0; plank < 4; plank++) {
-      ctx.fillStyle = tones[plank]!;
-      ctx.fillRect(plank * width, 0, width, size);
-      for (let i = 0; i < 9; i++) {
-        ctx.fillStyle = random() > 0.5 ? 'rgba(60,30,10,0.16)' : 'rgba(255,230,190,0.14)';
-        ctx.fillRect(plank * width + 1 + Math.floor(random() * (width - 2)), Math.floor(random() * size), 1, 3 + Math.floor(random() * 9));
-      }
-      ctx.fillStyle = 'rgba(45,24,10,0.6)';
-      ctx.fillRect(plank * width, 0, 1, size);
-    }
-  });
-
-export const bricks = (tone: 'shed' | 'house') =>
-  pixelTexture(32, tone === 'shed' ? 41 : 43, (ctx, random, size) => {
-    const tones =
-      tone === 'shed'
-        ? { joint: '#5d6b78', stones: ['#7c8e9e', '#8496a6', '#748696', '#8b9dac'] }
-        : { joint: '#8b8a86', stones: ['#a9a8a3', '#b1b0ab', '#a2a19c', '#b7b6b1'] };
-    ctx.fillStyle = tones.joint;
-    ctx.fillRect(0, 0, size, size);
-    for (let row = 0; row < 4; row++) {
-      const shift = row % 2 ? -8 : 0;
-      for (let column = 0; column < 3; column++) {
-        ctx.fillStyle = tones.stones[(row * 3 + (column % 2) + Math.floor(random() * 2)) % 4]!;
-        ctx.fillRect(shift + column * 16 + 1, row * 8 + 1, 15, 7);
+export const roofTiles = () =>
+  pixelTexture(64, 49, (ctx, random, size) => {
+    for (let y = 0; y < size; y += 8) {
+      for (let x = 0; x < size; x += 8) {
+        ctx.fillStyle = pick(random, ['#6b4a40', '#735046', '#62433a', '#7a574b']);
+        ctx.fillRect(x, y, 8, 8);
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.fillRect(x, y + 6, 8, 2);
+        ctx.fillRect(x, y, 1, 8);
       }
     }
+    weather(ctx, random, size, [[4, 0.12], [size, 0.08]]);
   });
 
 export const rug = () =>
-  pixelTexture(32, 53, (ctx, random, size) => {
-    speckle(ctx, random, size, ['#f1efe6', '#ebe9df', '#f5f3eb']);
-    for (let x = 0; x < size; x += 8) {
-      ctx.fillStyle = '#3d6ea8';
-      ctx.fillRect(x, 0, 4, size);
-      ctx.fillStyle = '#34608f';
-      for (let y = x % 16 ? 0 : 2; y < size; y += 4) ctx.fillRect(x + 1, y, 2, 2);
+  pixelTexture(128, 53, (ctx, random, size) => {
+    ctx.fillStyle = '#d9d5c8';
+    ctx.fillRect(0, 0, size, size);
+    for (let x = 0; x < size; x += 32) {
+      ctx.fillStyle = '#4a6d92';
+      ctx.fillRect(x, 0, 16, size);
+      ctx.fillStyle = '#3d5c7e';
+      for (let y = x % 64 ? 0 : 8; y < size; y += 16) ctx.fillRect(x + 4, y, 8, 8);
     }
+    // Weefsel
+    ctx.fillStyle = 'rgba(30,28,22,0.12)';
+    for (let y = 0; y < size; y += 2) ctx.fillRect(0, y, size, 1);
+    weather(ctx, random, size, [[5, 0.08], [size, 0.08]]);
   });
 
 export const stripes = () =>
-  pixelTexture(16, 59, (ctx, _random, size) => {
-    ['#d9553f', '#f3e6c8', '#e6a23c', '#f3e6c8', '#3f8f8b', '#f3e6c8', '#d9553f', '#f3e6c8'].forEach((color, i) => {
+  pixelTexture(64, 59, (ctx, random, size) => {
+    ['#a4503f', '#cfc4a8', '#b58842', '#cfc4a8', '#4a7773', '#cfc4a8', '#a4503f', '#cfc4a8'].forEach((color, i) => {
       ctx.fillStyle = color;
-      ctx.fillRect(0, i * 2, size, 2);
+      ctx.fillRect(0, i * 8, size, 8);
     });
+    weather(ctx, random, size, [[6, 0.1], [size, 0.1]]);
   });
 
 export const wicker = () =>
-  pixelTexture(16, 61, (ctx, _random, size) => {
-    for (let y = 0; y < size; y += 2) {
-      for (let x = 0; x < size; x += 2) {
-        ctx.fillStyle = (x + y) % 4 ? '#b98d57' : '#94693b';
-        ctx.fillRect(x, y, 2, 2);
+  pixelTexture(32, 61, (ctx, random, size) => {
+    for (let y = 0; y < size; y += 4) {
+      for (let x = 0; x < size; x += 4) {
+        ctx.fillStyle = (x + y) % 8 ? '#77644f' : '#594a3a';
+        ctx.fillRect(x, y, 4, 4);
+        ctx.fillStyle = 'rgba(20,14,8,0.45)';
+        ctx.fillRect(x, y + 3, 4, 1);
+      }
+    }
+    weather(ctx, random, size, [[size, 0.12]]);
+  });
+
+export const leaves = () =>
+  pixelTexture(64, 67, (ctx, random, size) => {
+    ctx.fillStyle = '#34482a';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 620; i++) {
+      ctx.fillStyle = pick(random, ['#48583a', '#546644', '#3f4e34', '#61734c', '#6e7d55', '#323f2b']);
+      ctx.fillRect(Math.floor(random() * size), Math.floor(random() * size), 2 + Math.floor(random() * 2), 2);
+    }
+    weather(ctx, random, size, [[5, 0.14], [size, 0.08]]);
+  });
+
+/** Licht verenpatroon; de kleur zelf komt uit het model. */
+export const feathers = () =>
+  pixelTexture(128, 71, (ctx, random, size) => {
+    ctx.fillStyle = '#dedede';
+    ctx.fillRect(0, 0, size, size);
+    // Van kop naar staart, zodat elke rij veren onder de vorige vandaan komt.
+    for (let row = 16; row >= -1; row--) {
+      const tones = Array.from({ length: 8 }, () => pick(random, ['#f0f0f0', '#e2e2e2', '#d6d6d6', '#e9e9e9']));
+      for (let column = 0; column <= 8; column++) {
+        const x = column * 16 + (row % 2 ? 8 : 0);
+        for (const [offset, color] of [[0, '#b9b9b9'], [-1.5, tones[column % 8]!]] as const) {
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.ellipse(x, row * 8 + offset, 8, 10, 0, 0, Math.PI);
+          ctx.fill();
+        }
+      }
+    }
+    weather(ctx, random, size, [[8, 0.09], [32, 0.06], [size, 0.06]]);
+    // Dit hoekje gebruiken onderdelen zonder veren, zoals snavel en poten.
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, size - 4, 4, 4);
+  });
+export const seeds = () =>
+  pixelTexture(32, 73, (ctx, random, size) => {
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        ctx.fillStyle = pick(random, ['#b08d4c', '#957038', '#c5a768', '#7b5a2d', '#cdb989']);
+        ctx.fillRect(x, y, 1, 1);
       }
     }
   });
 
-export const leaves = () =>
-  pixelTexture(16, 67, (ctx, random, size) => {
-    speckle(ctx, random, size, ['#3f7a37', '#47853d', '#376e31', '#549447']);
-  });
+/** Zachte schaduw waar iets de grond raakt. */
+export function contactShadow(): THREE.CanvasTexture {
+  const { canvas, ctx } = createCanvas(64, 64);
+  const fade = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  fade.addColorStop(0, 'rgba(0,0,0,1)');
+  fade.addColorStop(0.5, 'rgba(0,0,0,0.65)');
+  fade.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(canvas);
+}
 
-export const feathers = () =>
-  pixelTexture(16, 71, (ctx, random, size) => {
-    speckle(ctx, random, size, ['#8f9bab', '#97a3b2', '#8994a4', '#929eae']);
-  });
+/** Donkere rand langs de voet van een muur; donker zit aan de bovenkant van het vlak. */
+export function wallShadow(): THREE.CanvasTexture {
+  const { canvas, ctx } = createCanvas(4, 64);
+  const fade = ctx.createLinearGradient(0, 0, 0, 64);
+  fade.addColorStop(0, 'rgba(0,0,0,1)');
+  fade.addColorStop(0.35, 'rgba(0,0,0,0.4)');
+  fade.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, 4, 64);
+  return new THREE.CanvasTexture(canvas);
+}
 
-export const seeds = () =>
-  pixelTexture(16, 73, (ctx, random, size) => {
-    speckle(ctx, random, size, ['#e0b354', '#c8923a', '#efd08a', '#a87434', '#f4dfa8']);
-  });
+/** Rondom doorlopende lucht met zachte wolken en nevel boven de horizon. */
+export function sky(): THREE.CanvasTexture {
+  const width = 2048;
+  const height = 1024;
+  const { canvas, ctx } = createCanvas(width, height);
+  const random = seededRandom(5);
+  const fade = ctx.createLinearGradient(0, 0, 0, height);
+  fade.addColorStop(0, '#5583ad');
+  fade.addColorStop(0.3, '#86abc8');
+  fade.addColorStop(0.47, '#c4d3da');
+  fade.addColorStop(0.52, SKY_HORIZON);
+  fade.addColorStop(1, SKY_HORIZON);
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, width, height);
+  for (let i = 0; i < 34; i++) {
+    const high = random();
+    const cloudX = random() * width;
+    const cloudY = height * (0.45 - high * 0.28);
+    const scale = 0.45 + high;
+    const length = (110 + random() * 170) * scale;
+    for (let j = 0; j < 46; j++) {
+      const along = random() * 2 - 1;
+      const x = cloudX + along * length;
+      const y = cloudY + (random() - 0.5) * 34 * scale * (1.1 - Math.abs(along));
+      const radius = (14 + random() * 34) * scale * (1.15 - Math.abs(along) * 0.7);
+      // Ook links en rechts van de rand, zodat er geen naad ontstaat.
+      for (const shift of [-width, 0, width]) {
+        const puff = ctx.createRadialGradient(x + shift, y, 0, x + shift, y, radius);
+        puff.addColorStop(0, 'rgba(246,247,246,0.15)');
+        puff.addColorStop(1, 'rgba(246,247,246,0)');
+        ctx.fillStyle = puff;
+        ctx.fillRect(x + shift - radius, y - radius, radius * 2, radius * 2);
+      }
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.mapping = THREE.EquirectangularReflectionMapping;
+  return texture;
+}
 
+export const SKY_HORIZON = '#d3dbdb';
 /** Een getekend vlak met tekst dat je later opnieuw kunt beschrijven. */
 export class TextBoard {
   readonly texture: THREE.CanvasTexture;

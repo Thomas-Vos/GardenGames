@@ -3,7 +3,7 @@ import type { GameMap } from '../maps/types';
 import { cameraDistance } from '../sim/camera';
 import { buildGarden, type GardenView } from './garden';
 import { PigeonModel, type PigeonPose } from './pigeon';
-import { seededRandom } from './textures';
+import { SKY_HORIZON, sky } from './textures';
 
 const CAMERA_DISTANCE = 1.55;
 const CAMERA_TARGET_HEIGHT = 0.4;
@@ -19,7 +19,6 @@ export class SceneView {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(62, 1, 0.03, 90);
   private readonly pigeons = new Map<number, PigeonModel>();
-  private readonly clouds = new THREE.Group();
   private distance = CAMERA_DISTANCE;
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly map: GameMap) {
@@ -28,12 +27,16 @@ export class SceneView {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
-    this.scene.background = new THREE.Color('#8ecbf0');
-    this.scene.fog = new THREE.Fog('#b5dcf2', 18, 55);
-    this.scene.add(new THREE.HemisphereLight('#e6f3ff', '#b9b29c', 1.9));
-    const sun = new THREE.DirectionalLight('#fff1d2', 2.5);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.15;
+
+    this.scene.background = sky();
+    this.scene.fog = new THREE.Fog(SKY_HORIZON, 12, 60);
+    // Weinig licht van rondom en een sterke zon: dat geeft diepe schaduwen.
+    this.scene.add(new THREE.HemisphereLight('#c3d6e8', '#8a8268', 2.3));
+    const sun = new THREE.DirectionalLight('#ffebcb', 3.6);
     // Van rechtsvoor, zodat het bordje aan de schutting in de zon hangt.
-    sun.position.set(4, 11, 6.5);
+    sun.position.set(4.4, 9.5, 6.3);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.bias = -0.0006;
@@ -43,29 +46,8 @@ export class SceneView {
 
     this.garden = buildGarden();
     this.scene.add(this.garden.root);
-    this.addClouds();
     this.resize();
     window.addEventListener('resize', () => this.resize());
-  }
-
-  private addClouds(): void {
-    const material = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false });
-    const puff = new THREE.IcosahedronGeometry(1, 0);
-    const random = seededRandom(5);
-    for (let i = 0; i < 9; i++) {
-      const cloud = new THREE.Group();
-      for (let j = 0; j < 4; j++) {
-        const part = new THREE.Mesh(puff, material);
-        part.position.set(j * 1.3 - 2, random() * 0.5, random());
-        part.scale.set(1.5, 0.6 + random() * 0.5, 1);
-        cloud.add(part);
-      }
-      const angle = (i / 9) * Math.PI * 2;
-      cloud.position.set(Math.sin(angle) * 42, 15 + random() * 11, Math.cos(angle) * 42);
-      cloud.lookAt(0, cloud.position.y, 0);
-      this.clouds.add(cloud);
-    }
-    this.scene.add(this.clouds);
   }
 
   private resize(): void {
@@ -131,7 +113,7 @@ export class SceneView {
   }
 
   render(dt: number): void {
-    this.clouds.rotation.y += dt * 0.004;
+    this.scene.backgroundRotation.y += dt * 0.003;
     this.renderer.render(this.scene, this.camera);
   }
 }

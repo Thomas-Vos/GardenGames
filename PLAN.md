@@ -16,7 +16,13 @@ De eerste map is een achtertuin met een deel van het huis. Later komen er meer m
 Je ziet alles vanaf duifhoogte: een tuinstoel is enorm en een schutting is een muur.
 
 ## Grafische stijl
-Low poly 3D met grove, simpele textures. Dit geldt voor alles: dieren, voorwerpen en alle maps.
+Low poly 3D, maar net iets realistischer dan een tekenfilm. Dit geldt voor alles: dieren, voorwerpen en alle maps.
+
+- Dieren hebben één doorlopend lijf met zichtbare vlakken en een natuurlijke tekening, geen losse blokken
+- Simpele, korrelige textures met vlekken, slijtage en vuil
+- Gedempte, natuurlijke kleuren
+- Een sterke zon met duidelijke schaduwen, en donkere randen waar iets de grond raakt
+- Een lucht met zachte wolken en nevel in de verte, met eenvoudige huizen achter de schutting
 
 ## Techniek
 Het spel draait in de webbrowser. Spelers hoeven niets te installeren.
