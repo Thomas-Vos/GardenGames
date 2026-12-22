@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { frog, hedgehog, rabbit } from '../src/audio/voices/ground';
 import type { Render, Voice } from '../src/audio/voices/voice';
 import { seeded } from './seeded';
+import { effort } from './speed';
 
 const RATES = [44100, 48000];
 const SEEDS = Array.from({ length: 12 }, (_, i) => i * 977 + 1);
@@ -52,13 +53,7 @@ describe.each(SOUNDS)('$name', ({ render, longest }) => {
   });
 
   it('is snel berekend', () => {
-    // De snelste van een paar keer, zodat een drukke computer de test niet laat mislukken.
-    const times = SEEDS.map((seed) => {
-      const start = performance.now();
-      render(48000, seeded(seed));
-      return performance.now() - start;
-    });
-    expect(Math.min(...times)).toBeLessThan(30);
+    expect(effort((seed) => render(48000, seeded(seed)), SEEDS)).toBeLessThan(10);
   });
 });
 

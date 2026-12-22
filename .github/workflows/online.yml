@@ -1,0 +1,56 @@
+# Zet na elke push naar main de nieuwste versie op https://thomas-vos.github.io/GardenGames/
+# Mislukt een test of de build, dan blijft de vorige versie online.
+name: Online zetten
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  bouwen:
+    name: Testen en bouwen
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Een nieuwere push maakt het bouwen van een oudere versie overbodig.
+    concurrency:
+      group: bouwen
+      cancel-in-progress: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      # Controleert ook de TypeScript-code. Met ./ werken alle bestanden ook in de map /GardenGames/.
+      - run: npm run build -- --base=./
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  online:
+    name: Online zetten
+    needs: bouwen
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Wat al online gezet wordt, mag afmaken. Daarna komt alleen de nieuwste versie aan de beurt.
+    concurrency:
+      group: online
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5
