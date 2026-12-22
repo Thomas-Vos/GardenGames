@@ -6,6 +6,7 @@ import { GuestRoom, JoinError, type JoinProblem } from './net/guestRoom';
 import { HostRoom, refuse } from './net/hostRoom';
 import { Network } from './net/network';
 import type { Pose, Room } from './net/room';
+import { strideScale } from './render/animals/animal';
 import { animalPortraits } from './render/portraits';
 import { SceneView } from './render/scene';
 import { loadSettings, saveSettings, type Settings } from './settings';
@@ -154,6 +155,7 @@ export class Game {
     const { look } = this.controls;
     look.update(dt);
     this.view.updateCamera(self.x, self.y, self.z, look.cameraYaw, look.cameraPitch, this.settings.shoulder === 'left' ? -1 : 1, dt);
+    this.view.updateFieldOfView(self.speed, dt);
     this.view.render(dt);
 
     const labels = new Map<number, { x: number; y: number }>();
@@ -171,7 +173,7 @@ export class Game {
   private playMovement(self: Pose, poses: Pose[]): void {
     if (this.lastPose?.id === self.id) {
       if (!this.isFlying(self)) this.walked += Math.min(0.1, Math.hypot(self.x - this.lastPose.x, self.z - this.lastPose.z));
-      if (this.walked > STRIDE) {
+      if (this.walked > STRIDE * strideScale(self.speed)) {
         this.walked = 0;
         this.sounds.step();
       }

@@ -4,11 +4,14 @@ import type { AnimalKind } from '../sim/animals';
 import { cameraDistance } from '../sim/camera';
 import { groundHeight } from '../sim/pigeon';
 import { createAnimal } from './animals';
-import type { AnimalModel, AnimalPose, Slope } from './animals/animal';
+import { runShare, type AnimalModel, type AnimalPose, type Slope } from './animals/animal';
 import { buildGarden, type GardenView } from './garden';
 import { Puff } from './puff';
 import { SKY_HORIZON, sky } from './textures';
 
+const FIELD_OF_VIEW = 62;
+/** Zoveel graden wijder kijkt de camera op volle rensnelheid. */
+const RUN_VIEW = 5;
 const CAMERA_DISTANCE = 1.55;
 const CAMERA_TARGET_HEIGHT = 0.4;
 /** Zoveel meter staat de camera naast het dier, zodat je over zijn schouder kijkt. */
@@ -42,8 +45,9 @@ export class SceneView {
   readonly garden: GardenView;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(62, 1, 0.03, 90);
+  private readonly camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.03, 90);
   private readonly animals = new Map<number, Animal>();
+  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private puffs: Puff[] = [];
   private distance = CAMERA_DISTANCE;
   private cameraLift = 0;
@@ -190,6 +194,15 @@ export class SceneView {
     for (const { root } of [...this.animals.values()].map(({ model }) => model)) {
       root.visible = Math.hypot(position.x - root.position.x, position.y - root.position.y - 0.2, position.z - root.position.z) > HIDE_DISTANCE;
     }
+  }
+
+  /** Kijkt iets wijder als je rent, wat sneller aanvoelt. Niet voor wie beweging in zijn systeem heeft uitgezet. */
+  updateFieldOfView(speed: number, dt: number): void {
+    const wanted = FIELD_OF_VIEW + (this.calm.matches ? 0 : RUN_VIEW * runShare(speed));
+    const { fov } = this.camera;
+    if (Math.abs(wanted - fov) < 0.01) return;
+    this.camera.fov = fov + (wanted - fov) * Math.min(1, dt * 5);
+    this.camera.updateProjectionMatrix();
   }
 
   /** Plek op het scherm boven een dier, of null als dat achter de camera zit. */

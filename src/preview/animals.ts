@@ -54,7 +54,7 @@ function think(walker: Walker): void {
     const pace = 0.35 + Math.random() * 0.65;
     // Meestal vooruit, soms achteruit.
     const yaw = Math.random() < 0.2 ? angle : angle + Math.PI;
-    walker.input = { ...NO_INPUT, moveX: Math.sin(angle) * pace, moveZ: Math.cos(angle) * pace, yaw };
+    walker.input = { ...NO_INPUT, moveX: Math.sin(angle) * pace, moveZ: Math.cos(angle) * pace, yaw, sprint: Math.random() < 0.3 };
   }
 }
 

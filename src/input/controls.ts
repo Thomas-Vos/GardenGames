@@ -4,7 +4,8 @@ const FORWARD = ['KeyW', 'ArrowUp'];
 const BACK = ['KeyS', 'ArrowDown'];
 const LEFT = ['KeyA', 'ArrowLeft'];
 const RIGHT = ['KeyD', 'ArrowRight'];
-const MOVEMENT = new Set([...FORWARD, ...BACK, ...LEFT, ...RIGHT]);
+const SPRINT = ['ShiftLeft', 'ShiftRight'];
+const MOVEMENT = new Set([...FORWARD, ...BACK, ...LEFT, ...RIGHT, ...SPRINT]);
 
 const LEFT_BUTTON = 0;
 const RIGHT_BUTTON = 2;
@@ -89,9 +90,9 @@ export class Controls {
     this.look.stop();
   }
 
-  /** Looprichting in de wereld, gezien vanuit de duif. */
-  movement(): { moveX: number; moveZ: number } {
-    if (!this.active) return { moveX: 0, moveZ: 0 };
+  /** Looprichting in de wereld, gezien vanuit de duif, en of hij rent. */
+  movement(): { moveX: number; moveZ: number; sprint: boolean } {
+    if (!this.active) return { moveX: 0, moveZ: 0, sprint: false };
     const axis = (plus: string[], minus: string[]) =>
       Number(plus.some((k) => this.held.has(k))) - Number(minus.some((k) => this.held.has(k)));
     const forward = axis(FORWARD, BACK);
@@ -102,6 +103,7 @@ export class Controls {
     return {
       moveX: (-sin * forward + cos * right) / length,
       moveZ: (-cos * forward - sin * right) / length,
+      sprint: SPRINT.some((k) => this.held.has(k)),
     };
   }
 

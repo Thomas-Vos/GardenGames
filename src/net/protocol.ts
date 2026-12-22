@@ -3,7 +3,7 @@ import type { LobbyPlayer, LobbyState, Phase } from '../sim/lobby';
 import type { PigeonInput, PigeonState } from '../sim/pigeon';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 7;
+export const PROTOCOL_VERSION = 8;
 
 /** Redenen die de host kan geven om je niet (meer) toe te laten. */
 export const HOST_REASONS = ['version', 'full', 'started', 'host-away', 'host-stopped'] as const;
@@ -47,10 +47,11 @@ export function parseClientMessage(data: unknown): ClientMessage | null {
     case 'input': {
       const { seq, input } = data;
       if (!isCount(seq) || !isObject(input)) return null;
-      const { moveX, moveZ, yaw, peck, jump } = input;
-      if (!isNumber(moveX) || !isNumber(moveZ) || !isNumber(yaw) || typeof peck !== 'boolean' || typeof jump !== 'boolean') return null;
+      const { moveX, moveZ, yaw, peck, jump, sprint } = input;
+      if (!isNumber(moveX) || !isNumber(moveZ) || !isNumber(yaw)) return null;
+      if (typeof peck !== 'boolean' || typeof jump !== 'boolean' || typeof sprint !== 'boolean') return null;
       if (Math.abs(moveX) > 1 || Math.abs(moveZ) > 1) return null;
-      return { type: 'input', seq, input: { moveX, moveZ, yaw, peck, jump } };
+      return { type: 'input', seq, input: { moveX, moveZ, yaw, peck, jump, sprint } };
     }
     case 'ready':
       return typeof data.ready === 'boolean' ? { type: 'ready', ready: data.ready } : null;
