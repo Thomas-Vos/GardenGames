@@ -15,6 +15,9 @@ De eerste map is een achtertuin met een deel van het huis. Later komen er meer m
 
 Je ziet alles vanaf duifhoogte: een tuinstoel is enorm en een schutting is een muur.
 
+## Grafische stijl
+Low poly 3D met grove, simpele textures. Dit geldt voor alles: duiven, voorwerpen en alle maps.
+
 ## De lobby
 De lobby is geen los menu: **de tuin is het menu**. Je loopt meteen als duif rond en ziet je vrienden daar ook lopen.
 
@@ -58,6 +61,7 @@ Je loopt naar een voerbak en pikt erin om hem te gebruiken.
 | **Voerbak Gamemode** | De host kiest de gamemode; iedereen ziet de keuze op de bak |
 | **Voerbak Instellingen** | Naam, geluid en muisgevoeligheid |
 | **Voerbak Start** | Pikken betekent "klaar". Is iedereen klaar, dan telt het spel af |
+| **Voerbak Map** (later) | De host kiest de map, zodra er meer dan één is; iedereen ziet de keuze op de bak |
 | **Voerbak Uiterlijk** (later) | Kleur of hoedje voor je duif, alleen zichtbaar in de lobby, want in het spel zou het je verraden |
 
 `Esc` opent dezelfde opties als gewoon menu.
