@@ -78,7 +78,7 @@ Je loopt naar een voerbak en pikt erin om hem te gebruiken.
 |---|---|
 | **Bordje aan de schutting** | Toont je kamercode en laat je de code van een vriend invullen |
 | **Voerbak Gamemode** | De host kiest de gamemode; iedereen ziet de keuze op de bak |
-| **Voerbak Dier** | Elke speler kiest welk dier hij of zij is; standaard ben je een duif. Je verandert meteen op die plek, in een wolk van opwaaiende veren en stof. Iedereen in de tuin ziet dat, en dit dier ben je ook in het spel |
+| **Voerbak Dier** | Elke speler kiest welk dier hij of zij is; standaard ben je een duif. Je verandert meteen op die plek, in een wolk van opwaaiende veren en stof. Iedereen in de tuin ziet dat, en dit dier ben je ook in het spel, behalve bij Impostor Finder |
 | **Voerbak Instellingen** | Naam, geluid, muisgevoeligheid en over welke schouder je kijkt |
 | **Voerbak Start** | Pikken betekent "klaar". Is iedereen klaar, dan telt het spel af |
 | **Voerbak Map** (later) | De host kiest de map, zodra er meer dan één is; iedereen ziet de keuze op de bak |
@@ -92,7 +92,7 @@ Je loopt naar een voerbak en pikt erin om hem te gebruiken.
 Dit geldt voor iedere gamemode:
 
 1. De gamemode is gekozen en iedereen is klaar.
-2. Alle spelers lopen vanzelf de schuur in, als het dier dat ze bij de voerbak Dier zijn geworden. In de schuur verandert niemand meer.
+2. Alle spelers lopen vanzelf de schuur in, als het dier dat ze bij de voerbak Dier zijn geworden. In de schuur verandert niemand meer. Impostor Finder is de uitzondering: daar krijg je een willekeurig dier.
 3. De deur gaat open en de spelers lopen vanzelf tussen de andere dieren de tuin in. Zo verraadt niemand zich bij de deur. Die andere dieren doen mee als AI-dieren.
 4. Eenmaal in de tuin neemt elke speler de besturing over. De spelers gaan op in de menigte en de ronde begint, zonder apart laadscherm.
 
@@ -111,13 +111,13 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 |---|---|---|
 | **Deathmatch** | Na een uitschakeling kom je terug als een ander dier. Een speler raken levert een punt op, een AI-dier raken kost een punt | De meeste punten als de tijd op is |
 | **Free for All** | Eén leven, ieder voor zich | De laatste speler |
-| **Impostor Finder** | Een of meer spelers verstoppen zich als dier, de rest zoekt. Zoekers hebben weinig kogels, en een AI-dier raken kost er één extra. Daarna wisselen de rollen | De zoekers als ze iedereen vinden, anders de impostors |
+| **Impostor Finder** | Een of meer spelers verstoppen zich als een willekeurig dier, de rest zoekt. Je keuze bij de voerbak Dier telt hier niet. Van elk dier lopen er evenveel rond, spelers meegeteld, zodat niemand weet wie welk dier is. Zoekers hebben weinig kogels, en een AI-dier raken kost er één extra. Daarna wisselen de rollen | De zoekers als ze iedereen vinden, anders de impostors |
 
 ## Ideeën die nog open zijn
 Deze ideeën worden nu nog niet gemaakt. De code houdt er wel rekening mee, zodat ze later makkelijk toe te voegen zijn.
 
 - **Huis:** keuken en woonkamer, met een open tuindeur en een kattenluik als ingangen. Binnen zijn meer schuilplekken maar minder duiven, dus val je sneller op.
 - **Extra's in de tuin:** moestuin, vijver of boom.
-- **Impostor Finder:** zijn de zoekers herkenbaar, en hoeveel kogels krijgen ze?
+- **Impostor Finder:** zijn de zoekers herkenbaar, en hoeveel kogels krijgen ze? En waar krijg je je willekeurige dier, zonder dat iemand het ziet?
 - **Rondes:** hoe lang duurt een ronde?
 - **Weinig spelers:** vullen AI-agenten de ronde aan?
