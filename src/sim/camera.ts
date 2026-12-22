@@ -25,7 +25,7 @@ export function cameraDistance(
     if (x < minX + WALL_MARGIN || x > maxX - WALL_MARGIN) break;
     if (z < minZ + WALL_MARGIN || z > maxZ - WALL_MARGIN) break;
     const blocked = map.colliders.some((c) => {
-      if (y > c.height + WALL_MARGIN) return false;
+      if (y > c.height + WALL_MARGIN || y < (c.base ?? 0) - WALL_MARGIN) return false;
       if (c.kind === 'circle') return Math.hypot(x - c.x, z - c.z) < c.r + WALL_MARGIN;
       return Math.abs(x - c.x) < c.halfW + WALL_MARGIN && Math.abs(z - c.z) < c.halfD + WALL_MARGIN;
     });

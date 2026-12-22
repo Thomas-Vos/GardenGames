@@ -4,9 +4,11 @@ import type { Collider, GameMap } from '../maps/types';
 export const STEP = 1 / 30;
 export const WALK_SPEED = 1.7;
 export const PIGEON_RADIUS = 0.16;
+/** Van poten tot kruin. */
+export const PIGEON_HEIGHT = 0.4;
 export const PECK_TIME = 0.4;
 export const GRAVITY = 9.5;
-/** Net hoog genoeg om op het bankje te komen, niet op de stoel of de schutting. */
+/** Net hoog genoeg voor het bankje. De tafel haal je alleen via een lantaarn. */
 export const JUMP_HEIGHT = 0.68;
 const JUMP_SPEED = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT);
 /** Zo weinig lager dan een voorwerp telt nog als erbovenop. */
@@ -88,8 +90,13 @@ export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap)
 
   // De grond kan ook de bovenkant van een voorwerp zijn waar je op springt.
   const ground = groundHeight(x, z, y, map);
+  const ceiling = ceilingHeight(x, z, y, map);
   y += vy * STEP - (GRAVITY * STEP * STEP) / 2;
   vy -= GRAVITY * STEP;
+  if (y + PIGEON_HEIGHT > ceiling) {
+    y = ceiling - PIGEON_HEIGHT;
+    vy = Math.min(0, vy);
+  }
   if (y <= ground) {
     y = ground;
     vy = 0;
@@ -129,12 +136,25 @@ export function groundHeight(x: number, z: number, y: number, map: GameMap): num
   return ground;
 }
 
-/** Duwt een duif uit voorwerpen en muren. Boven een voorwerp botst hij er niet tegen. */
+/** Onderkant van wat er boven de duif hangt, zoals een tafelblad. */
+function ceilingHeight(x: number, z: number, y: number, map: GameMap): number {
+  let ceiling = Infinity;
+  for (const c of map.colliders) {
+    if (c.base === undefined || c.base >= ceiling || c.base + STEP_UP < y + PIGEON_HEIGHT) continue;
+    const pushed = pushOut(x, z, PIGEON_RADIUS, c);
+    if (pushed.x !== x || pushed.z !== z) ceiling = c.base;
+  }
+  return ceiling;
+}
+
+/** Duwt een duif uit voorwerpen en muren. Boven of onder een voorwerp botst hij er niet tegen. */
 export function resolveCollisions(x: number, z: number, radius: number, map: GameMap, y = 0): { x: number; z: number } {
   // Twee rondes, zodat je niet van het ene voorwerp in het andere geduwd wordt.
   for (let round = 0; round < 2; round++) {
     for (const collider of map.colliders) {
-      if (y + STEP_UP < collider.height) ({ x, z } = pushOut(x, z, radius, collider));
+      const above = y + STEP_UP >= collider.height;
+      const below = y + PIGEON_HEIGHT <= (collider.base ?? 0) + STEP_UP;
+      if (!above && !below) ({ x, z } = pushOut(x, z, radius, collider));
     }
     const { minX, maxX, minZ, maxZ } = map.bounds;
     x = Math.min(maxX - radius, Math.max(minX + radius, x));

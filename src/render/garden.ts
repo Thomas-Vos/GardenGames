@@ -127,9 +127,9 @@ export function buildGarden(): GardenView {
     // Ruimte voor de breedte van een pol, die ook nog schuin kan staan.
     const margin = 0.1;
     return garden.colliders.some((c) =>
-      c.kind === 'circle'
+      c.base === undefined && (c.kind === 'circle'
         ? Math.hypot(x - c.x, z - c.z) < c.r + margin
-        : Math.abs(x - c.x) < c.halfW + margin && Math.abs(z - c.z) < c.halfD + margin,
+        : Math.abs(x - c.x) < c.halfW + margin && Math.abs(z - c.z) < c.halfD + margin),
     );
   };
   for (let i = 0; i < tufts.count; i += 6) {
@@ -301,7 +301,8 @@ export function buildGarden(): GardenView {
   spot(layout.table.x, layout.table.z, 0.95);
   add(new THREE.CylinderGeometry(0.27, 0.3, 0.05, 8), metal, 0, 0.025, 0, table);
   add(new THREE.CylinderGeometry(0.045, 0.045, 1.05, 6), metal, 0, 0.55, 0, table);
-  add(new THREE.CylinderGeometry(0.46, 0.46, 0.06, 10), wood, 0, 1.1, 0, table);
+  const { radius, top } = layout.table;
+  add(new THREE.CylinderGeometry(radius, radius, 0.06, 10), wood, 0, top - 0.03, 0, table);
   const lantern = (x: number, y: number, z: number, size: number) => {
     const g = group(x, z, x);
     g.position.y = y;
@@ -317,7 +318,8 @@ export function buildGarden(): GardenView {
     lantern(x, 0, z, 1);
     spot(x, z, 0.55);
   }
-  lantern(layout.table.x + 0.1, 1.13, layout.table.z, 0.75);
+  const { tableLantern } = layout;
+  lantern(tableLantern.x, top, tableLantern.z, tableLantern.size);
 
   // --- Bloempot ---
   const pot = group(layout.flowerPot.x, layout.flowerPot.z);

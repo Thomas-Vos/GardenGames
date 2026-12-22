@@ -1,7 +1,12 @@
 /** Een obstakel waar duiven en de camera tegenaan botsen. Maten in meters. */
-export type Collider =
-  | { kind: 'box'; x: number; z: number; halfW: number; halfD: number; height: number }
-  | { kind: 'circle'; x: number; z: number; r: number; height: number };
+export type Collider = {
+  x: number;
+  z: number;
+  /** Hoogte van de bovenkant. Daar kun je op staan. */
+  height: number;
+  /** Hoogte van de onderkant, voor iets waar je onderdoor kunt. Zonder is dat de grond. */
+  base?: number;
+} & ({ kind: 'box'; halfW: number; halfD: number } | { kind: 'circle'; r: number });
 
 export type InteractableId = 'sign' | 'mode' | 'animal' | 'settings' | 'start';
 

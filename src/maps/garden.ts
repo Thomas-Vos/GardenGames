@@ -9,7 +9,9 @@ export const layout = {
     { x: 1.9, z: -4.3 },
   ],
   chair: { x: -4.9, z: -2.2 },
-  table: { x: 4.3, z: -2.4 },
+  table: { x: 4.3, z: -2.4, radius: 0.46, top: 1.13 },
+  /** Staat op de tafel en is een stuk kleiner dan die op het gras. */
+  tableLantern: { x: 4.4, z: -2.4, size: 0.75 },
   lanterns: [
     { x: 3.5, z: -1.7 },
     { x: 5, z: -1.6 },
@@ -26,18 +28,29 @@ export const layout = {
   rug: { x: 0, z: 3.1, width: 3.2, depth: 2 },
 } as const;
 
-const { hammock, chair, table, bench, flowerPot, sign, bowls } = layout;
+const { hammock, chair, table, tableLantern, bench, flowerPot, sign, bowls } = layout;
 
 const colliders: Collider[] = [
   { kind: 'circle', x: hammock.x - hammock.length / 2, z: hammock.z, r: 0.12, height: 1.5 },
   { kind: 'circle', x: hammock.x + hammock.length / 2, z: hammock.z, r: 0.12, height: 1.5 },
   ...layout.plants.map((p): Collider => ({ kind: 'circle', ...p, r: 0.36, height: 1.1 })),
   { kind: 'box', x: chair.x, z: chair.z, halfW: 0.5, halfD: 0.5, height: 1.1 },
-  { kind: 'circle', x: table.x, z: table.z, r: 0.3, height: 1.1 },
+  { kind: 'circle', x: table.x, z: table.z, r: 0.3, height: table.top - 0.06 },
+  { kind: 'circle', x: table.x, z: table.z, r: table.radius, base: table.top - 0.06, height: table.top },
+  {
+    kind: 'circle',
+    x: tableLantern.x,
+    z: tableLantern.z,
+    r: 0.17 * tableLantern.size,
+    base: table.top,
+    height: table.top + 0.5 * tableLantern.size,
+  },
   ...layout.lanterns.map((p): Collider => ({ kind: 'circle', ...p, r: 0.17, height: 0.5 })),
   { kind: 'circle', x: flowerPot.x, z: flowerPot.z, r: 0.38, height: 0.9 },
   { kind: 'box', x: bench.x, z: bench.z, halfW: 0.3, halfD: 0.85, height: 0.525 },
   ...Object.values(bowls).map((p): Collider => ({ kind: 'circle', ...p, r: 0.3, height: 0.12 })),
+  // Het bordje achter elke voerbak.
+  ...Object.values(bowls).map((p): Collider => ({ kind: 'box', x: p.x, z: p.z - 0.31, halfW: 0.34, halfD: 0.03, height: 0.7 })),
 ];
 
 export const garden: GameMap = {
