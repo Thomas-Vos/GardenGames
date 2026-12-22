@@ -49,13 +49,13 @@ export class PetrykHud {
   }
 }
 
-function arrow(): HTMLElement {
+export function arrow(): HTMLElement {
   const element = el('i', { className: 'arrow', hidden: true });
   element.setAttribute('aria-hidden', 'true');
   return element;
 }
 
-function turn(element: HTMLElement, angle: number | null): void {
+export function turn(element: HTMLElement, angle: number | null): void {
   element.hidden = angle === null;
   if (angle !== null) element.style.transform = `rotate(${angle.toFixed(2)}rad)`;
 }

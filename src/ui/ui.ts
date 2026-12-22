@@ -2,6 +2,7 @@ import type { NetworkStatus } from '../net/network';
 import type { InteractableId } from '../maps/types';
 import type { AnimalPortraits } from '../render/portraits';
 import { ANIMALS, animalName, type AnimalKind } from '../sim/animals';
+import type { FighterInfo, FreeForAllInfo } from '../sim/freeForAll';
 import type { HideInfo } from '../sim/hide';
 import type { ImpostorInfo } from '../sim/impostor';
 import { MAX_NAME_LENGTH, shouldRush, type LobbyState } from '../sim/lobby';
@@ -11,6 +12,7 @@ import { SENSITIVITY, type Settings } from '../settings';
 import { CODE_LENGTH } from '../net/code';
 import { isBlind } from '../net/room';
 import { el, setText } from './dom';
+import { FreeForAllHud, fighterName, heartsText } from './freeForAllHud';
 import { HideHud } from './hideHud';
 import { PetrykHud, ranking, type Directions } from './petrykHud';
 import { rules } from './rules';
@@ -43,7 +45,7 @@ export interface UiActions {
   panelChanged(open: boolean): void;
 }
 
-/** Zoveel seconden na het einde van Petryk of Hide & seek komt de knop terug naar de tuin pas in beeld. */
+/** Zoveel seconden na het einde komt, behalve bij Impostor Finder, de knop terug naar de tuin pas in beeld. */
 const BACK_DELAY = 5;
 
 /** De tekstballon blijft onder de balk met de tijd, ook als je vlak voor het kindje staat. */
@@ -54,7 +56,9 @@ export interface Label {
   x: number;
   y: number;
   text: string;
-  look?: 'ready' | 'holder' | 'leaf' | 'bubble' | 'seeker';
+  look?: 'ready' | 'holder' | 'leaf' | 'bubble' | 'seeker' | 'ai';
+  /** Hartjes achter de naam. */
+  hearts?: string;
 }
 
 interface Panel {
@@ -95,6 +99,7 @@ export class Ui {
   private readonly slow = el('p', { className: 'slow', hidden: true }, 'Au! Je bent even trager');
   private readonly petryk = new PetrykHud();
   private readonly hide = new HideHud();
+  private readonly ffa = new FreeForAllHud();
   private readonly labels = new Map<string, HTMLElement>();
   private readonly labelLayer = el('div', { className: 'labels' });
   private current: { id: PanelId; panel: Panel } | null = null;
@@ -110,7 +115,7 @@ export class Ui {
     root.append(
       this.labelLayer,
       el('section', { className: 'corner' }, this.codeLine, this.ownerLine, this.players),
-      this.prompt, this.hint, this.slow, this.petryk.root, this.hide.root, this.rush, this.countdown, this.shed, this.toasts, this.dialog,
+      this.prompt, this.hint, this.slow, this.petryk.root, this.hide.root, this.ffa.root, this.rush, this.countdown, this.shed, this.toasts, this.dialog,
     );
     this.dialog.addEventListener('cancel', (event) => {
       event.preventDefault();
@@ -167,6 +172,7 @@ export class Ui {
     this.players.replaceChildren(...playerRows(state));
     this.petryk.update(round?.mode === 'petryk' ? round : null, state.selfId, (id) => nameOf(state, id));
     this.hide.update(round?.mode === 'hide' ? round : null, state.selfId);
+    this.ffa.update(round?.mode === 'ffa' ? round : null);
     this.countdown.hidden = lobby.phase !== 'countdown';
     setText(this.countdown, String(lobby.countdown));
     const waiting = shouldRush(lobby, state.selfId);
@@ -180,7 +186,7 @@ export class Ui {
         el('strong', {}, kind ? animalName(kind) : ''),
         el('p', {}, round.mode === 'impostor'
           ? 'Niemand anders weet dit. Straks lopen jullie vanzelf naar buiten.'
-          : 'Straks lopen jullie vanzelf naar buiten. Midden in de tuin ligt het slablaadje!'),
+          : `Straks lopen jullie vanzelf naar buiten. ${round.mode === 'ffa' ? 'Daarna is het ieder voor zich!' : 'Midden in de tuin ligt het slablaadje!'}`),
       );
     }
     const blind = isBlind(round, state.selfId);
@@ -220,6 +226,11 @@ export class Ui {
     this.petryk.point(directions);
   }
 
+  /** Pijl naar de dichtstbijzijnde tegenstander. */
+  pointEnemy(enemy: { name: string; angle: number } | null): void {
+    this.ffa.point(enemy);
+  }
+
   /** Teksten boven dieren en andere dingen. Dezelfde sleutel is steeds hetzelfde label. */
   updateLabels(wanted: Map<string, Label>): void {
     for (const [key, label] of this.labels) {
@@ -227,7 +238,7 @@ export class Ui {
       label.remove();
       this.labels.delete(key);
     }
-    for (const [key, { x, y, text, look }] of wanted) {
+    for (const [key, { x, y, text, look, hearts = '' }] of wanted) {
       let label = this.labels.get(key);
       if (!label) {
         label = el('span');
@@ -237,6 +248,7 @@ export class Ui {
       setText(label, text);
       const className = look ? `label ${look}` : 'label';
       if (label.className !== className) label.className = className;
+      if (label.dataset.hearts !== hearts) label.dataset.hearts = hearts;
       const top = look === 'bubble' ? Math.max(BUBBLE_TOP, y) : y;
       label.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${top.toFixed(1)}px)`;
     }
@@ -396,7 +408,7 @@ export class Ui {
     return {
       element: el('div', {},
         el('h2', {}, 'Gamemode'), who, choices, title, list,
-        el('p', { className: 'note' }, 'Deathmatch en Free for All komen later.'),
+        el('p', { className: 'note' }, 'Deathmatch komt later.'),
         close,
       ),
       update: (state) => {
@@ -513,7 +525,7 @@ export class Ui {
     const leave = el('button', { type: 'button', onclick: () => this.actions.leaveGarden() }, 'Terug naar mijn eigen tuin');
     const wait = el('p', { className: 'note' }, 'De host brengt jullie zo terug naar de tuin.');
     const intro = el('p');
-    // Bij Petryk en Hide & seek even wachten, zodat iedereen de eindstand ziet en niemand per ongeluk doorklikt.
+    // Behalve bij Impostor Finder even wachten, zodat iedereen de eindstand ziet en niemand per ongeluk doorklikt.
     let mayLeave = this.state.round?.mode === 'impostor';
     const timer = mayLeave ? undefined : setTimeout(() => {
       mayLeave = true;
@@ -531,7 +543,8 @@ export class Ui {
         showButtons(state);
         const { round } = state;
         if (!round) return;
-        const result = round.mode === 'petryk' ? petrykResult(state, round) : round.mode === 'hide' ? hideResult(state, round) : impostorResult(state, round);
+        const result = round.mode === 'petryk' ? petrykResult(state, round) : round.mode === 'hide' ? hideResult(state, round)
+          : round.mode === 'ffa' ? freeForAllResult(state, round) : impostorResult(state, round);
         setText(title, result.title);
         setText(intro, result.intro);
         list.replaceChildren(...result.rows);
@@ -540,10 +553,10 @@ export class Ui {
   }
 }
 
+const row = (name: string, note: string, className = '') => el('li', { className }, el('span', {}, name), el('small', {}, note));
+
 const playerRow = (state: UiState, id: number, note: string, className = '') =>
-  el('li', { className },
-    el('span', {}, nameOf(state, id) + (id === state.selfId ? ' (jij)' : '')),
-    el('small', {}, note));
+  row(nameOf(state, id) + (id === state.selfId ? ' (jij)' : ''), note, className);
 
 const points = (count: number) => (count === 1 ? '1 punt' : `${count} punten`);
 
@@ -557,11 +570,21 @@ function playerRows(state: UiState): HTMLElement[] {
     return lobby.players.map(({ id }) => (id === round.seeker ? playerRow(state, id, 'zoekt', 'seeker')
       : round.found.includes(id) ? playerRow(state, id, 'gevonden', 'out') : playerRow(state, id, 'verstopt')));
   }
+  if (round?.mode === 'ffa') {
+    return round.fighters.map((fighter) => (fighter.hearts ? fighterRow(state, round, fighter, heartsText(fighter.hearts), 'fighter')
+      : fighterRow(state, round, fighter, 'ligt eruit', 'out')));
+  }
   return lobby.players.map(({ id, ready }) => {
     if (round) return round.out.includes(id) ? playerRow(state, id, 'ligt eruit', 'out') : playerRow(state, id, 'doet mee');
     return playerRow(state, id, ready ? 'klaar' : id === lobby.hostId ? 'host' : '', ready ? 'ready' : '');
   });
 }
+
+const nameOfFighter = (state: UiState, round: FreeForAllInfo, fighter: FighterInfo) =>
+  fighterName(fighter, round, (id) => nameOf(state, id));
+
+const fighterRow = (state: UiState, round: FreeForAllInfo, fighter: FighterInfo, note: string, className: string) =>
+  row(nameOfFighter(state, round, fighter) + (fighter.body === round.bodyId ? ' (jij)' : ''), note, className);
 
 interface Result {
   title: string;
@@ -580,14 +603,30 @@ function impostorResult(state: UiState, { winner, reveal, animals }: ImpostorInf
   };
 }
 
+/** "jij, Sander en Thomas" */
+const together = (names: string[]) => `${names.slice(0, -1).join(', ')} en ${names.at(-1)}`;
+
+function freeForAllResult(state: UiState, round: FreeForAllInfo): Result {
+  const { winners, fighters, bodyId, timeLeft } = round;
+  const names = fighters.filter(({ body }) => winners.includes(body)).map((fighter) => (fighter.body === bodyId ? 'jij' : nameOfFighter(state, round, fighter)));
+  return {
+    title: winners.length === 0 ? 'De AI-dieren winnen!'
+      : winners.length > 1 ? `Gelijkspel: ${together(names)} winnen!`
+      : winners[0] === bodyId ? 'Jij wint!' : `${names[0]} wint!`,
+    intro: winners.length === 0 ? 'Alle spelers liggen eruit. De eindstand:'
+      : timeLeft === 0 ? 'De tijd is op. De meeste harten wint, en daarna de meeste treffers:' : 'De eindstand:',
+    rows: fighters.map((fighter) => fighterRow(state, round, fighter,
+      `${fighter.hearts ? `${heartsText(fighter.hearts)}, ` : ''}${fighter.hits} keer raak`, winners.includes(fighter.body) ? 'ready' : '')),
+  };
+}
+
 function petrykResult(state: UiState, round: PetrykInfo): Result {
   const { winners, scores } = round;
   const names = winners.map((id) => (id === state.selfId ? 'jij' : nameOf(state, id)));
-  const together = `${names.slice(0, -1).join(', ')} en ${names.at(-1)}`;
   return {
     title: scores.length === 1 ? 'De oefenronde is voorbij'
       : winners.length === 0 ? 'Niemand wint'
-      : winners.length > 1 ? `Gelijkspel: ${together} winnen!`
+      : winners.length > 1 ? `Gelijkspel: ${together(names)} winnen!`
       : winners[0] === state.selfId ? 'Jij wint!' : `${names[0]} wint!`,
     intro: 'De eindstand:',
     rows: ranking(round).map(({ player, points: count, visits }) =>

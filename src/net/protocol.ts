@@ -1,4 +1,5 @@
 import { DEFAULT_ANIMAL, isAnimalKind, type AnimalKind } from '../sim/animals';
+import { HEARTS, type FreeForAllInfo } from '../sim/freeForAll';
 import type { HideInfo, HideResult } from '../sim/hide';
 import type { ImpostorInfo } from '../sim/impostor';
 import type { LobbyPlayer, LobbyState, Phase } from '../sim/lobby';
@@ -8,7 +9,7 @@ import type { PigeonInput, PigeonState } from '../sim/pigeon';
 import type { RoundBasics, RoundPhase } from '../sim/round';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 18;
+export const PROTOCOL_VERSION = 19;
 
 /** Redenen die de host kan geven om je niet (meer) toe te laten. */
 export const HOST_REASONS = ['version', 'full', 'started', 'host-away', 'host-stopped'] as const;
@@ -130,6 +131,7 @@ function parseRound(data: unknown): RoundInfo | null {
   }
   if (data.mode === 'impostor') return parseImpostor(data, basics);
   if (data.mode === 'petryk') return parsePetryk(data, basics);
+  if (data.mode === 'ffa') return parseFreeForAll(data, basics);
   return data.mode === 'hide' ? parseHide(data, basics) : null;
 }
 
@@ -155,6 +157,18 @@ function parsePetryk({ timeLeft, scores, holder, leaf, callLeft, winners }: Data
   for (const score of scores) {
     if (!isObject(score) || !isCount(score.player) || !isCount(score.body) || !isCount(score.points) || !isCount(score.visits)) return null;
     parsed.scores.push({ player: score.player, body: score.body, points: score.points, visits: score.visits });
+  }
+  return parsed;
+}
+
+function parseFreeForAll({ timeLeft, arrows, fighters, winners }: Data, basics: RoundBasics): RoundInfo | null {
+  if (!isCount(timeLeft) || typeof arrows !== 'boolean') return null;
+  if (!isList(fighters) || !isList(winners) || !winners.every(isCount)) return null;
+  const parsed: FreeForAllInfo = { mode: 'ffa', ...basics, timeLeft, arrows, fighters: [], winners };
+  for (const fighter of fighters) {
+    if (!isObject(fighter) || !isCount(fighter.body) || !isCount(fighter.hearts) || fighter.hearts > HEARTS || !isCount(fighter.hits)) return null;
+    if (fighter.player !== null && !isCount(fighter.player)) return null;
+    parsed.fighters.push({ body: fighter.body, player: fighter.player, hearts: fighter.hearts, hits: fighter.hits });
   }
   return parsed;
 }

@@ -101,6 +101,7 @@ export function buildGarden(): GardenView {
     purple: lambert('#6d5580'),
     ochre: lambert('#a9783a'),
     blue: lambert('#4a6484'),
+    pink: lambert('#a55f78'),
     red: lambert('#9c4a3b'),
     roof: lambert('#3a4046'),
   };

@@ -15,7 +15,7 @@ De eerste map is een achtertuin met een deel van het huis. Later komen er meer m
 
 Je ziet alles vanaf duifhoogte: een tuinstoel is enorm en een schutting is een muur. De camera kijkt net scheef over de schouder van je dier; je kiest zelf of dat de linker- of rechterschouder is.
 
-De tweede map is de boomgaard, een veel grotere tuin met een rode schuur, appelbomen, een ondiepe vijver, een moestuin met een vogelverschrikker, heggen, hooibalen en een picknicktafel. Hier speel je Impostor Finder en Petryk.
+De tweede map is de boomgaard, een veel grotere tuin met een rode schuur, appelbomen, een ondiepe vijver, een moestuin met een vogelverschrikker, heggen, hooibalen en een picknicktafel. Hier speel je Impostor Finder en Petryk, en voorlopig ook Free for All; die verhuist naar een eigen, nieuwe tuin.
 
 De derde map is het huis zelf: dezelfde tuin en keuken als in de lobby, maar met de binnendeur open en vier kamers erachter. Dat huis is alleen open bij Hide & seek.
 
@@ -61,7 +61,7 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
  C  rieten                  statafel |
  H  stoel        GRAS       lantaarns| HUIS
  U                                   | raam
- T  BORDJE  o  o  o       o  o  o pot|
+ T  BORDJE  o  o  o  o    o  o  o pot|
  T  met code  gamemodes    andere    |
  I  bankje    [ blauw-wit kleed ]    |
  +-----------------------------------+
@@ -77,12 +77,12 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
 - Zonnig weer met een blauwe lucht
 
 ### Voerbakken als knoppen
-Je loopt naar een voerbak en pikt erin om hem te gebruiken. De voerbakken van de gamemodes staan bij elkaar aan de linkerkant van de tuin, met ernaast een plek vrij voor de volgende. Dier, Instellingen en Start staan rechts.
+Je loopt naar een voerbak en pikt erin om hem te gebruiken. De voerbakken van de gamemodes staan bij elkaar aan de linkerkant van de tuin. Dier, Instellingen en Start staan rechts.
 
 | Voorwerp | Wat het doet |
 |---|---|
 | **Bordje aan de schutting** | Toont je kamercode en laat je de code van een vriend invullen |
-| **Voerbak Impostor Finder**, **voerbak Petryk** en **voerbak Hide & seek** | Elke gamemode heeft een eigen voerbak. De host kiest de gamemode door in die bak te pikken; op het bordje staat dan "gekozen!". Na een wijziging moet iedereen opnieuw klaar zijn. Is de gamemode al gekozen, of ben je gast, dan zie je de regels. Tijdens een ronde kun je niet wisselen. Een nieuwe gamemode krijgt er een bak bij |
+| **Voerbak Impostor Finder**, **voerbak Petryk**, **voerbak Hide & seek** en **voerbak Free for All** | Elke gamemode heeft een eigen voerbak. De host kiest de gamemode door in die bak te pikken; op het bordje staat dan "gekozen!". Na een wijziging moet iedereen opnieuw klaar zijn. Is de gamemode al gekozen, of ben je gast, dan zie je de regels. Tijdens een ronde kun je niet wisselen. Een nieuwe gamemode krijgt er een bak bij |
 | **Voerbak Dier** | Elke speler kiest welk dier hij of zij is; standaard ben je een duif. Je verandert meteen op die plek, in een wolk van opwaaiende veren en stof. Iedereen in de tuin ziet dat, en dit dier ben je ook in het spel, behalve bij Impostor Finder |
 | **Voerbak Instellingen** | Naam, geluid, muisgevoeligheid en over welke schouder je kijkt |
 | **Voerbak Start** | Pikken betekent "klaar". Zodra één speler klaar is, zien de anderen groot in beeld "Ren naar Start!". Is iedereen klaar, dan telt het spel af |
@@ -115,7 +115,7 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 | Modus | Hoe het werkt | Wie wint |
 |---|---|---|
 | **Deathmatch** | Na een uitschakeling kom je terug als een ander dier. Een speler raken levert een punt op, een AI-dier raken kost een punt | De meeste punten als de tijd op is |
-| **Free for All** | Eén leven, ieder voor zich | De laatste speler |
+| **Free for All** | Eén leven met drie harten, ieder voor zich, met AI-dieren die meevechten; de regels staan hieronder | De laatste die overblijft |
 | **Impostor Finder** | Iedereen is een impostor en een willekeurig dier. Je zoekt de andere spelers en valt ze van dichtbij aan. Eén leven; de regels staan hieronder | De laatste speler die overblijft |
 | **Petryk** | Je houdt zo lang mogelijk een slablaadje vast, terwijl de andere dieren het proberen af te pakken. Roept het kindje, dan ren je met het blaadje naar hem toe voor extra punten; de regels staan hieronder | De meeste punten |
 | **Hide & seek** | Eén speler zoekt, de anderen verstoppen zich in het huis; de regels staan hieronder | De zoeker als iedereen gevonden is, anders de verstoppers die over zijn |
@@ -140,6 +140,17 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 - **Een speler vertrekt:** had die het blaadje, dan valt het daar op de grond.
 - **Einde:** de ronde duurt 5 minuten, vanaf het moment dat je zelf bestuurt. De meeste punten wint. Bij een gelijke stand zijn er meer winnaars; heeft niemand punten, dan wint niemand. De knop terug naar de tuin verschijnt 5 seconden na het einde, zodat iedereen de eindstand ziet.
 - **Alleen oefenen:** ben je de enige speler, dan duurt de oefenronde ook 5 minuten.
+
+### Free for All
+- **De vechters:** je bent het dier dat je bij de voerbak Dier gekozen hebt. AI-dieren vullen aan tot 8 vechters; elk AI-dier is een andere soort. Er lopen geen vreedzame dieren rond. Niets is geheim: boven iedereen staan zijn naam en harten, en bij een AI-dier staat er "AI" voor.
+- **Harten:** je hebt één leven met 3 harten. Elke treffer kost er een, en harten komen niet terug.
+- **Aanvallen:** vlak bij een ander pikken, met de linkermuisknop. Wie geraakt is, springt een stukje achteruit, knippert en is 1,5 seconde niet te raken. De eerste 3 seconden van het gevecht is niemand te raken.
+- **AI-dieren:** die rennen op iemand in de buurt af, mikken even, pikken en lopen weer weg. Daarna scharrelen ze een tijdje rond, tenzij ze geraakt worden: dan nemen ze meestal wraak. Ze kiezen niet met meer dan twee tegelijk hetzelfde doel, en vallen elkaar net zo goed aan als spelers.
+- **Eruit:** zonder harten val je om. Je kijkt daarna mee met wie er nog is.
+- **Verstoppen:** na 1 minuut krijgt iedereen een pijl naar de dichtstbijzijnde tegenstander, en nemen de AI-dieren geen rust meer.
+- **Einde:** de ronde stopt als er één vechter over is. Die wint, ook als dat een AI-dier is. Liggen alle spelers eruit, dan stopt de ronde meteen en winnen de AI-dieren. Na 3 minuten is de tijd op: dan wint wie de meeste harten heeft, en bij gelijke harten wie het vaakst raakte. Is dat ook gelijk, dan zijn er meer winnaars. De knop terug naar de tuin verschijnt na 5 seconden.
+- **Een speler vertrekt:** het dier valt om en ligt eruit. Gaat iemand al in de schuur weg, dan doet dat dier niet mee.
+- **Alleen oefenen:** ben je de enige speler, dan vecht je tegen 7 AI-dieren, met dezelfde regels.
 
 ### Hide & seek
 - **Het begin:** iedereen staat als eigen lobbydier op het kleed in de tuin. Eén willekeurige speler is de zoeker. Dat is niet twee rondes achter elkaar dezelfde speler, als het anders kan.
@@ -196,7 +207,7 @@ Deze ideeën worden nu nog niet gemaakt. De code houdt er wel rekening mee, zoda
 - **Bovenverdieping:** een trap naar boven, met nog meer kamers om je te verstoppen.
 - **Extra's in de tuin:** moestuin, vijver of boom.
 - **Rondes:** hoe lang duurt een ronde Deathmatch?
-- **Weinig spelers:** vullen AI-agenten de ronde aan?
+- **Weinig spelers:** vullen AI-agenten ook een ronde Deathmatch aan?
 - **Gamemodes:**
   - **Tikkertje:** één speler is de tikker en probeert de anderen te tikken; wie getikt wordt, is de nieuwe tikker.
   - **Red light, green light:** bij groen licht loop je naar de finish, bij rood licht sta je stil; wie dan nog beweegt, is af.

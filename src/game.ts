@@ -12,6 +12,7 @@ import { animalPortraits } from './render/portraits';
 import { CHANGE_TIME, SceneView } from './render/scene';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { ANIMALS } from './sim/animals';
+import { SAFE_TIME as HURT_TIME, type FighterInfo, type FreeForAllInfo } from './sim/freeForAll';
 import { nearestInteractable } from './sim/interact';
 import type { HideInfo } from './sim/hide';
 import { cleanName, type LobbyState } from './sim/lobby';
@@ -20,6 +21,7 @@ import { CHILD_POINTS, type PetrykInfo } from './sim/petryk';
 import { STEP, wrapAngle } from './sim/pigeon';
 import { gardenVictim } from './sim/visitors';
 import { startTicker } from './ticker';
+import { fighterName, heartsText } from './ui/freeForAllHud';
 import { problems } from './ui/messages';
 import { Ui, startBowlText, type Label, type UiState } from './ui/ui';
 
@@ -166,12 +168,13 @@ export class Game {
         if (self) this.controls.look.face(self.yaw);
         this.sounds.start();
         const alone = this.room.lobby.players.length === 1;
-        const goal = after.mode === 'petryk' ? 'Pak het slablaadje!' : alone ? 'Stoppen doe je met Esc.' : 'Doe de andere dieren na!';
+        const goal = after.mode === 'petryk' ? 'Pak het slablaadje!' : after.mode === 'ffa' ? 'Ieder voor zich!' : alone ? 'Stoppen doe je met Esc.' : 'Doe de andere dieren na!';
         this.ui.toast(`${alone ? 'Oefenronde: jij' : 'Jij'} bestuurt nu je dier. ${goal}`);
       }
     }
     this.petrykChanged(before?.mode === 'petryk' ? before : null, after?.mode === 'petryk' ? after : null);
     this.hideChanged(before?.mode === 'hide' ? before : null, after?.mode === 'hide' ? after : null);
+    this.freeForAllChanged(before?.mode === 'ffa' ? before : null, after?.mode === 'ffa' ? after : null);
     const outBefore = before?.mode === 'impostor' ? before.out : [];
     for (const player of after?.mode === 'impostor' ? after.out : []) {
       if (outBefore.includes(player)) continue;
@@ -231,6 +234,30 @@ export class Game {
     if (phase === 'over' && before && before.phase !== 'over') this.sounds.start();
   }
 
+  /** Laat zien en horen wat er bij Free for All veranderd is. */
+  private freeForAllChanged(before: FreeForAllInfo | null, after: FreeForAllInfo | null): void {
+    if (!after || !before) return;
+    for (const fighter of after.fighters) {
+      const { body, hearts } = fighter;
+      if (hearts >= (before.fighters.find((other) => other.body === body)?.hearts ?? 0)) continue;
+      const isSelf = body === after.bodyId;
+      if (hearts > 0) {
+        this.view.blink(body, HURT_TIME);
+        if (isSelf) this.ui.toast(`Au! Je hebt nog ${hearts === 1 ? '1 hart' : `${hearts} harten`}.`);
+        continue;
+      }
+      this.sounds.fall();
+      if (!isSelf) this.ui.toast(`${this.fighterName(fighter, after)} ligt eruit`);
+      else this.ui.toast(after.phase === 'over' ? 'Je ligt eruit.' : 'Je ligt eruit. Je kijkt nu mee; klik om een ander dier te volgen.');
+    }
+    if (after.arrows && !before.arrows) this.ui.toast('Verstoppen helpt niet meer: de pijl wijst naar de dichtstbijzijnde tegenstander.');
+    if (after.phase === 'over' && before.phase !== 'over') this.sounds.start();
+  }
+
+  private fighterName(fighter: FighterInfo, round: FreeForAllInfo): string {
+    return fighterName(fighter, round, (player) => this.nameOf(player));
+  }
+
   private childDistance(self = this.selfPose()): number {
     const child = this.room.map.petryk?.child;
     return child && self ? Math.hypot(child.x - self.x, child.z - self.z) : 0;
@@ -281,6 +308,7 @@ export class Game {
 
     this.ui.updateLabels(this.labels(self));
     if (round?.mode === 'petryk') this.guidePetryk(round, self, poses);
+    if (round?.mode === 'ffa') this.guideFreeForAll(round, self, poses);
 
     this.ui.setPrompt(this.nearby(self));
     this.ui.setHint(!this.controls.locked && !this.ui.openPanel && round?.phase !== 'shed' && !isBlind(round, selfId));
@@ -305,6 +333,14 @@ export class Game {
       if (childPoint) labels.set('kindje', { ...childPoint, text: 'Petryk, kapustochka!', look: 'bubble' });
       return labels;
     }
+    if (round?.mode === 'ffa') {
+      for (const fighter of round.fighters) {
+        const { body, player, hearts } = fighter;
+        const point = body === self.id || hearts === 0 ? null : this.view.labelPoint(body);
+        if (point) labels.set(`vechter ${body}`, { ...point, text: this.fighterName(fighter, round), hearts: heartsText(hearts), ...(player === null ? { look: 'ai' } : {}) });
+      }
+      return labels;
+    }
     if (round?.mode === 'hide') {
       // Wie zelf nog verstopt zit of zoekt, ziet geen namen. Die zouden dwars door de muren heen wijzen.
       if (round.phase === 'playing' && !round.found.includes(this.room.selfId)) return labels;
@@ -325,12 +361,23 @@ export class Game {
 
   /** Wijst naar het slablaadje en het roepende kindje, ook als je die niet ziet. */
   private guidePetryk({ leaf, callLeft, holder }: PetrykInfo, self: Pose, poses: Pose[]): void {
-    const { cameraYaw } = this.controls.look;
-    const toward = (spot: { x: number; z: number } | null | undefined) =>
-      spot ? wrapAngle(cameraYaw - Math.atan2(self.x - spot.x, self.z - spot.z)) : null;
+    const toward = (spot: { x: number; z: number } | null | undefined) => (spot ? this.angleTo(self, spot) : null);
     const carrier = holder === this.room.selfId ? null : poses.find((pose) => pose.carries);
     this.ui.pointPetryk({ leaf: toward(leaf ?? carrier), child: toward(callLeft > 0 ? this.room.map.petryk?.child : null) });
     if (callLeft > 0) this.sounds.setChildDistance(this.childDistance(self));
+  }
+
+  /** Wijst na een tijdje naar de dichtstbijzijnde tegenstander, zodat niemand zich blijft verstoppen. */
+  private guideFreeForAll(round: FreeForAllInfo, self: Pose, poses: Pose[]): void {
+    const distance = (pose: Pose) => Math.hypot(pose.x - self.x, pose.z - self.z);
+    const enemy = round.arrows ? poses.filter(({ id, dead }) => id !== self.id && !dead).sort((a, b) => distance(a) - distance(b))[0] : undefined;
+    const fighter = round.fighters.find(({ body }) => body === enemy?.id);
+    this.ui.pointEnemy(enemy && fighter ? { name: this.fighterName(fighter, round), angle: this.angleTo(self, enemy) } : null);
+  }
+
+  /** Waar een plek is vanaf jou gezien: 0 is recht vooruit en positief is rechts. */
+  private angleTo(self: Pose, spot: { x: number; z: number }): number {
+    return wrapAngle(this.controls.look.cameraYaw - Math.atan2(self.x - spot.x, self.z - spot.z));
   }
 
   // --- Acties van de speler ---

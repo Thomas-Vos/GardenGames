@@ -1,8 +1,8 @@
 import type { PetrykMap } from '../maps/types';
 import type { AnimalKind } from './animals';
 import type { Spot } from './bot';
-import { NO_INPUT, PIGEON_HEIGHT, STEP, groundHeight, stepPigeon } from './pigeon';
-import { ROUND_ANIMALS, Round, aim, crowdKinds, shuffled, type Actor, type Role, type RoundBasics } from './round';
+import { PIGEON_HEIGHT, STEP, groundHeight } from './pigeon';
+import { ROUND_ANIMALS, Round, aim, crowdKinds, openRoles, type Actor, type RoundBasics } from './round';
 
 /** Zoveel seconden duurt de ronde, vanaf het moment dat de spelers zelf lopen. */
 export const ROUND_TIME = 5 * 60;
@@ -52,15 +52,6 @@ export interface PetrykPlayer {
   animal: AnimalKind;
 }
 
-/** Iedereen is zijn eigen dier; AI-dieren vullen de rest aan. */
-function openRoles(players: readonly PetrykPlayer[], random: () => number): Role[] {
-  const rest = crowdKinds(random).slice(0, ROUND_ANIMALS - players.length);
-  return shuffled([
-    ...players.map(({ id, animal }): Role => ({ kind: animal, player: id })),
-    ...rest.map((kind): Role => ({ kind, player: null })),
-  ], random);
-}
-
 /** Hele seconden om te laten zien. De kleine marge vangt afronding op. */
 const seconds = (time: number) => Math.max(0, Math.ceil(time - 1e-6));
 
@@ -81,7 +72,7 @@ export class PetrykRound extends Round {
   private final: PetrykScore[] | null = null;
 
   constructor(map: PetrykMap, players: readonly PetrykPlayer[], random: () => number = Math.random) {
-    super(map, openRoles(players, random), random);
+    super(map, openRoles(players, crowdKinds(random).slice(0, ROUND_ANIMALS - players.length), random), random);
     const { x, z } = map.petryk.leaf;
     this.leaf = { x, z, y: map.terrain(x, z) };
     this.child = map.petryk.child;
@@ -189,14 +180,5 @@ export class PetrykRound extends Round {
       player: player!, body: body.id, visits,
       points: Math.floor(held * POINTS_PER_SECOND + 1e-6) + visits * CHILD_POINTS,
     }));
-  }
-
-  /** Na afloop remmen de spelers af en komen ze neer van een sprong. */
-  private standStill(): void {
-    for (const actor of this.actors) {
-      if (!this.isPlayer(actor)) continue;
-      const { body } = actor;
-      body.state = stepPigeon(body.state, { ...NO_INPUT, yaw: body.state.yaw }, this.map);
-    }
   }
 }

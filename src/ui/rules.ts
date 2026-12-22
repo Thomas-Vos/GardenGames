@@ -1,3 +1,4 @@
+import { ARROW_AFTER, FIGHTERS, FIGHT_TIME, HEARTS, SAFE_TIME, START_SAFE_TIME } from '../sim/freeForAll';
 import { HIDE_TIME, OUTSIDE_TIME, PRACTICE_ANIMALS, SEEK_TIME } from '../sim/hide';
 import { ANGRY_TIME } from '../sim/impostor';
 import type { GameMode } from '../sim/modes';
@@ -23,6 +24,17 @@ export const rules: Record<GameMode, readonly string[]> = {
     'Je bent het dier dat je zelf gekozen hebt. AI-dieren lopen alleen maar rond.',
     `Na ${ROUND_TIME / 60} minuten wint de speler met de meeste punten.`,
     'Ben je alleen? Dan is het een oefenronde.',
+  ],
+  ffa: [
+    'Ieder voor zich. Je hebt één leven, en wie als laatste overblijft, wint.',
+    `Je begint met ${HEARTS} harten. Elke treffer kost er een, en harten komen niet terug.`,
+    'Klik vlak bij een ander om die te raken. Blijf niet staan: na een pik ben je zelf een makkelijk doel.',
+    `Wie geraakt is, knippert en kan ${SAFE_TIME} seconde niet nog eens geraakt worden. De eerste ${START_SAFE_TIME} seconden is niemand te raken.`,
+    `Je bent het dier dat je zelf gekozen hebt. AI-dieren vechten mee tot er ${FIGHTERS} vechters zijn. Bij hen staat AI voor de naam.`,
+    `Na ${ARROW_AFTER / 60} minuut wijst een pijl naar je dichtstbijzijnde tegenstander. Verstoppen helpt dan niet meer.`,
+    `Na ${FIGHT_TIME / 60} minuten wint wie de meeste harten heeft. Is dat gelijk, dan tellen de treffers.`,
+    'Liggen alle spelers eruit, dan winnen de AI-dieren.',
+    `Ben je alleen? Dan vecht je in een oefenronde tegen ${FIGHTERS - 1} AI-dieren.`,
   ],
   hide: [
     'Iedereen begint op het kleed. Eén speler is de zoeker. Wie dat is, wisselt elke ronde.',

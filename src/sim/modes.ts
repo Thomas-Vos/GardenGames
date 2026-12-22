@@ -1,4 +1,5 @@
 import type { GameMap } from '../maps/types';
+import type { FreeForAllInfo } from './freeForAll';
 import type { HideInfo } from './hide';
 import type { ImpostorInfo } from './impostor';
 import type { PetrykInfo } from './petryk';
@@ -10,6 +11,7 @@ export const MODES = [
   { mode: 'impostor', name: 'Impostor Finder' },
   { mode: 'petryk', name: 'Petryk' },
   { mode: 'hide', name: 'Hide & seek' },
+  { mode: 'ffa', name: 'Free for All' },
 ] as const;
 
 export type GameMode = (typeof MODES)[number]['mode'];
@@ -21,7 +23,7 @@ export const isGameMode = (value: unknown): value is GameMode => MODES.some(({ m
 export const modeName = (mode: GameMode): string => MODES.find((entry) => entry.mode === mode)!.name;
 
 /** Wat één speler over de ronde mag weten. */
-export type RoundInfo = ImpostorInfo | PetrykInfo | HideInfo;
+export type RoundInfo = ImpostorInfo | PetrykInfo | HideInfo | FreeForAllInfo;
 
 /** Wat de host van de regels van elke gamemode nodig heeft. */
 export interface RoundGame {

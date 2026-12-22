@@ -7,6 +7,7 @@ import { PROTOCOL_VERSION, packPigeon, parseClientMessage, parseHostMessage } fr
 import { SILENCE_LIMIT, type Channel } from '../src/net/room';
 import { hideHouse } from '../src/maps/hideHouse';
 import { orchardLayout } from '../src/maps/orchard';
+import { HEARTS, SAFE_TIME, START_SAFE_TIME, type FreeForAllInfo, type FreeForAllRound } from '../src/sim/freeForAll';
 import { HIDE_TIME, SEEK_TIME, type HideInfo, type HideRound } from '../src/sim/hide';
 import type { ImpostorInfo, ImpostorRound } from '../src/sim/impostor';
 import { MAX_PLAYERS } from '../src/sim/lobby';
@@ -679,6 +680,116 @@ describe('ronde Petryk', () => {
   });
 });
 
+describe('Free for All met host en gast', () => {
+  const info = (room: HostRoom | GuestRoom) => room.round as FreeForAllInfo;
+  const own = (room: HostRoom | GuestRoom) => room.poses(FakeChannel.time, 1).find(({ id }) => id === room.bodyId)!;
+
+  /** Het gevecht is net begonnen en iedereen is te raken. De spelers staan naast elkaar, de AI-dieren doen niets. */
+  async function fighting(seed = 6) {
+    vi.spyOn(Math, 'random').mockImplementation(seeded(seed));
+    const host = new HostRoom(garden, 'Host', 'frog');
+    const { guest, guestSide } = await visit(host, 'Gast');
+    guest.setAnimal('rooster');
+    host.setMode('ffa');
+    deliver();
+    host.setReady(true);
+    guest.setReady(true);
+    const still: [HostRoom | GuestRoom, PigeonInput][] = [[host, NO_INPUT], [guest, NO_INPUT]];
+    for (let i = 0; i < 30 && host.round?.phase !== 'playing'; i++) run(1, still);
+    const { game } = host as unknown as { game: FreeForAllRound };
+    vi.spyOn(game as unknown as { fight(): void }, 'fight').mockImplementation(() => {});
+    run(START_SAFE_TIME, still);
+    const put = (player: number, x: number, z: number, yaw = 0) => {
+      const body = game.bodyOf(player)!;
+      body.state = { ...body.state, x, z, y: game.map.terrain(x, z), yaw, vx: 0, vz: 0, vy: 0 };
+    };
+    // Ver genoeg van de AI-dieren, die nu als standbeelden staan.
+    game.bodies.filter(({ id }) => id !== host.bodyId && id !== guest.bodyId)
+      .forEach((body, i) => (body.state = { ...body.state, x: -9 + i, z: 7, y: game.map.terrain(-9 + i, 7) }));
+    put(0, 0, 0);
+    put(1, 0, 0.4);
+    run(0.3, still);
+    return { host, guest, guestSide, game, still, put };
+  }
+
+  it('geeft iedereen zijn eigen dier en laat zien wie AI is', async () => {
+    const { host, guest } = await fighting();
+    for (const room of [host, guest]) {
+      expect(room.round).toMatchObject({ mode: 'ffa', phase: 'playing' });
+      const kinds = info(room).fighters.filter(({ player }) => player !== null)
+        .map(({ player, body }) => [player, info(room).animals.find(({ id }) => id === body)!.kind]);
+      expect(kinds.sort()).toEqual([[0, 'frog'], [1, 'rooster']]);
+      expect(info(room).fighters).toHaveLength(8);
+    }
+  });
+
+  it('laat host en gast dezelfde harten zien, met 100 ms vertraging', async () => {
+    const { host, guest, still } = await fighting();
+    FakeChannel.delay = 0.1;
+    run(STEP, [[host, NO_INPUT], [guest, { ...NO_INPUT, peck: true }]]);
+    run(0.5, still);
+    const hearts = (room: HostRoom | GuestRoom) => info(room).fighters.find(({ player }) => player === 0)!.hearts;
+    expect([hearts(host), hearts(guest)]).toEqual([HEARTS - 1, HEARTS - 1]);
+    run(1, still);
+    // De duw tegen een gast komt ook goed over: na afloop staat die bij allebei op dezelfde plek.
+    const aim = own(host);
+    const target = own(guest);
+    const yaw = Math.atan2(aim.x - target.x, aim.z - target.z);
+    const [dx, dz] = [-Math.sin(yaw), -Math.cos(yaw)];
+    for (let i = 0; i < 60 && Math.hypot(own(host).x - own(guest).x, own(host).z - own(guest).z) > 0.45; i++) {
+      run(STEP, [[host, { ...NO_INPUT, yaw, moveX: dx, moveZ: dz }], [guest, NO_INPUT]]);
+    }
+    run(0.4, [[host, { ...NO_INPUT, yaw }], [guest, NO_INPUT]]);
+    const before = own(guest);
+    run(STEP, [[host, { ...NO_INPUT, yaw, peck: true }], [guest, NO_INPUT]]);
+    run(1.5, still);
+    run(0.3, [[guest, NO_INPUT]]);
+    expect(info(guest).fighters.find(({ player }) => player === 1)!.hearts).toBe(HEARTS - 1);
+    const after = own(guest);
+    expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(0.15);
+    const onHost = host.poses(FakeChannel.time, 1).find(({ id }) => id === guest.bodyId)!;
+    expect(Math.hypot(onHost.x - after.x, onHost.z - after.z)).toBeLessThan(0.02);
+    expect({ ...info(guest), bodyId: 0 }).toEqual({ ...info(host), bodyId: 0 });
+  });
+
+  it('laat een gast niet sneller aanvallen of doorvechten na zijn laatste hart', async () => {
+    const { host, guestSide, game, put, still, guest } = await fighting();
+    // Honderd pikken in één keer: tijdens het knipperen telt er maar één.
+    let seq = 1e6;
+    for (let i = 0; i < 100; i++) guestSide.send({ type: 'input', seq: ++seq, input: { ...NO_INPUT, peck: true } });
+    run(SAFE_TIME - 0.3, [[host, NO_INPUT]]);
+    expect(info(host).fighters.find(({ player }) => player === 0)!.hearts).toBe(HEARTS - 1);
+    for (let i = 0; i < HEARTS; i++) {
+      run(SAFE_TIME + 0.1, [[host, NO_INPUT]]);
+      put(1, 0, 0);
+      put(0, 0, 0.4);
+      run(STEP, [[host, { ...NO_INPUT, peck: true }]]);
+    }
+    expect(game.bodyOf(1)!.dead).toBe(true);
+    run(0.2, still);
+    const { x, z } = own(guest);
+    for (let i = 0; i < 30; i++) guestSide.send({ type: 'input', seq: ++seq, input: { ...NO_INPUT, moveX: 1, sprint: true, peck: true } });
+    run(1, still);
+    expect(own(guest)).toMatchObject({ x, z, dead: true });
+    expect(guest.round!.phase).toBe('playing');
+  });
+
+  it('gaat door als de gast weggaat, en begint daarna schoon met een andere gamemode', async () => {
+    const { host, guest } = await fighting();
+    guest.leave();
+    run(0.2, [[host, NO_INPUT]]);
+    expect(info(host).phase).toBe('playing');
+    expect(info(host).fighters.at(-1)).toMatchObject({ player: 1, hearts: 0 });
+    host.backToGarden();
+    expect([host.round, host.map.id]).toEqual([null, 'garden']);
+    host.setMode('petryk');
+    host.setReady(true);
+    run(5.5, [[host, NO_INPUT]]);
+    expect(host.round).toMatchObject({ mode: 'petryk', phase: 'shed' });
+    expect(host.poses(FakeChannel.time, 1).some(({ dead }) => dead)).toBe(false);
+  });
+});
+
 describe('weggaan', () => {
   it('haalt een vertrokken gast uit de tuin', async () => {
     const host = new HostRoom(garden, 'Thomas');
@@ -755,7 +866,16 @@ const petrykRound: PetrykInfo = {
   scores: [{ player: 0, body: 1000, points: 3, visits: 1 }], holder: 0, leaf: null, callLeft: 4, winners: [],
 };
 
+const ffaRound: FreeForAllInfo = {
+  mode: 'ffa', phase: 'playing', bodyId: 1000, animals: [{ id: 1000, kind: 'frog' }, { id: 1001, kind: 'pigeon' }], timeLeft: 12, arrows: true,
+  fighters: [{ body: 1000, player: 0, hearts: 3, hits: 1 }, { body: 1001, player: null, hearts: 0, hits: 0 }], winners: [],
+};
+
 describe('berichten controleren', () => {
+  it('laat een goed bericht over Free for All door, zonder extra velden', () => {
+    expect(parseHostMessage({ type: 'round', round: { ...ffaRound, extra: 1 } })).toEqual({ type: 'round', round: ffaRound });
+  });
+
   it('laat een goed bericht over Petryk door, zonder extra velden', () => {
     for (const round of [petrykRound, { ...petrykRound, holder: null, leaf: { x: 1, y: 0, z: -2 } }]) {
       expect(parseHostMessage({ type: 'round', round: { ...round, extra: 1 } })).toEqual({ type: 'round', round });
@@ -789,6 +909,10 @@ describe('berichten controleren', () => {
     { type: 'round', round: { ...petrykRound, leaf: { x: 0, z: 0 } } },
     { type: 'round', round: { ...petrykRound, scores: [{ player: 0, body: 1000, points: NaN, visits: 0 }] } },
     { type: 'round', round: { ...petrykRound, winners: [null] } },
+    { type: 'round', round: { ...ffaRound, arrows: 1 } },
+    { type: 'round', round: { ...ffaRound, winners: ['ik'] } },
+    ...[{ hearts: 4 }, { hearts: -1 }, { hits: 0.5 }, { player: 'ik' }, { body: null }].map((wrong) =>
+      ({ type: 'round', round: { ...ffaRound, fighters: [{ body: 1000, player: 0, hearts: 3, hits: 1, ...wrong }] } })),
     { type: 'round', round: { ...petrykRound, animals: [{ id: 1000, kind: 'draak' }] } },
   ])('gast negeert %j', (message) => expect(parseHostMessage(message)).toBeNull());
 

@@ -23,10 +23,11 @@ export const layout = {
   sign: { x: -5.92, z: 1 },
   /** `reach` is hoe dichtbij je moet staan. Die cirkels overlappen niet, dus je pikt altijd in de goede bak. */
   bowls: {
-    // De gamemodes staan bij elkaar aan de linkerkant. De volgende past op x = -0.3.
+    // De gamemodes staan bij elkaar aan de linkerkant.
     petryk: { x: -4.2, z: 0.35, reach: 0.65 },
     impostor: { x: -2.9, z: 0.35, reach: 0.65 },
     hide: { x: -1.6, z: 0.35, reach: 0.65 },
+    ffa: { x: -0.3, z: 0.35, reach: 0.65 },
     // De andere bakken staan rechts.
     animal: { x: 1.6, z: 0.35, reach: 0.65 },
     settings: { x: 2.9, z: 0.35, reach: 0.65 },

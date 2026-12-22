@@ -33,6 +33,9 @@ const GROW_TIME = 0.28;
 /** Zoveel seconden na het begin staat het nieuwe dier er helemaal. */
 export const CHANGE_TIME = SWAP_TIME + GROW_TIME;
 
+/** Zo vaak per seconde knippert een dier dat net geraakt is. */
+const BLINKS = 5;
+
 /** Wie na een aanval opnieuw begint, komt van minder hoog en staat er dus sneller. */
 const RESTART_TIME = 0.6;
 
@@ -79,6 +82,8 @@ export class SceneView {
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private puffs: Puff[] = [];
   private fallen: Fallen[] = [];
+  /** Dieren die knipperen, en tot welk moment. */
+  private readonly blinking = new Map<number, number>();
   private distance = CAMERA_DISTANCE;
   private cameraLift = 0;
   /** Negatief is links van het dier, positief is rechts. */
@@ -164,6 +169,17 @@ export class SceneView {
       this.scene.add(this.leaf);
     }
     if (this.leaf) this.leaf.visible = leaf !== null;
+  }
+
+  /** Laat een dier knipperen, omdat het net geraakt is. */
+  blink(id: number, seconds: number): void {
+    this.blinking.set(id, this.time + seconds);
+  }
+
+  private isBlinkedOut(id: number): boolean {
+    const left = (this.blinking.get(id) ?? 0) - this.time;
+    if (left <= 0) this.blinking.delete(id);
+    return left > 0 && !this.calm.matches && (left * BLINKS) % 1 > 0.55;
   }
 
   setShedDoor(open: boolean): void {
@@ -266,6 +282,7 @@ export class SceneView {
   clearAnimals(): void {
     for (const { model } of this.animals.values()) this.scene.remove(model.root);
     this.animals.clear();
+    this.blinking.clear();
     for (const { model } of this.fallen) this.scene.remove(model.root);
     this.fallen = [];
     for (const puff of this.puffs) puff.dispose();
@@ -310,6 +327,10 @@ export class SceneView {
     const { position } = this.camera;
     for (const { model: { root } } of [...this.animals.values(), ...this.fallen]) {
       root.visible = Math.hypot(position.x - root.position.x, position.y - root.position.y - 0.2, position.z - root.position.z) > HIDE_DISTANCE;
+    }
+    for (const id of [...this.blinking.keys()]) {
+      const root = this.animals.get(id)?.model.root;
+      if (root && this.isBlinkedOut(id)) root.visible = false;
     }
   }
 

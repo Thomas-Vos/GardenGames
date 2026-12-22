@@ -1,7 +1,7 @@
 import type { RoundMap } from '../maps/types';
 import type { AnimalKind } from './animals';
 import { Bot, isClear, type Spot } from './bot';
-import { PIGEON_HEIGHT, STEP, stepPigeon, wrapAngle, type PigeonInput, type PigeonState } from './pigeon';
+import { NO_INPUT, PIGEON_HEIGHT, STEP, stepPigeon, wrapAngle, type PigeonInput, type PigeonState } from './pigeon';
 
 /** Alle dieren samen: spelers en AI-dieren. */
 export const ROUND_ANIMALS = 15;
@@ -71,6 +71,14 @@ export function crowdKinds(random: () => number): AnimalKind[] {
   const pick = <T>(items: readonly T[]) => items[Math.floor(random() * items.length)]!;
   const kinds: AnimalKind[] = ['pigeon', pick(RABBITS), pick(CHICKENS), 'hedgehog', 'frog'];
   return shuffled(Array.from({ length: ROUND_ANIMALS }, (_, i) => kinds[i % ROUND_KINDS]!), random);
+}
+
+/** Iedereen is zijn eigen dier uit de lobby. AI-dieren van deze soorten vullen de rest aan. */
+export function openRoles(players: readonly { id: number; animal: AnimalKind }[], rest: readonly AnimalKind[], random: () => number): Role[] {
+  return shuffled([
+    ...players.map(({ id, animal }): Role => ({ kind: animal, player: id })),
+    ...rest.map((kind): Role => ({ kind, player: null })),
+  ], random);
 }
 
 /** Waar een dier staat en waar het heen kijkt. */
@@ -185,6 +193,14 @@ export abstract class Round {
   /** Wat een AI-dier doet als het buiten is. */
   protected roam({ body, bot }: Actor): void {
     body.state = stepPigeon(body.state, bot.wander(body.state, this.map), this.map);
+  }
+
+  /** Na afloop remmen de spelers af en komen ze neer van een sprong. */
+  protected standStill(): void {
+    for (const actor of this.actors) {
+      const { body } = actor;
+      if (this.isPlayer(actor) && !body.dead) body.state = stepPigeon(body.state, { ...NO_INPUT, yaw: body.state.yaw }, this.map);
+    }
   }
 
   protected basics(player: number): RoundBasics {

@@ -84,6 +84,10 @@ kbd {
 .label.ready { background: var(--green); }
 
 .label.seeker { background: var(--red); }
+.label.ai { background: rgb(70 78 84 / 0.82); font-weight: normal; }
+.label[data-hearts]:not([data-hearts=""])::after { content: " " attr(data-hearts); color: #ff8f7d; white-space: pre; letter-spacing: 1px; }
+.petryk .hearts { font-size: 30px; line-height: 1; letter-spacing: 4px; color: var(--red); }
+.players .fighter small { color: var(--red); letter-spacing: 1px; white-space: nowrap; }
 .players .seeker small { color: var(--red); font-weight: bold; }
 .label.holder { background: #4f8a1f; font-size: 17px; }
 .label.leaf { background: #4f8a1f; }

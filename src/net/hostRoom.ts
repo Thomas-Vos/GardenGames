@@ -1,7 +1,7 @@
-import { hideHouse } from '../maps/hideHouse';
-import { orchard, petrykOrchard } from '../maps/orchard';
+import { roundMaps } from '../maps/rounds';
 import type { GameMap } from '../maps/types';
 import type { AnimalKind } from '../sim/animals';
+import { FreeForAllRound } from '../sim/freeForAll';
 import { HideRound } from '../sim/hide';
 import { ImpostorRound } from '../sim/impostor';
 import { Lobby, type LobbyState } from '../sim/lobby';
@@ -245,10 +245,11 @@ export class HostRoom implements Room {
 
   private createRound(mode: GameMode, players: LobbyState['players']): RoundGame {
     switch (mode) {
-      case 'impostor': return new ImpostorRound(orchard, players.map(({ id }) => id));
-      case 'petryk': return new PetrykRound(petrykOrchard, players);
+      case 'impostor': return new ImpostorRound(roundMaps.impostor, players.map(({ id }) => id));
+      case 'petryk': return new PetrykRound(roundMaps.petryk, players);
+      case 'ffa': return new FreeForAllRound(roundMaps.ffa, players);
       case 'hide': {
-        const round = new HideRound(hideHouse, players, this.lastSeeker);
+        const round = new HideRound(roundMaps.hide, players, this.lastSeeker);
         this.lastSeeker = round.seeker;
         return round;
       }
