@@ -325,11 +325,11 @@ describe('keuken', () => {
     }
   });
 
-  it('loop je niet door de deur zelf of door de muren', () => {
+  it.each([['loop', go], ['ren', run]])('%s je niet door de deur zelf of door de muren', (_, move) => {
     // Tegen de open deur aan schuif je erlangs, maar je komt er nooit doorheen.
     let state = at(6.55, 4.6);
     for (let i = 0; i < 60; i++) {
-      state = stepPigeon(state, go(0, -1), garden);
+      state = stepPigeon(state, move(0, -1), garden);
       const along = Math.min(doorLeaf.length, Math.max(0, (state.x - doorLeaf.x) * Math.sin(door.angle) - (state.z - doorLeaf.z) * Math.cos(door.angle)));
       const gap = Math.hypot(state.x - doorLeaf.x - Math.sin(door.angle) * along, state.z - doorLeaf.z + Math.cos(door.angle) * along);
       expect(gap).toBeGreaterThan(PIGEON_RADIUS);
@@ -339,7 +339,7 @@ describe('keuken', () => {
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 12000; i++) {
       const angle = Math.floor(i / 20) * 2.4 + random() * 0.3;
-      state = stepPigeon(state, { ...go(Math.sin(angle), Math.cos(angle)), jump: random() < 0.1 }, garden);
+      state = stepPigeon(state, { ...move(Math.sin(angle), Math.cos(angle)), jump: random() < 0.1 }, garden);
       expect(state.y + PIGEON_HEIGHT).toBeLessThan(kitchen.height);
       if (state.x > kitchen.minX) {
         expect(state.z).toBeGreaterThan(kitchen.minZ + PIGEON_RADIUS - 0.01);
