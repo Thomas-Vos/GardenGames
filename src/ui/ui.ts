@@ -3,8 +3,8 @@ import type { InteractableId } from '../maps/types';
 import type { AnimalPortraits } from '../render/portraits';
 import { ANIMALS, animalName, type AnimalKind } from '../sim/animals';
 import type { ImpostorInfo } from '../sim/impostor';
-import { MAX_NAME_LENGTH, type LobbyState } from '../sim/lobby';
-import { MODES, modeName, type GameMode, type RoundInfo } from '../sim/modes';
+import { MAX_NAME_LENGTH, shouldRush, type LobbyState } from '../sim/lobby';
+import { MODES, isGameMode, modeName, type GameMode, type RoundInfo } from '../sim/modes';
 import type { PetrykInfo } from '../sim/petryk';
 import { SENSITIVITY, type Settings } from '../settings';
 import { CODE_LENGTH } from '../net/code';
@@ -12,7 +12,7 @@ import { el, setText } from './dom';
 import { PetrykHud, ranking, type Directions } from './petrykHud';
 import { rules } from './rules';
 
-export type PanelId = 'welcome' | 'menu' | 'sign' | 'mode' | 'animal' | 'settings' | 'over';
+export type PanelId = 'welcome' | 'menu' | 'sign' | 'mode' | 'rules' | 'animal' | 'settings' | 'over';
 
 export interface UiState {
   lobby: LobbyState;
@@ -40,6 +40,9 @@ export interface UiActions {
   panelChanged(open: boolean): void;
 }
 
+/** Zoveel seconden na het einde van Petryk komt de knop terug naar de tuin pas in beeld. */
+const BACK_DELAY = 5;
+
 /** De tekstballon blijft onder de balk met de tijd, ook als je vlak voor het kindje staat. */
 const BUBBLE_TOP = 195;
 
@@ -58,14 +61,14 @@ interface Panel {
   closed?(): void;
 }
 
-const prompts: Record<InteractableId, (state: UiState) => string> = {
+const prompts: Record<Exclude<InteractableId, GameMode>, (state: UiState) => string> = {
   sign: () => 'Kamercode bekijken of invullen',
-  petryk: (state) => (state.isHost && state.lobby.mode !== 'petryk' ? 'Petryk kiezen' : 'Regels van de gekozen gamemode bekijken'),
-  mode: (state) => (state.isHost ? 'Gamemode kiezen' : 'Gamemode bekijken'),
   animal: () => 'Verander in een ander dier',
   settings: () => 'Instellingen openen',
   start: (state) => (selfOf(state)?.ready ? 'Toch niet klaar' : 'Ik ben klaar'),
 };
+const promptFor = (id: InteractableId, state: UiState) =>
+  isGameMode(id) ? `${modeName(id)}: ${state.isHost && state.lobby.mode !== id ? 'kiezen' : 'regels bekijken'}` : prompts[id](state);
 
 const selfOf = (state: UiState) => state.lobby.players.find((p) => p.id === state.selfId);
 const hostOf = (state: UiState) => state.lobby.players.find((p) => p.id === state.lobby.hostId);
@@ -81,6 +84,8 @@ export class Ui {
   private readonly promptText = el('span');
   private readonly hint = el('p', { className: 'hint' }, 'Klik in de tuin om met de muis te sturen');
   private readonly countdown = el('div', { className: 'countdown', hidden: true });
+  /** Voor wie nog niet klaar is, zodra een ander dat wel is. */
+  private readonly rush = el('p', { className: 'rush', hidden: true });
   private readonly toasts = el('div', { className: 'toasts' });
   /** Dekt alles af zolang iedereen in de donkere schuur staat. */
   private readonly shed = el('div', { className: 'shed', hidden: true });
@@ -95,12 +100,13 @@ export class Ui {
     this.state = state;
     this.countdown.setAttribute('role', 'timer');
     this.toasts.setAttribute('role', 'status');
+    this.rush.setAttribute('role', 'status');
     this.players.setAttribute('aria-label', 'Spelers in deze tuin');
     this.prompt.append(el('kbd', {}, 'E'), this.promptText);
     root.append(
       this.labelLayer,
       el('section', { className: 'corner' }, this.codeLine, this.ownerLine, this.players),
-      this.prompt, this.hint, this.slow, this.petryk.root, this.countdown, this.shed, this.toasts, this.dialog,
+      this.prompt, this.hint, this.slow, this.petryk.root, this.rush, this.countdown, this.shed, this.toasts, this.dialog,
     );
     this.dialog.addEventListener('cancel', (event) => {
       event.preventDefault();
@@ -115,9 +121,17 @@ export class Ui {
     return this.current?.id ?? null;
   }
 
-  open(id: PanelId): void {
+  open(id: Exclude<PanelId, 'rules'>): void {
+    this.show(id, this.build(id));
+  }
+
+  /** De regels van één gamemode, ook als die niet gekozen is. */
+  showRules(mode: GameMode): void {
+    this.show('rules', this.rulesPanel(mode));
+  }
+
+  private show(id: PanelId, panel: Panel): void {
     this.current?.panel.closed?.();
-    const panel = this.build(id);
     this.current = { id, panel };
     this.dialog.replaceChildren(panel.element);
     this.dialog.setAttribute('aria-label', panel.element.querySelector('h2')?.textContent ?? 'Menu');
@@ -150,6 +164,9 @@ export class Ui {
     this.petryk.update(round?.mode === 'petryk' ? round : null, state.selfId, (id) => nameOf(state, id));
     this.countdown.hidden = lobby.phase !== 'countdown';
     setText(this.countdown, String(lobby.countdown));
+    const waiting = shouldRush(lobby, state.selfId);
+    if (waiting && this.rush.hidden) this.rush.replaceChildren(el('strong', {}, 'Ren naar Start!'), el('span', {}, 'Pik daar in de voerbak als je klaar bent'));
+    this.rush.hidden = !waiting;
     const inShed = round?.phase === 'shed';
     if (inShed && this.shed.hidden) {
       const kind = round.animals.find(({ id }) => id === round.bodyId)?.kind;
@@ -167,7 +184,7 @@ export class Ui {
 
   setPrompt(id: InteractableId | null): void {
     this.prompt.hidden = id === null || this.current !== null;
-    if (id) setText(this.promptText, prompts[id](this.state));
+    if (id) setText(this.promptText, promptFor(id, this.state));
   }
 
   setHint(visible: boolean): void {
@@ -212,7 +229,7 @@ export class Ui {
     }
   }
 
-  private build(id: PanelId): Panel {
+  private build(id: Exclude<PanelId, 'rules'>): Panel {
     switch (id) {
       case 'welcome': return this.welcomePanel();
       case 'menu': return this.menuPanel();
@@ -262,7 +279,7 @@ export class Ui {
     const leave = el('button', { type: 'button', onclick: () => this.actions.leaveGarden() }, 'Terug naar mijn eigen tuin');
     const stop = el('button', { type: 'button', onclick: () => { this.close(); this.actions.backToGarden(); } }, 'Stop de ronde voor iedereen');
     const lobbyOnly = [['Kamercode', 'sign'], ['Gamemode', 'mode'], ['Dier', 'animal']] as const;
-    const go = (text: string, id: PanelId) => el('button', { type: 'button', onclick: () => this.open(id) }, text);
+    const go = (text: string, id: Exclude<PanelId, 'rules'>) => el('button', { type: 'button', onclick: () => this.open(id) }, text);
     const lobbyButtons = lobbyOnly.map(([text, id]) => go(text, id));
     const resume = el('button', { type: 'button', className: 'main', onclick: () => this.close() }, 'Verder spelen');
     resume.dataset.focus = '';
@@ -384,6 +401,18 @@ export class Ui {
     };
   }
 
+  private rulesPanel(mode: GameMode): Panel {
+    const close = this.closeButton('Sluiten');
+    close.dataset.focus = '';
+    const status = el('p', { className: 'note' });
+    return {
+      element: el('div', {}, el('h2', {}, modeName(mode)), status, el('ul', { className: 'rules' }, ...rules[mode].map((rule) => el('li', {}, rule))), close),
+      update: ({ lobby }) => setText(status, lobby.mode === mode
+        ? 'Deze gamemode is gekozen. Beginnen doe je bij de voerbak Start.'
+        : `Nu is ${modeName(lobby.mode)} gekozen. Alleen de host kan een andere gamemode kiezen.`),
+    };
+  }
+
   private animalPanel(): Panel {
     let chosen = this.state.settings.animal;
     const portraits = this.actions.animalPortraits();
@@ -471,11 +500,22 @@ export class Ui {
     const leave = el('button', { type: 'button', onclick: () => this.actions.leaveGarden() }, 'Terug naar mijn eigen tuin');
     const wait = el('p', { className: 'note' }, 'De host brengt jullie zo terug naar de tuin.');
     const intro = el('p');
+    // Bij Petryk even wachten, zodat iedereen de eindstand ziet en niemand per ongeluk doorklikt.
+    let mayLeave = this.state.round?.mode !== 'petryk';
+    const timer = mayLeave ? undefined : setTimeout(() => {
+      mayLeave = true;
+      showButtons(this.state);
+    }, BACK_DELAY * 1000);
+    const showButtons = ({ isHost }: UiState) => {
+      back.hidden = !isHost || !mayLeave;
+      leave.hidden = isHost || !mayLeave;
+      wait.hidden = isHost;
+    };
     return {
+      closed: () => clearTimeout(timer),
       element: el('div', {}, title, intro, list, back, wait, leave),
       update: (state) => {
-        back.hidden = !state.isHost;
-        wait.hidden = leave.hidden = state.isHost;
+        showButtons(state);
         const { round } = state;
         if (!round) return;
         const result = round.mode === 'petryk' ? petrykResult(state, round) : impostorResult(state, round);

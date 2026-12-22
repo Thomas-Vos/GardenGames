@@ -14,7 +14,7 @@ import { loadSettings, saveSettings, type Settings } from './settings';
 import { ANIMALS } from './sim/animals';
 import { nearestInteractable } from './sim/interact';
 import { cleanName, type LobbyState } from './sim/lobby';
-import { modeName, type GameMode, type RoundInfo } from './sim/modes';
+import { MODES, isGameMode, modeName, type GameMode, type RoundInfo } from './sim/modes';
 import { CHILD_POINTS, type PetrykInfo } from './sim/petryk';
 import { STEP, wrapAngle } from './sim/pigeon';
 import { gardenVictim } from './sim/visitors';
@@ -311,7 +311,7 @@ export class Game {
     // Wie bij een voerbak iemand anders aanvalt, gebruikt de bak niet.
     if (self && near && this.attacks(self)) return;
     if (near === 'start') this.toggleReady();
-    else if (near === 'petryk') this.choosePetryk();
+    else if (isGameMode(near)) this.useModeBowl(near);
     else if (near) this.ui.open(near);
   }
 
@@ -331,10 +331,10 @@ export class Game {
     this.room.setMode(mode);
   }
 
-  /** De voerbak Petryk: de host kiest hem meteen. Een gast, of wie hem al koos, ziet de regels. */
-  private choosePetryk(): void {
-    if (this.room instanceof HostRoom && this.room.lobby.mode !== 'petryk') this.chooseMode('petryk');
-    else this.ui.open('mode');
+  /** De voerbak van een gamemode: de host kiest die meteen. Een gast, of wie hem al koos, ziet de regels. */
+  private useModeBowl(mode: GameMode): void {
+    if (this.room instanceof HostRoom && this.room.lobby.mode !== mode) this.chooseMode(mode);
+    else this.ui.showRules(mode);
   }
 
   private toggleReady(): void {
@@ -415,7 +415,7 @@ export class Game {
   private refresh(): void {
     const state = this.uiState();
     this.ui.update(state);
-    const { sign, petrykBowl, modeBowl, startBowl } = this.view.garden;
+    const { sign, modeBowls, startBowl } = this.view.garden;
     const host = state.lobby.players.find((p) => p.id === state.lobby.hostId)?.name ?? '';
     sign.write(
       [
@@ -424,8 +424,10 @@ export class Game {
         ...(state.isHost ? [] : [{ text: `Tuin van ${host}`, size: 0.11 }]),
       ],
     );
-    petrykBowl.write([{ text: 'Petryk', size: 0.3 }, { text: state.lobby.mode === 'petryk' ? 'gekozen!' : state.isHost ? 'pik om te kiezen' : 'de host kiest', size: 0.16 }]);
-    modeBowl.write([{ text: 'Gamemode', size: 0.24 }, { text: modeName(state.lobby.mode), size: 0.16 }]);
+    for (const { mode, name } of MODES) {
+      const hint = state.lobby.mode === mode ? 'gekozen!' : state.isHost ? 'pik om te kiezen' : 'de host kiest';
+      modeBowls[mode].write([{ text: name, size: 0.3 }, { text: hint, size: 0.16 }]);
+    }
     startBowl.write([{ text: 'Start', size: 0.3 }, { text: startBowlText(state.lobby), size: 0.15 }]);
   }
 }

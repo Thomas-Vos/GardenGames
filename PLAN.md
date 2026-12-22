@@ -59,7 +59,7 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
  C  rieten                  statafel |
  H  stoel        GRAS       lantaarns| HUIS
  U                                   | raam
- T  BORDJE    o  o  o  o    bloempot |
+ T  BORDJE  o  o  o  o  o   bloempot |
  T  met code   voerbakken            |
  I  bankje    [ blauw-wit kleed ]    |
  +-----------------------------------+
@@ -80,11 +80,10 @@ Je loopt naar een voerbak en pikt erin om hem te gebruiken.
 | Voorwerp | Wat het doet |
 |---|---|
 | **Bordje aan de schutting** | Toont je kamercode en laat je de code van een vriend invullen |
-| **Voerbak Gamemode** | De host kiest de gamemode; iedereen ziet de keuze op de bak. Na een wijziging moet iedereen opnieuw klaar zijn. Tijdens een ronde kun je niet wisselen |
-| **Voerbak Petryk** | De host kiest hiermee in één pik Petryk. Is Petryk al gekozen, of ben je gast, dan zie je de regels van de gekozen gamemode. Een andere gamemode kies je bij de voerbak Gamemode |
+| **Voerbak Impostor Finder** en **voerbak Petryk** | Elke gamemode heeft een eigen voerbak. De host kiest de gamemode door in die bak te pikken; op het bordje staat dan "gekozen!". Na een wijziging moet iedereen opnieuw klaar zijn. Is de gamemode al gekozen, of ben je gast, dan zie je de regels. Tijdens een ronde kun je niet wisselen. Een nieuwe gamemode krijgt er een bak bij |
 | **Voerbak Dier** | Elke speler kiest welk dier hij of zij is; standaard ben je een duif. Je verandert meteen op die plek, in een wolk van opwaaiende veren en stof. Iedereen in de tuin ziet dat, en dit dier ben je ook in het spel, behalve bij Impostor Finder |
 | **Voerbak Instellingen** | Naam, geluid, muisgevoeligheid en over welke schouder je kijkt |
-| **Voerbak Start** | Pikken betekent "klaar". Is iedereen klaar, dan telt het spel af |
+| **Voerbak Start** | Pikken betekent "klaar". Zodra één speler klaar is, zien de anderen groot in beeld "Ren naar Start!". Is iedereen klaar, dan telt het spel af |
 | **Voerbak Map** (later) | De host kiest de map, zodra er meer dan één is; iedereen ziet de keuze op de bak |
 | **Voerbak Uiterlijk** (later) | Kleur of hoedje voor je dier, alleen zichtbaar in de lobby, want in het spel zou het je verraden |
 
@@ -136,8 +135,32 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 - **Punten:** elke seconde met het blaadje is 1 punt.
 - **Het kindje:** het heeft kort bruin haar, een wit T-shirt, een blauwe korte broek en blote voeten. Het staat op een vaste plek achter in de boomgaard en roept om de 20 tot 30 seconden "Petryk, kapustochka!". Daarna wacht het 10 seconden. Kom je op tijd met het blaadje bij hem, dan krijg je 10 extra punten en houd je het blaadje. Per keer roepen is er één beloning. Heeft niemand het blaadje, dan roept het kindje niet.
 - **Een speler vertrekt:** had die het blaadje, dan valt het daar op de grond.
-- **Einde:** de ronde duurt 5 minuten, vanaf het moment dat je zelf bestuurt. De meeste punten wint. Bij een gelijke stand zijn er meer winnaars; heeft niemand punten, dan wint niemand.
+- **Einde:** de ronde duurt 5 minuten, vanaf het moment dat je zelf bestuurt. De meeste punten wint. Bij een gelijke stand zijn er meer winnaars; heeft niemand punten, dan wint niemand. De knop terug naar de tuin verschijnt 5 seconden na het einde, zodat iedereen de eindstand ziet.
 - **Alleen oefenen:** ben je de enige speler, dan duurt de oefenronde ook 5 minuten.
+
+## Voorstel: stamina bij het rennen
+Dit is een voorstel en zit nog niet in het spel. Nu kun je onbeperkt rennen.
+
+**De basis, voor elke gamemode**
+- Je hebt een balkje onder in beeld. Alleen jij ziet je eigen balkje.
+- Een vol balkje is genoeg voor 5 seconden rennen. Een sprong kost evenveel als een halve seconde rennen.
+- Loop je, dan is een leeg balkje na 8 seconden weer vol. Sta je stil, dan na 5 seconden.
+- Is het balkje helemaal leeg, dan kun je pas weer rennen als het voor een derde vol is. Lopen kan altijd.
+- Elk dier heeft evenveel stamina, zodat je dierkeuze geen voordeel geeft.
+- In de lobbytuin ren je onbeperkt.
+
+**Per gamemode**
+
+| Gamemode | Voorstel | Waarom |
+|---|---|---|
+| **Impostor Finder** | De basis. AI-dieren hebben dezelfde stamina, en ook aan het dier zelf zie je niet dat het moe is. Een boos AI-dier wordt niet moe | Anders verraadt rennen wie een speler is. Met een vol balkje ontsnap je net aan een boos dier; heb je al gerend, dan niet |
+| **Petryk** | Met het slablaadje is je balkje na 4 seconden rennen leeg in plaats van 5. Wie het blaadje afpakt, krijgt meteen een half balkje erbij | De drager moet slim lopen in plaats van blijven rennen, en wie net afpakt heeft een kans om weg te komen |
+| **Deathmatch** | De basis. Een speler uitschakelen vult je balkje, en na terugkomen begin je vol | Beloont aanvallen en houdt het tempo hoog |
+| **Free for All** | De basis, maar het balkje vult half zo snel | Je hebt maar één leven, dus wegrennen moet een echte keuze zijn |
+| **Hide & seek** | De zoeker kan 7 seconden rennen, verstoppers 4 | Verstoppen moet beter werken dan wegrennen |
+| **Tikkertje** | De tikker kan 7 seconden rennen, de anderen 5. Wie getikt wordt, begint met een vol balkje | Zo blijft niet steeds dezelfde speler de tikker |
+| **Red light, green light** | De basis, maar bij rood licht vult het balkje niet | Anders is stilstaan gratis uitrusten; nu verdeel je je krachten |
+| **Race met RC-auto's** | Geen stamina maar een turbo van 2 seconden, die je bijvult door over accu's op de baan te rijden | Een auto wordt niet moe, maar zo is er wel iets te kiezen |
 
 ## Ideeën die nog open zijn
 Deze ideeën worden nu nog niet gemaakt. De code houdt er wel rekening mee, zodat ze later makkelijk toe te voegen zijn.

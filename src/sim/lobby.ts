@@ -32,6 +32,10 @@ export function cleanName(name: string): string {
   return Array.from(visible).slice(0, MAX_NAME_LENGTH).join('').trim() || DEFAULT_NAME;
 }
 
+/** Of deze speler nog naar de voerbak Start moet, omdat een ander al klaar is. */
+export const shouldRush = ({ phase, players }: LobbyState, selfId: number): boolean =>
+  phase === 'garden' && players.some(({ ready }) => ready) && players.some(({ id, ready }) => id === selfId && !ready);
+
 /** De regels van de lobby: wie is er, wie is klaar en wanneer begint het. Alleen de host gebruikt dit. */
 export class Lobby {
   private readonly players: LobbyPlayer[] = [];

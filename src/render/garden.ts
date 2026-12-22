@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { garden, layout } from '../maps/garden';
 import { bowlBoard, cloth, gardenThings, signBoard, type GardenLook } from '../maps/gardenThings';
+import { MODES, type GameMode } from '../sim/modes';
 import { isOver } from '../sim/shape';
 import { buildHedge } from './hedge';
 import { buildHouse } from './house';
@@ -16,8 +17,8 @@ const SHED_HEIGHT = 2.5;
 export interface GardenView {
   root: THREE.Group;
   sign: TextBoard;
-  petrykBowl: TextBoard;
-  modeBowl: TextBoard;
+  /** Bij elke gamemode hoort een voerbak. */
+  modeBowls: Record<GameMode, TextBoard>;
   settingsBowl: TextBoard;
   startBowl: TextBoard;
 }
@@ -327,18 +328,16 @@ export function buildGarden(): GardenView {
     face.castShadow = false;
     return text;
   };
-  const petrykBowl = bowlText(layout.bowls.petryk);
-  const modeBowl = bowlText(layout.bowls.mode);
+  const modeBowls = Object.fromEntries(MODES.map(({ mode }) => [mode, bowlText(layout.bowls[mode])])) as Record<GameMode, TextBoard>;
   const animalBowl = bowlText(layout.bowls.animal);
   const settingsBowl = bowlText(layout.bowls.settings);
   const startBowl = bowlText(layout.bowls.start);
 
   sign.write([{ text: 'KAMERCODE', size: 0.13 }, { text: '…', size: 0.36 }]);
-  petrykBowl.write([{ text: 'Petryk', size: 0.3 }]);
-  modeBowl.write([{ text: 'Gamemode', size: 0.24 }, { text: 'Impostor Finder', size: 0.16 }]);
+  for (const { mode, name } of MODES) modeBowls[mode].write([{ text: name, size: 0.3 }]);
   animalBowl.write([{ text: 'Dier', size: 0.3 }, { text: 'verander jezelf', size: 0.16 }]);
   settingsBowl.write([{ text: 'Instellingen', size: 0.24 }]);
   startBowl.write([{ text: 'Start', size: 0.3 }]);
 
-  return { root, sign, petrykBowl, modeBowl, settingsBowl, startBowl };
+  return { root, sign, modeBowls, settingsBowl, startBowl };
 }

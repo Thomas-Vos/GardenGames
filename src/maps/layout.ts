@@ -23,7 +23,7 @@ export const layout = {
   sign: { x: -5.92, z: 1 },
   bowls: {
     petryk: { x: -4.25, z: 0.55 },
-    mode: { x: -2.55, z: 0.5 },
+    impostor: { x: -2.55, z: 0.5 },
     animal: { x: -0.85, z: 0.2 },
     settings: { x: 0.85, z: 0.2 },
     start: { x: 2.55, z: 0.5 },

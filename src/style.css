@@ -46,6 +46,19 @@ kbd {
   -webkit-text-stroke: 14px var(--ink); paint-order: stroke fill;
 }
 
+.rush {
+  position: absolute; top: 13%; left: 50%; transform: translateX(-50%); width: 94vw; margin: 0; display: grid; justify-items: center; gap: 12px;
+  text-align: center; pointer-events: none;
+}
+.rush[hidden] { display: none; }
+.rush strong {
+  font-size: clamp(44px, 9vw, 110px); line-height: 1.05; color: #ffd84a;
+  -webkit-text-stroke: 14px var(--ink); paint-order: stroke fill; animation: rennen 0.5s ease-in-out infinite alternate;
+}
+.rush span { padding: 6px 14px; font-weight: bold; color: var(--paper); background: rgb(58 42 28 / 0.85); }
+@keyframes rennen { to { scale: 1.05; } }
+@media (prefers-reduced-motion: reduce) { .rush strong { animation: none; } }
+
 .players .out { color: var(--ink-soft); text-decoration: line-through; }
 .shed {
   position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px;

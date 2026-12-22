@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COUNTDOWN_SECONDS, Lobby, MAX_NAME_LENGTH, cleanName } from '../src/sim/lobby';
+import { COUNTDOWN_SECONDS, Lobby, MAX_NAME_LENGTH, cleanName, shouldRush } from '../src/sim/lobby';
 
 function lobbyWith(...names: string[]): Lobby {
   const lobby = new Lobby(0, names[0]!);
@@ -102,5 +102,24 @@ describe('namen', () => {
     const lobby = lobbyWith('Thomas', 'Sander');
     lobby.rename(1, 'Sander');
     expect(lobby.state().players[1]!.name).toBe('Sander');
+  });
+});
+
+describe('ren naar Start', () => {
+  it('geldt alleen voor wie nog niet klaar is, vanaf de eerste die klaar is tot het aftellen', () => {
+    const lobby = new Lobby(0, 'Thomas');
+    lobby.add(1, 'Sander');
+    lobby.add(2, 'Derde');
+    const who = () => [0, 1, 2].filter((id) => shouldRush(lobby.state(), id));
+    expect(who()).toEqual([]);
+    lobby.setReady(1, true);
+    expect(who()).toEqual([0, 2]);
+    lobby.setMode('petryk');
+    expect(who()).toEqual([]);
+    for (const id of [0, 1]) lobby.setReady(id, true);
+    expect(who()).toEqual([2]);
+    lobby.setReady(2, true);
+    expect(lobby.state().phase).toBe('countdown');
+    expect(who()).toEqual([]);
   });
 });

@@ -366,8 +366,9 @@ describe('ronde Impostor Finder', () => {
     run(17, [[host, NO_INPUT], [guest, NO_INPUT]]);
     const { game } = host as unknown as { game: ImpostorRound };
     const [attacker, victim] = [game.bodyOf(0)!, game.bodyOf(1)!];
-    const { x, y, z } = victim.state;
-    attacker.state = { ...attacker.state, x, y, z: z + 0.2, yaw: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0 };
+    const { x, z } = victim.state;
+    // Op de grond, want in de lucht kun je niet pikken.
+    attacker.state = { ...attacker.state, x, y: game.map.terrain(x, z + 0.2), z: z + 0.2, yaw: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0 };
     run(STEP, [[host, { ...NO_INPUT, peck: true }], [guest, NO_INPUT]]);
     run(0.5, [[host, NO_INPUT], [guest, NO_INPUT]]);
     expect(own(guest).dead).toBe(true);

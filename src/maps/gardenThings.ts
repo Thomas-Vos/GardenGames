@@ -144,7 +144,7 @@ const bowlSign = (at: { x: number; z: number }, color: GardenLook): Thing<Garden
   ],
 });
 
-const bowls = ([['petryk', 'purple'], ['mode', 'teal'], ['animal', 'green'], ['settings', 'ochre'], ['start', 'red']] as const).flatMap(([id, color]) => {
+const bowls = ([['petryk', 'purple'], ['impostor', 'teal'], ['animal', 'green'], ['settings', 'ochre'], ['start', 'red']] as const).flatMap(([id, color]) => {
   const at = layout.bowls[id];
   return [bowl(at, color), bowlSign(at, color)];
 });

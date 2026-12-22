@@ -1,3 +1,4 @@
+import type { GameMode } from '../sim/modes';
 import type { Terrain } from './terrain';
 
 /** Een obstakel waar duiven en de camera tegenaan botsen. Maten in meters. */
@@ -12,7 +13,8 @@ export type Collider = {
   cloth?: true;
 } & ({ kind: 'box'; halfW: number; halfD: number; /** Gedraaid om zijn as, in radialen. */ turn?: number } | { kind: 'circle'; r: number });
 
-export type InteractableId = 'sign' | 'petryk' | 'mode' | 'animal' | 'settings' | 'start';
+/** Elke gamemode heeft een eigen voerbak met dezelfde naam. */
+export type InteractableId = 'sign' | GameMode | 'animal' | 'settings' | 'start';
 
 /** Iets waar je naartoe loopt om het te gebruiken. */
 export interface Interactable {
