@@ -61,8 +61,8 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
  C  rieten                  statafel |
  H  stoel        GRAS       lantaarns| HUIS
  U                                   | raam
- T  BORDJE  o  o  o  o  o  o   pot   |
- T  met code   voerbakken            |
+ T  BORDJE  o  o  o       o  o  o pot|
+ T  met code  gamemodes    andere    |
  I  bankje    [ blauw-wit kleed ]    |
  +-----------------------------------+
 ```
@@ -77,7 +77,7 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
 - Zonnig weer met een blauwe lucht
 
 ### Voerbakken als knoppen
-Je loopt naar een voerbak en pikt erin om hem te gebruiken.
+Je loopt naar een voerbak en pikt erin om hem te gebruiken. De voerbakken van de gamemodes staan bij elkaar aan de linkerkant van de tuin, met ernaast een plek vrij voor de volgende. Dier, Instellingen en Start staan rechts.
 
 | Voorwerp | Wat het doet |
 |---|---|

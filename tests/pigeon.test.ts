@@ -3,6 +3,7 @@ import { garden, layout } from '../src/maps/garden';
 import { doorLeaf } from '../src/maps/house';
 import { cameraDistance } from '../src/sim/camera';
 import { nearestInteractable } from '../src/sim/interact';
+import { MODES } from '../src/sim/modes';
 import {
   JUMP_HEIGHT, NO_INPUT, PIGEON_HEIGHT, PIGEON_RADIUS, RUN_SPEED, STEP, WALK_SPEED,
   groundHeight, resolveCollisions, spawnPigeon, stepPigeon, type PigeonInput, type PigeonState,
@@ -377,6 +378,31 @@ describe('voorwerpen gebruiken', () => {
     for (const item of garden.interactables) {
       const spot = resolveCollisions(item.x + 0.01, item.z + 0.4, PIGEON_RADIUS, garden);
       expect(nearestInteractable(garden, spot.x, spot.z)?.id).toBe(item.id);
+    }
+  });
+
+  it('laat nooit twee voorwerpen tegelijk in bereik zijn', () => {
+    garden.interactables.forEach((a, i) => {
+      for (const b of garden.interactables.slice(i + 1)) {
+        expect(Math.hypot(a.x - b.x, a.z - b.z), `${a.id} en ${b.id}`).toBeGreaterThan(a.reach + b.reach - 1e-9);
+      }
+    });
+  });
+
+  it('heeft de gamemodes bij elkaar aan de linkerkant, los van de andere bakken', () => {
+    const { animal, settings, start } = layout.bowls;
+    const modes = MODES.map(({ mode }) => layout.bowls[mode].x).sort((a, b) => a - b);
+    const last = modes.at(-1)!;
+    expect(last).toBeLessThanOrEqual(layout.rug.x - layout.rug.width / 2);
+    const widest = Math.max(...modes.slice(1).map((x, i) => x - modes[i]!));
+    for (const other of [animal, settings, start]) expect(other.x - last).toBeGreaterThan(widest * 2);
+  });
+
+  it('heeft vlakke grond onder de voerbakken en hun bordjes', () => {
+    for (const { x, z } of Object.values(layout.bowls)) {
+      for (const dx of [-0.34, 0, 0.34]) {
+        for (const dz of [-0.38, 0, 0.3]) expect(garden.terrain(x + dx, z + dz)).toBeLessThan(0.005);
+      }
     }
   });
 
