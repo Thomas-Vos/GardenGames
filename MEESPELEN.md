@@ -2,7 +2,7 @@
 
 Garden Games speel je in je browser, en via internet kom je bij elkaar in de tuin. Open deze link en je kunt beginnen:
 
-**<https://thomas-vos.github.io/GardenGames/>**
+**<https://selfhostsander.github.io/GardenGames/>**
 
 Je hoeft niets te installeren, en je hebt geen account en geen uitnodiging nodig. Gebruik wel een computer met een muis en een toetsenbord. Op de website staat altijd de nieuwste versie.
 
@@ -95,7 +95,7 @@ node --version
 #### Stap 3: het spel ophalen
 
 ```
-git clone https://github.com/Thomas-Vos/GardenGames.git
+git clone https://github.com/selfhostsander/GardenGames.git
 ```
 
 Je hebt nu een map `GardenGames` op je computer.
