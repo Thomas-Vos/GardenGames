@@ -176,26 +176,32 @@ De hal ligt achter de keuken en komt uit op alle andere kamers. Tussen de woonka
 | **Slaapkamer** | Onder het bed, in de kledingkast, onder het bureau, achter de grote knuffelbeer, boven op de ladekast (via het bed) |
 | **Badkamer** | In de wasmand, in het bad, achter het douchegordijn, boven op de linnenkast (via de krat en de wasmachine) |
 
-## Voorstel: stamina bij het rennen
-Dit is een voorstel en zit nog niet in het spel. Nu kun je onbeperkt rennen.
+## Stamina bij het rennen
+Dit zit in Impostor Finder, Petryk en Hide & seek. Voor de andere gamemodes is het nog een voorstel.
 
 **De basis, voor elke gamemode**
-- Je hebt een balkje onder in beeld. Alleen jij ziet je eigen balkje.
+- Je hebt een balkje onder in beeld. Alleen jij ziet je eigen balkje. Je ziet het alleen als je zelf loopt, dus niet in de lobbytuin, in de schuur, na afloop, als je meekijkt of als je als zoeker nog moet wachten.
 - Een vol balkje is genoeg voor 5 seconden rennen. Een sprong kost evenveel als een halve seconde rennen.
 - Loop je, dan is een leeg balkje na 8 seconden weer vol. Sta je stil, dan na 5 seconden.
-- Is het balkje helemaal leeg, dan kun je pas weer rennen als het voor een derde vol is. Lopen kan altijd.
+- Is het balkje helemaal leeg, dan kun je pas weer rennen als het voor een derde vol is. Het balkje wordt dan rood, met een streepje op een derde. Lopen en springen kan altijd.
 - Elk dier heeft evenveel stamina, zodat je dierkeuze geen voordeel geeft.
+- Iedereen begint een ronde met een vol balkje.
 - In de lobbytuin ren je onbeperkt.
 
-**Per gamemode**
+**Per gamemode, zit in het spel**
+
+| Gamemode | Regels | Waarom |
+|---|---|---|
+| **Impostor Finder** | De basis. AI-dieren hebben dezelfde stamina, en ook aan het dier zelf zie je niet dat het moe is. Een boos AI-dier wordt niet moe | Anders verraadt rennen wie een speler is. Met een vol balkje ontsnap je meestal net aan een boos dier; heb je al een paar seconden gerend, dan bijna nooit |
+| **Petryk** | Met het slablaadje is je balkje na 4 seconden rennen leeg in plaats van 5. Wie het blaadje afpakt, krijgt meteen een half balkje erbij | De drager moet slim lopen in plaats van blijven rennen, en wie net afpakt heeft een kans om weg te komen |
+| **Hide & seek** | De zoeker kan 7 seconden rennen, verstoppers en AI-dieren 4. Verstoppers beginnen vol en worden niet bijgevuld als het zoeken begint; de zoeker begint het zoeken met een vol balkje. Wie te laat is en op een plek wordt gezet, houdt zijn balkje | Verstoppen moet beter werken dan wegrennen, en wie zijn plek op tijd kiest, is uitgerust als de zoeker komt |
+
+**Per gamemode, nog een voorstel**
 
 | Gamemode | Voorstel | Waarom |
 |---|---|---|
-| **Impostor Finder** | De basis. AI-dieren hebben dezelfde stamina, en ook aan het dier zelf zie je niet dat het moe is. Een boos AI-dier wordt niet moe | Anders verraadt rennen wie een speler is. Met een vol balkje ontsnap je net aan een boos dier; heb je al gerend, dan niet |
-| **Petryk** | Met het slablaadje is je balkje na 4 seconden rennen leeg in plaats van 5. Wie het blaadje afpakt, krijgt meteen een half balkje erbij | De drager moet slim lopen in plaats van blijven rennen, en wie net afpakt heeft een kans om weg te komen |
 | **Deathmatch** | De basis. Een speler uitschakelen vult je balkje, en na terugkomen begin je vol | Beloont aanvallen en houdt het tempo hoog |
 | **Free for All** | De basis, maar het balkje vult half zo snel | Je hebt maar één leven, dus wegrennen moet een echte keuze zijn |
-| **Hide & seek** | De zoeker kan 7 seconden rennen, verstoppers 4 | Verstoppen moet beter werken dan wegrennen |
 | **Tikkertje** | De tikker kan 7 seconden rennen, de anderen 5. Wie getikt wordt, begint met een vol balkje | Zo blijft niet steeds dezelfde speler de tikker |
 | **Red light, green light** | De basis, maar bij rood licht vult het balkje niet | Anders is stilstaan gratis uitrusten; nu verdeel je je krachten |
 | **Race met RC-auto's** | Geen stamina maar een turbo van 2 seconden, die je bijvult door over accu's op de baan te rijden | Een auto wordt niet moe, maar zo is er wel iets te kiezen |

@@ -229,7 +229,7 @@ export class Game {
       const fresh = found.filter((player) => !before?.found.includes(player));
       if (fresh.includes(selfId) && before?.outside) this.ui.toast('Je bleef te lang buiten en ligt eruit.');
       else if (fresh.includes(selfId)) this.ui.toast(phase === 'over' ? 'Je bent gevonden.' : 'Je bent gevonden. Je kijkt nu mee; klik om een ander dier te volgen.');
-      else this.ui.toast(`${fresh.length ? `${fresh.map((player) => this.nameOf(player)).join(' en ')} is gevonden.` : 'Gevonden!'} Nog ${hidden} te gaan.`);
+      else this.ui.toast(`${fresh.length ? `${fresh.map((player) => this.nameOf(player)).join(' en ')} is gevonden.` : 'Gevonden!'}${hidden ? ` Nog ${hidden} te gaan.` : ''}`);
     }
     if (phase === 'over' && before && before.phase !== 'over') this.sounds.start();
   }
@@ -312,6 +312,7 @@ export class Game {
 
     this.ui.setPrompt(this.nearby(self));
     this.ui.setHint(!this.controls.locked && !this.ui.openPanel && round?.phase !== 'shed' && !isBlind(round, selfId));
+    this.ui.setStamina(round && isControlling(round, selfId) ? this.room.stamina : null);
     this.ui.setSlow(isControlling(round, selfId) && self.slow);
     const ear = { body: self, camera: this.view.viewpoint, reach: !round ? HEARING.garden : round.mode === 'hide' ? HEARING.hide : HEARING.round };
     this.gardenSounds.update(animals, self.id, ear, map, dt);

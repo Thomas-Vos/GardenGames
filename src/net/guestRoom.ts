@@ -4,6 +4,7 @@ import { DEFAULT_ANIMAL, type AnimalKind } from '../sim/animals';
 import type { LobbyState } from '../sim/lobby';
 import type { RoundInfo } from '../sim/modes';
 import { stepPigeon, type PigeonInput, type PigeonState } from '../sim/pigeon';
+import type { Stamina } from '../sim/stamina';
 import { PROTOCOL_VERSION, parseHostMessage, type ClientMessage, type HostReason, type PigeonEntry } from './protocol';
 import { PoseBuffer, SILENCE_LIMIT, blendPose, isControlling, toPose, type Channel, type Pose, type Room } from './room';
 
@@ -54,13 +55,17 @@ export class GuestRoom implements Room {
     public lobby: LobbyState,
     start: PigeonEntry,
   ) {
-    this.previous = this.current = stripId(start);
+    this.previous = this.current = toState(start, null);
     channel.onMessage = (data) => this.receive(data);
     channel.onClose = () => this.end('host-stopped');
   }
 
   get map(): GameMap {
     return this.round ? roundMaps[this.round.mode] : this.garden;
+  }
+
+  get stamina() {
+    return this.current.stamina;
   }
 
   get bodyId(): number {
@@ -165,7 +170,7 @@ export class GuestRoom implements Room {
       if (this.round && message.lobby.phase !== 'started') this.changeRound(null);
     }
     if (message.type === 'round') this.changeRound(message.round);
-    if (message.type === 'positions') this.reconcile(message.ack, message.pigeons);
+    if (message.type === 'positions') this.reconcile(message.ack, message.stamina, message.pigeons);
     if (message.type === 'error') {
       this.channel.close();
       this.end(message.reason);
@@ -179,13 +184,13 @@ export class GuestRoom implements Room {
     if (!before !== !round || (!isControlling(before, this.selfId) && isControlling(round, this.selfId))) this.placed = false;
   }
 
-  private reconcile(ack: number, pigeons: PigeonEntry[]): void {
+  private reconcile(ack: number, stamina: Stamina | null, pigeons: PigeonEntry[]): void {
     if (this.now !== null) this.buffer.push(this.now, pigeons.map((p) => toPose(p.id, p, p)));
     const self = pigeons.find((p) => p.id === this.bodyId);
     if (!self) return;
 
     this.pending = this.pending.filter((entry) => entry.seq > ack);
-    let state = stripId(self);
+    let state = toState(self, stamina);
     if (!this.predicts) {
       this.previous = this.current = state;
       this.offsetX = this.offsetZ = this.offsetY = 0;
@@ -235,6 +240,6 @@ function send(channel: Channel, message: ClientMessage): void {
   channel.send(message);
 }
 
-function stripId({ id: _id, attacks: _attacks, angry: _angry, dead: _dead, ...state }: PigeonEntry): PigeonState {
-  return state;
+function toState({ id: _id, attacks: _attacks, angry: _angry, dead: _dead, ...state }: PigeonEntry, stamina: Stamina | null): PigeonState {
+  return { ...state, stamina };
 }

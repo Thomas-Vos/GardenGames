@@ -66,6 +66,10 @@ export class HostRoom implements Room {
     return this.game?.map ?? this.garden;
   }
 
+  get stamina() {
+    return this.current.stamina;
+  }
+
   get bodyId(): number {
     return this.game?.bodyOf(HOST_ID)?.id ?? HOST_ID;
   }
@@ -274,7 +278,10 @@ export class HostRoom implements Room {
     const pigeons = everyone.map((animal) => packPigeon(animal.id, animal.state, animal));
     for (const [id, { channel, ack }] of this.guests) {
       const visible = game?.visibleTo?.(id).map((animal) => animal.id);
-      send(channel, { type: 'positions', ack, pigeons: visible ? pigeons.filter((pigeon) => visible.includes(pigeon.id)) : pigeons });
+      send(channel, {
+        type: 'positions', ack, stamina: game?.bodyOf(id)?.state.stamina ?? null,
+        pigeons: visible ? pigeons.filter((pigeon) => visible.includes(pigeon.id)) : pigeons,
+      });
     }
   }
 }

@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import type { GameMap } from '../maps/types';
 import type { AnimalKind } from '../sim/animals';
 import type { LeafSpot } from '../sim/petryk';
-import { cameraDistance } from '../sim/camera';
+import { CameraRig } from '../sim/cameraRig';
 import { groundHeight } from '../sim/pigeon';
 import { createAnimal } from './animals';
 import { runShare, type AnimalModel, type AnimalPose, type Slope } from './animals/animal';
 import { createChild, type ChildView } from './child';
 import { Fallen } from './fallen';
 import { buildGarden, type GardenView } from './garden';
+import { bake } from './bake';
 import { buildHideHouse } from './hideHouse';
 import { buildOrchard, type OrchardView } from './orchard';
 import { createLeaf } from './leaf';
@@ -18,14 +19,10 @@ import { SKY_HORIZON, sky } from './textures';
 const FIELD_OF_VIEW = 62;
 /** Zoveel graden wijder kijkt de camera op volle rensnelheid. */
 const RUN_VIEW = 5;
-const CAMERA_DISTANCE = 1.55;
-const CAMERA_TARGET_HEIGHT = 0.4;
-/** Zoveel meter staat de camera naast het dier, zodat je over zijn schouder kijkt. */
-const SHOULDER_OFFSET = 0.36;
-/** De camera staat net scheef: op deze afstand kijkt hij precies naar waar het dier heen wijst. */
-const AIM_DISTANCE = 6;
 /** Dichterbij dan dit is een dier onzichtbaar, anders kijk je er van binnen tegenaan. */
 const HIDE_DISTANCE = 0.5;
+/** Pas hierna zie je het weer, anders knippert het als de camera precies op de grens staat. */
+const SHOW_DISTANCE = 0.56;
 
 /** Zo lang duurt het voor het stof dicht genoeg is om het nieuwe dier neer te zetten. */
 const SWAP_TIME = 0.16;
@@ -52,6 +49,8 @@ interface Animal {
 /** Hoe ver de zon rond het midden van een map schaduw geeft. */
 const SHADOW_AREA = {
   garden: { left: -9, right: 9.5, top: 8, bottom: -9, near: 1, far: 28 },
+  /** Ook over de kamers achterin, anders schijnt de zon daar dwars door het dak. */
+  house: { left: -9, right: 14.5, top: 8, bottom: -10, near: -4, far: 28 },
   orchard: { left: -14, right: 14, top: 12, bottom: -11, near: -6, far: 32 },
 };
 
@@ -84,10 +83,7 @@ export class SceneView {
   private fallen: Fallen[] = [];
   /** Dieren die knipperen, en tot welk moment. */
   private readonly blinking = new Map<number, number>();
-  private distance = CAMERA_DISTANCE;
-  private cameraLift = 0;
-  /** Negatief is links van het dier, positief is rechts. */
-  private shoulder = 0;
+  private readonly rig = new CameraRig();
 
   constructor(private readonly canvas: HTMLCanvasElement, private map: GameMap) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -131,7 +127,7 @@ export class SceneView {
     this.garden.root.visible = !inOrchard;
     const inHouse = map.hide !== undefined;
     if (inHouse && !this.hideHouse) {
-      this.hideHouse = buildHideHouse();
+      this.hideHouse = bake(buildHideHouse());
       this.scene.add(this.hideHouse);
     }
     if (this.hideHouse) this.hideHouse.visible = inHouse;
@@ -139,7 +135,7 @@ export class SceneView {
     this.placeChild(map);
     this.showPetryk(null, false);
     const { camera } = this.sun.shadow;
-    Object.assign(camera, inOrchard ? SHADOW_AREA.orchard : SHADOW_AREA.garden);
+    Object.assign(camera, inOrchard ? SHADOW_AREA.orchard : inHouse ? SHADOW_AREA.house : SHADOW_AREA.garden);
     camera.updateProjectionMatrix();
     this.clearAnimals();
   }
@@ -291,42 +287,20 @@ export class SceneView {
 
   /** Voor als je ineens ergens anders staat: de camera komt niet rustig bij, maar is er meteen. */
   jumpCamera(y: number): void {
-    this.cameraLift = y;
-    this.distance = CAMERA_DISTANCE;
+    this.rig.jump(y);
   }
 
   /** `side` is de schouder waar je overheen kijkt: -1 is links, 1 is rechts en 0 is recht erachter. */
   updateCamera(x: number, y: number, z: number, yaw: number, pitch: number, side: -1 | 0 | 1, dt: number): void {
-    // Loopt iets achter op een sprong, zodat je het dier echt ziet opspringen.
-    this.cameraLift += (y - this.cameraLift) * Math.min(1, dt * 7);
-    const target = { x, y: CAMERA_TARGET_HEIGHT + this.cameraLift, z };
-    // Eerst opzij, voor zover daar plek is, en dan pas naar achteren.
-    this.shoulder += (side * SHOULDER_OFFSET - this.shoulder) * Math.min(1, dt * 10);
-    const sign = Math.sign(this.shoulder);
-    const aside = { x: Math.cos(yaw) * sign, y: 0, z: -Math.sin(yaw) * sign };
-    const room = cameraDistance(this.map, target, aside, Math.abs(this.shoulder));
-    this.shoulder = sign * room;
-    target.x += aside.x * room;
-    target.z += aside.z * room;
-    const direction = {
-      x: Math.sin(yaw) * Math.cos(pitch),
-      y: Math.sin(pitch),
-      z: Math.cos(yaw) * Math.cos(pitch),
-    };
-    const free = cameraDistance(this.map, target, direction, CAMERA_DISTANCE);
-    // Direct naar voren bij een muur, rustig terug daarna.
-    this.distance = free < this.distance ? free : this.distance + (free - this.distance) * Math.min(1, dt * 5);
-    this.camera.position.set(
-      target.x + direction.x * this.distance,
-      target.y + direction.y * this.distance,
-      target.z + direction.z * this.distance,
-    );
-    this.camera.rotation.set(-pitch, yaw + Math.atan(this.shoulder / AIM_DISTANCE), 0, 'YXZ');
+    this.rig.update(this.map, { x, y, z }, yaw, pitch, side, dt);
+    const { position } = this.camera;
+    position.copy(this.rig.position);
+    this.camera.rotation.set(this.rig.pitch, this.rig.yaw, 0, 'YXZ');
 
     // Klem in een hoek zit de camera bijna in een dier. Dan zie je liever de tuin.
-    const { position } = this.camera;
     for (const { model: { root } } of [...this.animals.values(), ...this.fallen]) {
-      root.visible = Math.hypot(position.x - root.position.x, position.y - root.position.y - 0.2, position.z - root.position.z) > HIDE_DISTANCE;
+      const distance = Math.hypot(position.x - root.position.x, position.y - root.position.y - 0.2, position.z - root.position.z);
+      root.visible = distance > (root.visible ? HIDE_DISTANCE : SHOW_DISTANCE);
     }
     for (const id of [...this.blinking.keys()]) {
       const root = this.animals.get(id)?.model.root;

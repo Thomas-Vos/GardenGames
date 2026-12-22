@@ -2,6 +2,7 @@ import type { RoundMap } from '../maps/types';
 import type { AnimalKind } from './animals';
 import { Bot, isClear, type Spot } from './bot';
 import { NO_INPUT, PIGEON_HEIGHT, STEP, stepPigeon, wrapAngle, type PigeonInput, type PigeonState } from './pigeon';
+import { FULL, freshStamina } from './stamina';
 
 /** Alle dieren samen: spelers en AI-dieren. */
 export const ROUND_ANIMALS = 15;
@@ -44,6 +45,8 @@ export interface Body {
 export interface Role {
   kind: AnimalKind;
   player: number | null;
+  /** Seconden rennen met een vol balkje, als deze rol anders is dan de rest. */
+  runTime?: number;
 }
 
 export interface Actor {
@@ -122,12 +125,12 @@ export abstract class Round {
   constructor(readonly map: RoundMap, roles: readonly Role[], protected readonly random: () => number) {
     const slots = shuffled(map.start.slots, random);
     const spots = this.scatter();
-    this.actors = roles.map(({ kind, player }, i) => {
+    this.actors = roles.map(({ kind, player, runTime }, i) => {
       const { x, z } = slots[i]!;
       const bot = new Bot(random);
       bot.follow([...map.start.exit, spots[i]!]);
       const state: PigeonState = {
-        x, z, y: map.terrain(x, z), yaw: map.start.yaw, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0,
+        x, z, y: map.terrain(x, z), yaw: map.start.yaw, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0, stamina: freshStamina(runTime),
       };
       return { body: { id: FIRST_BODY + i, kind, state, attacks: 0, angry: false, dead: false }, player, bot, delay: 0 };
     });
@@ -217,6 +220,13 @@ export abstract class Round {
 
   protected enter(phase: RoundPhase): void {
     this.phase = phase;
+    // Sommige dieren renden al rond terwijl de rest nog naar buiten liep. Iedereen begint uitgerust.
+    if (phase === 'playing') {
+      for (const { body } of this.actors) {
+        const { stamina } = body.state;
+        body.state = { ...body.state, stamina: stamina && { ...stamina, left: FULL, tired: false } };
+      }
+    }
     this.version++;
   }
 

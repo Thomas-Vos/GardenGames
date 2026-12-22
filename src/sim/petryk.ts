@@ -1,8 +1,9 @@
 import type { PetrykMap } from '../maps/types';
 import type { AnimalKind } from './animals';
 import type { Spot } from './bot';
-import { PIGEON_HEIGHT, STEP, groundHeight } from './pigeon';
+import { PIGEON_HEIGHT, STEP, groundHeight, type PigeonState } from './pigeon';
 import { ROUND_ANIMALS, Round, aim, crowdKinds, openRoles, type Actor, type RoundBasics } from './round';
+import { RUN_TIME, refill, withRunTime } from './stamina';
 
 /** Zoveel seconden duurt de ronde, vanaf het moment dat de spelers zelf lopen. */
 export const ROUND_TIME = 5 * 60;
@@ -19,6 +20,11 @@ export const CALL_TIME = 10;
 export const SAFE_TIME = 1;
 /** Zo dicht moet je bij een los blaadje komen om het te pakken. */
 export const LEAF_REACH = 0.4;
+
+/** Zoveel seconden rennen zitten er in een vol balkje als je het blaadje hebt. */
+export const CARRY_RUN_TIME = 4;
+/** Zoveel van een vol balkje krijgt wie het blaadje afpakt erbij. */
+export const THIEF_REFILL = 0.5;
 
 /** Een plek op de grond of boven op een voorwerp. */
 export type LeafSpot = Spot & { y: number };
@@ -54,6 +60,9 @@ export interface PetrykPlayer {
 
 /** Hele seconden om te laten zien. De kleine marge vangt afronding op. */
 const seconds = (time: number) => Math.max(0, Math.ceil(time - 1e-6));
+
+const carrying = (state: PigeonState, carries: boolean): PigeonState =>
+  ({ ...state, carries, stamina: withRunTime(state.stamina, carries ? CARRY_RUN_TIME : RUN_TIME) });
 
 /** De regels van Petryk: houd het slablaadje zo lang mogelijk vast. Alleen de host gebruikt dit. */
 export class PetrykRound extends Round {
@@ -122,6 +131,7 @@ export class PetrykRound extends Round {
     if (aim(thief.body.state, holder.body.state) === null) return;
     thief.body.attacks++;
     this.give(thief);
+    thief.body.state = { ...thief.body.state, stamina: refill(thief.body.state.stamina, THIEF_REFILL) };
     this.safeLeft = SAFE_TIME;
   }
 
@@ -134,8 +144,8 @@ export class PetrykRound extends Round {
   }
 
   private give(actor: Actor | null): void {
-    if (this.holder) this.holder.body.state = { ...this.holder.body.state, carries: false };
-    if (actor) actor.body.state = { ...actor.body.state, carries: true };
+    if (this.holder) this.holder.body.state = carrying(this.holder.body.state, false);
+    if (actor) actor.body.state = carrying(actor.body.state, true);
     this.holder = actor;
     this.leaf = null;
     this.version++;

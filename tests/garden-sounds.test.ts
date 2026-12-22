@@ -125,7 +125,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const stateAt = (x: number, z: number): PigeonState => ({ x, z, y: orchard.terrain(x, z), yaw: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0 });
+const stateAt = (x: number, z: number): PigeonState => ({ x, z, y: orchard.terrain(x, z), yaw: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0, stamina: null });
 const SELF = 7;
 const earAt = (x: number, z: number, reach = 4.5): Ear => {
   const body = { x, y: orchard.terrain(x, z), z };

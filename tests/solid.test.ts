@@ -132,16 +132,16 @@ describe('alles is solide', () => {
     houseRoot = buildHideHouse();
     const { buildOrchard } = await import('../src/render/orchard');
     orchardRoot = buildOrchard().root;
-  }, 30000);
+  });
   afterAll(() => vi.unstubAllGlobals());
 
   it('in de tuin en de keuken kun je nergens doorheen, behalve door de uitzonderingen', () => {
     expect(findGaps(root).join('\n')).toBe('');
-  }, 30000);
+  });
 
   it('ook in de boomgaard kun je nergens doorheen', () => {
     expect(findGaps(orchardRoot, orchard).join('\n')).toBe('');
-  }, 30000);
+  });
 
   it('bij Hide & seek is ook de rest van het huis solide, en de tuin nog steeds', () => {
     // Zoals het beeld het doet: de dichte binnendeur is dan weg.
@@ -172,7 +172,7 @@ describe('alles is solide', () => {
       }
     }
     expect(findGaps(child.root, orchard).join()).toContain('kindje is niet solide');
-  }, 30000);
+  });
 
   it('merkt ook in de boomgaard elk voorwerp zonder botsvorm op', () => {
     const { scarecrow, barrow, vegetables } = orchardLayout;
@@ -180,7 +180,7 @@ describe('alles is solide', () => {
       const bare = { ...orchard, colliders: orchard.colliders.filter((c) => c.x !== x || c.z !== z) };
       expect(findGaps(orchardRoot, bare), `${x}, ${z}`).not.toEqual([]);
     }
-  }, 30000);
+  });
 
   it('in de boomgaard kom je nergens hoger dan de hooibalen', () => {
     let state = { ...spawnPigeon(orchard, 0), x: 0, z: 0, y: orchard.terrain(0, 0) };
@@ -226,7 +226,7 @@ describe('alles is solide', () => {
     for (const name of ['hangmat', 'plant', 'rieten stoel', 'statafel', 'lantaarn', 'bloempot', 'bankje', 'voerbak', 'bordje', 'bord met de kamercode', 'rek aan de muur', 'pan', 'fruitschaal', 'plank met kopjes', 'vensterbank']) {
       expect(missing, name).toContain(name);
     }
-  }, 30000);
+  });
 });
 
 describe('een nieuw voorwerp', () => {

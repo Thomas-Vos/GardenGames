@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { hideHouse } from '../src/maps/hideHouse';
 import {
-  HIDE_TIME, HideRound, OUTSIDE_TIME, PRACTICE_ANIMALS, PRACTICE_HIDE_TIME, SEEK_TIME,
+  HIDER_RUN_TIME, HIDE_TIME, HideRound, OUTSIDE_TIME, PRACTICE_ANIMALS, PRACTICE_HIDE_TIME, SEEKER_RUN_TIME, SEEK_TIME,
 } from '../src/sim/hide';
 import { NO_INPUT, STEP, type PigeonInput } from '../src/sim/pigeon';
 import type { Body } from '../src/sim/round';
+import { FULL, freshStamina } from '../src/sim/stamina';
 import { seeded } from './seeded';
 
 const KINDS = ['frog', 'rooster', 'pigeon', 'hedgehog', 'rabbit-lop'] as const;
@@ -189,6 +190,55 @@ describe('buiten het huis', () => {
     put(round.bodyOf(round.seeker)!, { x: 4, z: 1.5, y: hideHouse.terrain(4, 1.5) });
     seconds(OUTSIDE_TIME + 1, () => round.tick());
     expect(round.phase).toBe('playing');
+  });
+});
+
+describe('stamina', () => {
+  /** Rent rondjes en telt hoe lang dat lukt. */
+  function runs(round: HideRound, player: number): number {
+    const body = round.bodyOf(player)!;
+    let count = 0;
+    while (!body.state.stamina!.tired && count < 1000) {
+      const angle = count * STEP * 3;
+      round.control(player, { ...NO_INPUT, moveX: Math.cos(angle), moveZ: Math.sin(angle), sprint: true });
+      count++;
+    }
+    return count * STEP;
+  }
+
+  it('laat de zoeker 7 seconden rennen en verstoppers 4, en iedereen begint vol', () => {
+    const round = start(4);
+    const hiders = hidersOf(round, 4);
+    expect(round.bodyOf(round.seeker)!.state.stamina).toEqual(freshStamina(SEEKER_RUN_TIME));
+    for (const id of hiders) expect(round.bodyOf(id)!.state.stamina).toEqual(freshStamina(HIDER_RUN_TIME));
+    expect(runs(round, hiders[0]!)).toBeCloseTo(4, 1);
+    seconds(HIDE_TIME, () => round.tick());
+    put(round.bodyOf(round.seeker)!, { x: 0, z: 3.1, y: hideHouse.terrain(0, 3.1) });
+    expect(runs(round, round.seeker)).toBeCloseTo(7, 1);
+  });
+
+  it('geeft AI-dieren in een oefenronde de stamina van een verstopper', () => {
+    const round = start(1);
+    for (const body of round.bodies) {
+      expect(body.state.stamina!.runTime).toBe(body === round.bodyOf(0) ? SEEKER_RUN_TIME : HIDER_RUN_TIME);
+    }
+  });
+
+  it('laat de zoeker vol beginnen, maar vult een verstopper niet bij, ook niet als hij op een plek gezet wordt', () => {
+    const round = start(3);
+    const [inside, late] = hidersOf(round, 3);
+    put(round.bodyOf(inside!)!, spots[0]!);
+    seconds(HIDE_TIME - STEP, () => round.tick());
+    const used = { left: 1000, tired: true, runTime: HIDER_RUN_TIME };
+    for (const id of [inside!, late!]) {
+      const body = round.bodyOf(id)!;
+      body.state = { ...body.state, stamina: used };
+    }
+    round.tick();
+    expect(round.phase).toBe('playing');
+    expect(round.info(late!).placed).toBe(true);
+    for (const id of [inside!, late!]) expect(round.bodyOf(id)!.state.stamina).toEqual(used);
+    expect(round.bodyOf(round.seeker)!.state.stamina).toEqual({ left: FULL, tired: false, runTime: SEEKER_RUN_TIME });
   });
 });
 

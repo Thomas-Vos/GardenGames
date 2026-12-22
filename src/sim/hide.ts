@@ -3,6 +3,7 @@ import { ANIMALS, type AnimalKind } from './animals';
 import { NO_INPUT, PIGEON_HEIGHT, STEP, stepPigeon, type PigeonInput, type PigeonState } from './pigeon';
 import { FIRST_BODY, findVictim, shuffled, type Body, type Place, type RoundBasics, type RoundPhase } from './round';
 import { isOver } from './shape';
+import { freshStamina } from './stamina';
 
 /** Zoveel seconden krijgen de verstoppers. De zoeker ziet dan niets. */
 export const HIDE_TIME = 30;
@@ -12,6 +13,9 @@ export const PRACTICE_HIDE_TIME = 5;
 export const SEEK_TIME = 3 * 60;
 /** Zo lang mag een verstopper tijdens het zoeken buiten het huis zijn. */
 export const OUTSIDE_TIME = 5;
+/** Seconden rennen met een vol balkje. Verstoppen moet beter werken dan wegrennen. */
+export const SEEKER_RUN_TIME = 7;
+export const HIDER_RUN_TIME = 4;
 /** Zoveel AI-dieren zitten er in een oefenronde verstopt. */
 export const PRACTICE_ANIMALS = 6;
 
@@ -99,7 +103,10 @@ export class HideRound {
     const actor = (kind: AnimalKind, player: number | null, place: Place): Actor => ({
       body: {
         id: ids.pop()!, kind, attacks: 0, angry: false, dead: false,
-        state: { ...place, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0 },
+        state: {
+          ...place, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0,
+          stamina: freshStamina(player === this.seeker ? SEEKER_RUN_TIME : HIDER_RUN_TIME),
+        },
       },
       player, outside: 0, placed: false, wait: this.pause(),
     });
