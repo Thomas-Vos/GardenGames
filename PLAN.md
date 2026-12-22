@@ -11,7 +11,9 @@ Een online 3D-spel in de browser, geïnspireerd op Pigeon Agents. Je bent een ge
 - **Wapens craften:** komt later.
 
 ## De wereld
-Alle gamemodes spelen zich af in een achtertuin en deels in het huis. Je ziet alles vanaf duifhoogte: een tuinstoel is enorm en een schutting is een muur.
+De eerste map is een achtertuin met een deel van het huis. Later komen er meer maps bij. Het spel is daarom universeel opgezet: elke gamemode werkt op elke map, en een nieuwe map kan erbij zonder de spelregels aan te passen.
+
+Je ziet alles vanaf duifhoogte: een tuinstoel is enorm en een schutting is een muur.
 
 ## De lobby
 De lobby is geen los menu: **de tuin is het menu**. Je loopt meteen als duif rond en ziet je vrienden daar ook lopen.
@@ -69,6 +71,8 @@ Je loopt naar een voerbak en pikt erin om hem te gebruiken.
 | **Impostor Finder** | Een of meer spelers verstoppen zich als duif, de rest zoekt. Zoekers hebben weinig kogels, en een gewone duif raken kost er één extra. Daarna wisselen de rollen | De zoekers als ze iedereen vinden, anders de impostors |
 
 ## Ideeën die nog open zijn
+Deze ideeën worden nu nog niet gemaakt. De code houdt er wel rekening mee, zodat ze later makkelijk toe te voegen zijn.
+
 - **Huis:** keuken en woonkamer, met een open tuindeur en een kattenluik als ingangen. Binnen zijn meer schuilplekken maar minder duiven, dus val je sneller op.
 - **Extra's in de tuin:** moestuin, vijver of boom.
 - **Impostor Finder:** zijn de zoekers herkenbaar, en hoeveel kogels krijgen ze?
