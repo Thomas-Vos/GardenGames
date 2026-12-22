@@ -1,0 +1,169 @@
+import type { GameMap } from '../maps/types';
+import type { LobbyState } from '../sim/lobby';
+import { stepPigeon, type PigeonInput, type PigeonState } from '../sim/pigeon';
+import { PROTOCOL_VERSION, parseHostMessage, type ClientMessage, type HostReason, type PigeonEntry } from './protocol';
+import { PoseBuffer, SILENCE_LIMIT, blendPose, toPose, type Channel, type Pose, type Room } from './room';
+
+/** Waarom meedoen niet lukte of waarom je de tuin uit bent. */
+export type JoinProblem = HostReason | 'bad-code' | 'own-code' | 'not-found' | 'offline' | 'failed' | 'lost';
+
+export class JoinError extends Error {
+  constructor(readonly reason: JoinProblem) {
+    super(reason);
+  }
+}
+
+const WELCOME_TIMEOUT_MS = 8000;
+const MAX_PENDING = 90;
+/** Bij een groter verschil dan dit springt je duif, daaronder schuift hij rustig bij. */
+const SNAP_DISTANCE = 1.2;
+
+/**
+ * De tuin van een ander. Je eigen duif loopt meteen, zonder op de host te
+ * wachten. Zodra de host antwoordt, rekenen we vanaf zijn positie opnieuw.
+ */
+export class GuestRoom implements Room {
+  readonly isHost = false;
+  /** Wordt één keer aangeroepen als de tuin wegvalt. */
+  onEnd: (reason: JoinProblem) => void = () => {};
+
+  private readonly buffer = new PoseBuffer();
+  private pending: { seq: number; input: PigeonInput }[] = [];
+  private seq = 0;
+  private previous: PigeonState;
+  private current: PigeonState;
+  private offsetX = 0;
+  private offsetZ = 0;
+  private now: number | null = null;
+  private heard = true;
+  private lastHeard = 0;
+  private ended = false;
+
+  private constructor(
+    private readonly channel: Channel,
+    private readonly map: GameMap,
+    readonly selfId: number,
+    public lobby: LobbyState,
+    start: PigeonEntry,
+  ) {
+    this.previous = this.current = stripId(start);
+    channel.onMessage = (data) => this.receive(data);
+    channel.onClose = () => this.end('host-stopped');
+  }
+
+  /** Vraagt of je erin mag en wacht op de eerste gegevens van de host. */
+  static join(channel: Channel, map: GameMap, name: string): Promise<GuestRoom> {
+    return new Promise((resolve, reject) => {
+      let id: number | null = null;
+      let lobby: LobbyState | null = null;
+      const fail = (reason: JoinProblem) => {
+        clearTimeout(timer);
+        channel.onMessage = channel.onClose = null;
+        channel.close();
+        reject(new JoinError(reason));
+      };
+      const timer = setTimeout(() => fail('failed'), WELCOME_TIMEOUT_MS);
+      channel.onClose = () => fail('failed');
+      channel.onMessage = (data) => {
+        const message = parseHostMessage(data);
+        if (message?.type === 'error') return fail(message.reason);
+        if (message?.type === 'welcome') id = message.id;
+        if (message?.type === 'lobby') lobby = message.lobby;
+        if (message?.type === 'positions' && id !== null && lobby) {
+          const self = message.pigeons.find((p) => p.id === id);
+          if (!self) return;
+          clearTimeout(timer);
+          resolve(new GuestRoom(channel, map, id, lobby, self));
+        }
+      };
+      send(channel, { type: 'join', v: PROTOCOL_VERSION, name });
+    });
+  }
+
+  step(input: PigeonInput, now: number): void {
+    if (this.ended) return;
+    this.now = now;
+    if (this.heard) {
+      this.heard = false;
+      this.lastHeard = now;
+    } else if (now - this.lastHeard > SILENCE_LIMIT) {
+      this.channel.close();
+      return this.end('lost');
+    }
+
+    const entry = { seq: ++this.seq, input };
+    this.pending.push(entry);
+    if (this.pending.length > MAX_PENDING) this.pending.shift();
+    this.previous = this.current;
+    this.current = stepPigeon(this.current, input, this.map);
+    this.offsetX *= 0.8;
+    this.offsetZ *= 0.8;
+    send(this.channel, { type: 'input', ...entry });
+  }
+
+  poses(now: number, alpha: number): Pose[] {
+    const self = blendPose(toPose(this.selfId, this.previous), toPose(this.selfId, this.current), alpha);
+    self.x += this.offsetX;
+    self.z += this.offsetZ;
+    self.pecks = this.current.pecks;
+    return [self, ...this.buffer.sample(now).filter((pose) => pose.id !== this.selfId)];
+  }
+
+  setReady(ready: boolean): void {
+    send(this.channel, { type: 'ready', ready });
+  }
+
+  setName(name: string): void {
+    send(this.channel, { type: 'name', name });
+  }
+
+  leave(): void {
+    this.ended = true;
+    this.channel.close();
+  }
+
+  private receive(data: unknown): void {
+    const message = parseHostMessage(data);
+    if (!message || this.ended) return;
+    this.heard = true;
+    if (message.type === 'lobby') this.lobby = message.lobby;
+    if (message.type === 'positions') this.reconcile(message.ack, message.pigeons);
+    if (message.type === 'error') {
+      this.channel.close();
+      this.end(message.reason);
+    }
+  }
+
+  private reconcile(ack: number, pigeons: PigeonEntry[]): void {
+    if (this.now !== null) this.buffer.push(this.now, pigeons.map((p) => toPose(p.id, p)));
+    const self = pigeons.find((p) => p.id === this.selfId);
+    if (!self) return;
+
+    this.pending = this.pending.filter((entry) => entry.seq > ack);
+    let state = stripId(self);
+    for (const { input } of this.pending) state = stepPigeon(state, input, this.map);
+
+    const shiftX = state.x - this.current.x;
+    const shiftZ = state.z - this.current.z;
+    this.previous = { ...this.previous, x: this.previous.x + shiftX, z: this.previous.z + shiftZ };
+    this.current = state;
+    this.offsetX -= shiftX;
+    this.offsetZ -= shiftZ;
+    if (Math.hypot(this.offsetX, this.offsetZ) > SNAP_DISTANCE) this.offsetX = this.offsetZ = 0;
+  }
+
+  private end(reason: JoinProblem): void {
+    if (this.ended) return;
+    this.ended = true;
+    this.channel.onMessage = this.channel.onClose = null;
+    this.onEnd(reason);
+  }
+}
+
+function send(channel: Channel, message: ClientMessage): void {
+  channel.send(message);
+}
+
+function stripId({ id: _id, ...state }: PigeonEntry): PigeonState {
+  return state;
+}

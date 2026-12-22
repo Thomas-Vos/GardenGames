@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { COUNTDOWN_SECONDS, Lobby, MAX_NAME_LENGTH, cleanName } from '../src/sim/lobby';
+
+function lobbyWith(...names: string[]): Lobby {
+  const lobby = new Lobby(0, names[0]!);
+  names.slice(1).forEach((name, i) => lobby.add(i + 1, name));
+  return lobby;
+}
+
+describe('klaar en aftellen', () => {
+  it('begint niet met één speler', () => {
+    const lobby = lobbyWith('Thomas');
+    lobby.setReady(0, true);
+    expect(lobby.state().phase).toBe('garden');
+  });
+
+  it('telt af van 5 als iedereen klaar is en start daarna', () => {
+    const lobby = lobbyWith('Thomas', 'Sander');
+    lobby.setReady(0, true);
+    expect(lobby.state().phase).toBe('garden');
+    lobby.setReady(1, true);
+    expect(lobby.state()).toMatchObject({ phase: 'countdown', countdown: COUNTDOWN_SECONDS });
+    const seen: number[] = [];
+    for (let i = 0; i < 30 * COUNTDOWN_SECONDS; i++) if (lobby.tick(1 / 30)) seen.push(lobby.state().countdown);
+    expect(seen).toEqual([4, 3, 2, 1, 0]);
+    expect(lobby.state().phase).toBe('started');
+  });
+
+  it.each([
+    ['iemand niet meer klaar is', (l: Lobby) => l.setReady(1, false)],
+    ['iemand binnenkomt', (l: Lobby) => l.add(2, 'Nieuw')],
+    ['iemand weggaat', (l: Lobby) => l.remove(1)],
+  ])('stopt met aftellen als %s', (_, change) => {
+    const lobby = lobbyWith('Thomas', 'Sander');
+    lobby.setReady(0, true);
+    lobby.setReady(1, true);
+    change(lobby);
+    expect(lobby.state().phase).toBe('garden');
+    expect(lobby.tick(10)).toBe(false);
+  });
+
+  it('vraagt na afloop iedereen opnieuw om klaar te zijn', () => {
+    const lobby = lobbyWith('Thomas', 'Sander');
+    lobby.setReady(0, true);
+    lobby.setReady(1, true);
+    lobby.tick(COUNTDOWN_SECONDS);
+    lobby.reset();
+    expect(lobby.state().phase).toBe('garden');
+    expect(lobby.state().players.every((p) => !p.ready)).toBe(true);
+  });
+});
+
+describe('namen', () => {
+  it('ruimt namen op', () => {
+    expect(cleanName('  Thomas\n\t de   Duif ')).toBe('Thomas de Duif');
+    expect(cleanName('\u202e\u0000')).toBe('Duif');
+    expect(Array.from(cleanName('🐦'.repeat(40)))).toHaveLength(MAX_NAME_LENGTH);
+  });
+
+  it('geeft dubbele namen een nummer', () => {
+    const lobby = lobbyWith('Duif', 'duif', 'Duif', 'EenHeleLangeNaam', 'EenHeleLangeNaam');
+    expect(lobby.state().players.map((p) => p.name)).toEqual([
+      'Duif', 'duif 2', 'Duif 3', 'EenHeleLangeNaam', 'EenHeleLangeNa 2',
+    ]);
+  });
+
+  it('laat je eigen naam staan als je hem opnieuw opslaat', () => {
+    const lobby = lobbyWith('Thomas', 'Sander');
+    lobby.rename(1, 'Sander');
+    expect(lobby.state().players[1]!.name).toBe('Sander');
+  });
+});
