@@ -37,6 +37,13 @@ export class Sounds {
     for (let i = 0; i < 3; i++) setTimeout(() => this.noise(0.07, 700 + i * 120, 0.16), i * 75);
   }
 
+  /** Opwaaiende veren en stof. */
+  transform(): void {
+    this.noise(0.35, 500, 0.3);
+    for (let i = 0; i < 6; i++) setTimeout(() => this.noise(0.08, 900 + Math.random() * 900, 0.12), 60 + i * 65);
+    this.tone(260, 620, 0.3, 0.1, 'triangle', 0.1);
+  }
+
   land(): void {
     this.noise(0.05, 420, 0.2);
   }

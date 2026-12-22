@@ -11,7 +11,7 @@ export interface Settings {
   sensitivity: number;
   /** Over welke schouder je kijkt. */
   shoulder: Shoulder;
-  /** Het dier dat je in het spel wordt. Geheim: dit gaat pas bij het begin van een ronde naar de host. */
+  /** Het dier dat je bent. */
   animal: AnimalKind;
 }
 

@@ -1,18 +1,20 @@
+import { DEFAULT_ANIMAL, isAnimalKind, type AnimalKind } from '../sim/animals';
 import type { LobbyPlayer, LobbyState, Phase } from '../sim/lobby';
 import type { PigeonInput, PigeonState } from '../sim/pigeon';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 
 /** Redenen die de host kan geven om je niet (meer) toe te laten. */
 export const HOST_REASONS = ['version', 'full', 'started', 'host-away', 'host-stopped'] as const;
 export type HostReason = (typeof HOST_REASONS)[number];
 
 export type ClientMessage =
-  | { type: 'join'; v: number; name: string }
+  | { type: 'join'; v: number; name: string; animal: AnimalKind }
   | { type: 'input'; seq: number; input: PigeonInput }
   | { type: 'ready'; ready: boolean }
-  | { type: 'name'; name: string };
+  | { type: 'name'; name: string }
+  | { type: 'animal'; animal: AnimalKind };
 
 export type HostMessage =
   | { type: 'welcome'; id: number }
@@ -39,7 +41,9 @@ export function parseClientMessage(data: unknown): ClientMessage | null {
   if (!isObject(data)) return null;
   switch (data.type) {
     case 'join':
-      return isNumber(data.v) && isShortText(data.name) ? { type: 'join', v: data.v, name: data.name } : null;
+      if (!isNumber(data.v) || !isShortText(data.name)) return null;
+      // Een andere versie kent misschien andere dieren. Die krijgt gewoon te horen dat de versie niet klopt.
+      return { type: 'join', v: data.v, name: data.name, animal: isAnimalKind(data.animal) ? data.animal : DEFAULT_ANIMAL };
     case 'input': {
       const { seq, input } = data;
       if (!isCount(seq) || !isObject(input)) return null;
@@ -52,6 +56,8 @@ export function parseClientMessage(data: unknown): ClientMessage | null {
       return typeof data.ready === 'boolean' ? { type: 'ready', ready: data.ready } : null;
     case 'name':
       return isShortText(data.name) ? { type: 'name', name: data.name } : null;
+    case 'animal':
+      return isAnimalKind(data.animal) ? { type: 'animal', animal: data.animal } : null;
     default:
       return null;
   }
@@ -85,7 +91,8 @@ function parseLobby(data: unknown): LobbyState | null {
   const players: LobbyPlayer[] = [];
   for (const player of data.players as unknown[]) {
     if (!isObject(player) || !isCount(player.id) || !isShortText(player.name) || typeof player.ready !== 'boolean') return null;
-    players.push({ id: player.id, name: player.name, ready: player.ready });
+    if (!isAnimalKind(player.animal)) return null;
+    players.push({ id: player.id, name: player.name, ready: player.ready, animal: player.animal });
   }
   return { hostId: data.hostId, countdown: data.countdown, phase: data.phase, players };
 }

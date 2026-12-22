@@ -17,6 +17,9 @@ export type AnimalKind = (typeof ANIMALS)[number]['kind'];
 
 export const DEFAULT_ANIMAL: AnimalKind = 'pigeon';
 
+/** Vogels klapperen met hun vleugels als ze springen. */
+export const isBird = (kind: AnimalKind): boolean => kind === 'pigeon' || kind === 'rooster' || kind.startsWith('chicken');
+
 export const isAnimalKind = (value: unknown): value is AnimalKind => ANIMALS.some(({ kind }) => kind === value);
 
 export const animalName = (kind: AnimalKind): string => ANIMALS.find((animal) => animal.kind === kind)!.name;

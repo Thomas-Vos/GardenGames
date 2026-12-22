@@ -88,6 +88,14 @@ export abstract class AnimalModel {
     this.landing = LANDING_TIME;
   }
 
+  /** Gaat verder waar het vorige dier was, als een speler in een ander dier verandert. */
+  takeOver(previous: AnimalModel): void {
+    this.landing = previous.landing;
+    this.lastYaw = previous.lastYaw;
+    this.lastPecks = previous.lastPecks;
+    this.motion.distance = previous.motion.distance;
+  }
+
   /** `floor` is de hoogte van wat er onder het dier zit. */
   update(pose: AnimalPose, floor: number, dt: number): void {
     const { motion } = this;

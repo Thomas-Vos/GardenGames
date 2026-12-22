@@ -38,7 +38,7 @@ interface Panel {
 const prompts: Record<InteractableId, (state: UiState) => string> = {
   sign: () => 'Kamercode bekijken of invullen',
   mode: () => 'Gamemode bekijken',
-  animal: () => 'Kies in het geheim je dier',
+  animal: () => 'Verander in een ander dier',
   settings: () => 'Instellingen openen',
   start: (state) => (selfOf(state)?.ready ? 'Toch niet klaar' : 'Ik ben klaar'),
 };
@@ -312,13 +312,15 @@ export class Ui {
   }
 
   private animalPanel(): Panel {
+    let chosen = this.state.settings.animal;
     const portraits = this.actions.animalPortraits();
     const choice = el('p', { className: 'note' });
     choice.setAttribute('role', 'status');
+    const showChoice = () => setText(choice, `Jouw keuze: ${animalName(chosen)}`);
     const options = ANIMALS.map(({ kind, name }) => {
       const input = el('input', {
-        type: 'radio', name: 'animal', value: kind, checked: kind === this.state.settings.animal,
-        onchange: () => this.actions.changeSettings({ animal: kind }),
+        type: 'radio', name: 'animal', value: kind, checked: kind === chosen,
+        onchange: () => { chosen = kind; showChoice(); },
       });
       if (input.checked) input.dataset.focus = '';
       return el('label', {}, input, el('img', { src: portraits.get(kind) ?? '', alt: '' }), name);
@@ -326,15 +328,22 @@ export class Ui {
     const group = el('div', { className: 'animals' }, ...options);
     group.setAttribute('role', 'radiogroup');
     group.setAttribute('aria-label', 'Dieren');
-    const form = el('form', { onsubmit: (event) => { event.preventDefault(); this.close(); } },
+    const form = el('form', {
+      onsubmit: (event) => {
+        event.preventDefault();
+        // Eerst het menu weg, anders mis je het veranderen.
+        this.close();
+        this.actions.changeSettings({ animal: chosen });
+      },
+    },
       el('h2', {}, 'Kies je dier'),
-      el('p', {}, 'Dit dier word je als het spel begint. Alleen jij ziet je keuze: in de tuin blijft iedereen een duif.'),
+      el('p', {}, 'Je verandert meteen, en iedereen in de tuin ziet dat. Dit dier ben je straks ook in het spel.'),
       group, choice,
-      el('button', { type: 'submit', className: 'main' }, 'Klaar'),
+      el('button', { type: 'submit', className: 'main' }, 'Verander'),
     );
     return {
       element: form,
-      update: ({ settings }) => setText(choice, `Jouw keuze: ${animalName(settings.animal)}`),
+      update: showChoice,
     };
   }
 

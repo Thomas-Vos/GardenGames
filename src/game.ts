@@ -9,6 +9,7 @@ import type { Pose, Room } from './net/room';
 import { animalPortraits } from './render/portraits';
 import { SceneView } from './render/scene';
 import { loadSettings, saveSettings, type Settings } from './settings';
+import { DEFAULT_ANIMAL, isBird, type AnimalKind } from './sim/animals';
 import { nearestInteractable } from './sim/interact';
 import { cleanName, type LobbyState } from './sim/lobby';
 import { STEP, groundHeight } from './sim/pigeon';
@@ -50,7 +51,7 @@ export class Game {
     this.view = new SceneView(canvas, map);
     this.controls = new Controls(canvas);
     this.controls.look.face(map.spawn.yaw);
-    this.room = new HostRoom(map, settings.name);
+    this.room = new HostRoom(map, settings.name, settings.animal);
     this.lastLobby = this.room.lobby;
 
     this.ui = new Ui(uiRoot, this.uiState(), {
@@ -120,6 +121,8 @@ export class Game {
       if (!old) {
         this.ui.toast(`${player.name} landt in de tuin`);
         this.sounds.coo();
+      } else if (old.animal !== player.animal) {
+        this.sounds.transform();
       } else if (old.ready !== player.ready && after.phase !== 'started' && before.phase !== 'started') {
         this.sounds.ready(player.ready);
       }
@@ -147,7 +150,7 @@ export class Game {
     const self = poses.find((pose) => pose.id === this.room.selfId);
     if (!self) return;
 
-    this.view.updateAnimals(poses, dt);
+    this.view.updateAnimals(poses.map((pose) => ({ ...pose, kind: this.kindOf(pose.id) })), dt);
     const { look } = this.controls;
     look.update(dt);
     this.view.updateCamera(self.x, self.y, self.z, look.cameraYaw, look.cameraPitch, this.settings.shoulder === 'left' ? -1 : 1, dt);
@@ -178,12 +181,16 @@ export class Game {
       const { id, pecks } = pose;
       const flying = this.isFlying(pose);
       const wasFlying = this.flying.get(id) ?? flying;
-      if (flying && !wasFlying) this.sounds.flap();
+      if (flying && !wasFlying && isBird(this.kindOf(id))) this.sounds.flap();
       if (!flying && wasFlying) this.sounds.land();
       this.flying.set(id, flying);
       if (pecks > (this.otherPecks.get(id) ?? pecks)) this.sounds.peck();
       this.otherPecks.set(id, pecks);
     }
+  }
+
+  private kindOf(id: number): AnimalKind {
+    return this.room.lobby.players.find((p) => p.id === id)?.animal ?? DEFAULT_ANIMAL;
   }
 
   private isFlying(pose: Pose): boolean {
@@ -216,7 +223,7 @@ export class Game {
     this.joining = true;
     try {
       const channel = await this.network.connect(code);
-      const room = await GuestRoom.join(channel, this.map, this.settings.name);
+      const room = await GuestRoom.join(channel, this.map, this.settings.name, this.settings.animal);
       room.onEnd = (reason) => {
         if (this.room === room) this.goHome(reason);
       };
@@ -235,7 +242,7 @@ export class Game {
   }
 
   private goHome(problem?: JoinProblem): void {
-    this.moveTo(new HostRoom(this.map, this.settings.name));
+    this.moveTo(new HostRoom(this.map, this.settings.name, this.settings.animal));
     if (problem) this.ui.toast(problems[problem], true);
     this.ui.close();
   }
@@ -258,6 +265,7 @@ export class Game {
       change = { ...change, name: cleanName(change.name) };
       if (change.name !== this.settings.name) this.room.setName(change.name!);
     }
+    if (change.animal !== undefined && change.animal !== this.settings.animal) this.room.setAnimal(change.animal);
     Object.assign(this.settings, change);
     saveSettings(this.settings);
     this.applySettings();

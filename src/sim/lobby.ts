@@ -1,3 +1,5 @@
+import { DEFAULT_ANIMAL, type AnimalKind } from './animals';
+
 export const MAX_PLAYERS = 8;
 export const MIN_PLAYERS = 2;
 export const COUNTDOWN_SECONDS = 5;
@@ -10,6 +12,8 @@ export interface LobbyPlayer {
   id: number;
   name: string;
   ready: boolean;
+  /** Hoe deze speler eruitziet, in de tuin en in de ronde. */
+  animal: AnimalKind;
 }
 
 export interface LobbyState {
@@ -32,8 +36,8 @@ export class Lobby {
   private phase: Phase = 'garden';
   private timeLeft = 0;
 
-  constructor(private readonly hostId: number, hostName: string) {
-    this.add(hostId, hostName);
+  constructor(private readonly hostId: number, hostName: string, hostAnimal: AnimalKind = DEFAULT_ANIMAL) {
+    this.add(hostId, hostName, hostAnimal);
   }
 
   get isFull(): boolean {
@@ -44,8 +48,8 @@ export class Lobby {
     return this.phase === 'started';
   }
 
-  add(id: number, name: string): void {
-    this.players.push({ id, name: this.uniqueName(name, id), ready: false });
+  add(id: number, name: string, animal: AnimalKind = DEFAULT_ANIMAL): void {
+    this.players.push({ id, name: this.uniqueName(name, id), ready: false, animal });
     this.check();
   }
 
@@ -58,6 +62,12 @@ export class Lobby {
   rename(id: number, name: string): void {
     const player = this.players.find((p) => p.id === id);
     if (player) player.name = this.uniqueName(name, id);
+  }
+
+  setAnimal(id: number, animal: AnimalKind): void {
+    if (this.phase === 'started') return;
+    const player = this.players.find((p) => p.id === id);
+    if (player) player.animal = animal;
   }
 
   setReady(id: number, ready: boolean): void {

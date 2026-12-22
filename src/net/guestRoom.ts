@@ -1,4 +1,5 @@
 import type { GameMap } from '../maps/types';
+import { DEFAULT_ANIMAL, type AnimalKind } from '../sim/animals';
 import type { LobbyState } from '../sim/lobby';
 import { stepPigeon, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import { PROTOCOL_VERSION, parseHostMessage, type ClientMessage, type HostReason, type PigeonEntry } from './protocol';
@@ -53,7 +54,7 @@ export class GuestRoom implements Room {
   }
 
   /** Vraagt of je erin mag en wacht op de eerste gegevens van de host. */
-  static join(channel: Channel, map: GameMap, name: string): Promise<GuestRoom> {
+  static join(channel: Channel, map: GameMap, name: string, animal: AnimalKind = DEFAULT_ANIMAL): Promise<GuestRoom> {
     return new Promise((resolve, reject) => {
       let id: number | null = null;
       let lobby: LobbyState | null = null;
@@ -77,7 +78,7 @@ export class GuestRoom implements Room {
           resolve(new GuestRoom(channel, map, id, lobby, self));
         }
       };
-      send(channel, { type: 'join', v: PROTOCOL_VERSION, name });
+      send(channel, { type: 'join', v: PROTOCOL_VERSION, name, animal });
     });
   }
 
@@ -118,6 +119,10 @@ export class GuestRoom implements Room {
 
   setName(name: string): void {
     send(this.channel, { type: 'name', name });
+  }
+
+  setAnimal(animal: AnimalKind): void {
+    send(this.channel, { type: 'animal', animal });
   }
 
   leave(): void {

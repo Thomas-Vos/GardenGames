@@ -1,4 +1,5 @@
 import type { GameMap } from '../maps/types';
+import type { AnimalKind } from '../sim/animals';
 import { Lobby, type LobbyState } from '../sim/lobby';
 import { STEP, spawnPigeon, stepPigeon, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import { PROTOCOL_VERSION, packPigeon, parseClientMessage, type ClientMessage, type HostMessage, type HostReason } from './protocol';
@@ -40,8 +41,8 @@ export class HostRoom implements Room {
   private now = 0;
   private open = true;
 
-  constructor(private readonly map: GameMap, name: string) {
-    this.rules = new Lobby(HOST_ID, name);
+  constructor(private readonly map: GameMap, name: string, animal?: AnimalKind) {
+    this.rules = new Lobby(HOST_ID, name, animal);
     this.lobby = this.rules.state();
     this.previous = this.current = spawnPigeon(map, HOST_ID);
   }
@@ -58,7 +59,7 @@ export class HostRoom implements Room {
       if (message.v !== PROTOCOL_VERSION) return refuse(channel, 'version');
       if (this.rules.isFull) return refuse(channel, 'full');
       if (this.rules.hasStarted) return refuse(channel, 'started');
-      this.admit(channel, message.name);
+      this.admit(channel, message.name, message.animal);
     };
   }
 
@@ -108,6 +109,11 @@ export class HostRoom implements Room {
     this.publishLobby();
   }
 
+  setAnimal(animal: AnimalKind): void {
+    this.rules.setAnimal(HOST_ID, animal);
+    this.publishLobby();
+  }
+
   /** Na het testscherm: iedereen terug naar de tuin. */
   backToGarden(): void {
     this.rules.reset();
@@ -123,7 +129,7 @@ export class HostRoom implements Room {
     this.guests.clear();
   }
 
-  private admit(channel: Channel, name: string): void {
+  private admit(channel: Channel, name: string, animal: AnimalKind): void {
     const id = this.nextId++;
     const guest: Guest = { channel, state: spawnPigeon(this.map, id), queue: [], ack: 0, credit: 0, lastHeard: this.now };
     this.guests.set(id, guest);
@@ -134,7 +140,7 @@ export class HostRoom implements Room {
       guest.lastHeard = this.now;
       this.handle(id, guest, message);
     };
-    this.rules.add(id, name);
+    this.rules.add(id, name, animal);
     send(channel, { type: 'welcome', id });
     this.publishLobby();
     this.publishPositions();
@@ -154,6 +160,9 @@ export class HostRoom implements Room {
         return this.publishLobby();
       case 'name':
         this.rules.rename(id, message.name);
+        return this.publishLobby();
+      case 'animal':
+        this.rules.setAnimal(id, message.animal);
         return this.publishLobby();
       case 'join':
         return;

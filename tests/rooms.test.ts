@@ -134,6 +134,29 @@ describe('samen in een tuin', () => {
     expect(guest.poses(FakeChannel.time, 1)[0]!.y).toBe(0);
   });
 
+  it('laat iedereen zien in welk dier je verandert', async () => {
+    const host = new HostRoom(garden, 'Thomas', 'frog');
+    const { guest } = await visit(host, 'Sander');
+    const { guest: other } = await visit(host, 'Derde');
+    const animals = (room: HostRoom | GuestRoom) => room.lobby.players.map((p) => p.animal);
+    deliver();
+    expect(animals(guest)).toEqual(['frog', 'pigeon', 'pigeon']);
+    guest.setAnimal('hedgehog');
+    run(0.2, [[host, NO_INPUT], [guest, NO_INPUT], [other, NO_INPUT]]);
+    for (const room of [host, guest, other]) expect(animals(room)).toEqual(['frog', 'hedgehog', 'pigeon']);
+  });
+
+  it('laat je niet meer veranderen als het spel bezig is', async () => {
+    const host = new HostRoom(garden, 'Thomas');
+    const { guest } = await visit(host, 'Sander');
+    host.setReady(true);
+    guest.setReady(true);
+    run(6, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    guest.setAnimal('frog');
+    run(0.2, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    expect(host.lobby.players[1]!.animal).toBe('pigeon');
+  });
+
   it('start samen als iedereen klaar is', async () => {
     const host = new HostRoom(garden, 'Thomas');
     const { guest } = await visit(host, 'Sander');
@@ -227,6 +250,7 @@ describe('berichten controleren', () => {
     { type: 'input', seq: 1, input: { moveX: 50, moveZ: 0, yaw: 0, peck: false, jump: false } },
     { type: 'input', seq: -1, input: NO_INPUT },
     { type: 'ready', ready: 'ja' },
+    { type: 'animal', animal: 'draak' },
     { type: 'join', v: 1, name: 'x'.repeat(5000) },
   ])('host negeert %j', (message) => expect(parseClientMessage(message)).toBeNull());
 

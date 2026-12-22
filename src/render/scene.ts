@@ -6,6 +6,7 @@ import { groundHeight } from '../sim/pigeon';
 import { createAnimal } from './animals';
 import type { AnimalModel, AnimalPose } from './animals/animal';
 import { buildGarden, type GardenView } from './garden';
+import { Puff } from './puff';
 import { SKY_HORIZON, sky } from './textures';
 
 const CAMERA_DISTANCE = 1.55;
@@ -17,7 +18,19 @@ const AIM_DISTANCE = 6;
 /** Dichterbij dan dit is een dier onzichtbaar, anders kijk je er van binnen tegenaan. */
 const HIDE_DISTANCE = 0.5;
 
-/** Zonder `kind` is het een duif, zoals iedereen in de lobby. */
+/** Zo lang duurt het voor het stof dicht genoeg is om het nieuwe dier neer te zetten. */
+const SWAP_TIME = 0.16;
+const GROW_TIME = 0.28;
+
+interface Animal {
+  kind: AnimalKind;
+  model: AnimalModel;
+  /** Seconden sinds het veranderen begon, of null als het dier gewoon rondloopt. */
+  changing: number | null;
+  swapped: boolean;
+}
+
+/** Zonder `kind` is het een duif. */
 export type AnimalView = AnimalPose & { id: number; kind?: AnimalKind };
 
 export interface ScreenPoint {
@@ -30,7 +43,8 @@ export class SceneView {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(62, 1, 0.03, 90);
-  private readonly animals = new Map<number, { kind: AnimalKind; model: AnimalModel }>();
+  private readonly animals = new Map<number, Animal>();
+  private puffs: Puff[] = [];
   private distance = CAMERA_DISTANCE;
   private cameraLift = 0;
   /** Negatief is links van het dier, positief is rechts. */
@@ -79,14 +93,24 @@ export class SceneView {
       const kind = pose.kind ?? 'pigeon';
       present.add(pose.id);
       let animal = this.animals.get(pose.id);
-      if (!animal || animal.kind !== kind) {
-        if (animal) this.scene.remove(animal.model.root);
-        animal = { kind, model: createAnimal(kind) };
+      if (!animal) {
+        animal = { kind, model: createAnimal(kind), changing: null, swapped: false };
         this.animals.set(pose.id, animal);
         this.scene.add(animal.model.root);
+      } else if (animal.kind !== kind) {
+        Object.assign(animal, { kind, changing: 0, swapped: false });
+        const puff = new Puff(pose.x, pose.y, pose.z);
+        this.puffs.push(puff);
+        this.scene.add(puff.root);
       }
+      if (animal.changing !== null) this.change(animal, dt);
       animal.model.update(pose, groundHeight(pose.x, pose.z, pose.y, this.map), dt);
     }
+    this.puffs = this.puffs.filter((puff) => {
+      const visible = puff.update(dt);
+      if (!visible) puff.dispose();
+      return visible;
+    });
     for (const [id, { model }] of this.animals) {
       if (present.has(id)) continue;
       this.scene.remove(model.root);
@@ -94,10 +118,31 @@ export class SceneView {
     }
   }
 
+  /** Het oude dier krimpt in het stof, het nieuwe springt eruit tevoorschijn. */
+  private change(animal: Animal, dt: number): void {
+    animal.changing! += dt;
+    const time = animal.changing!;
+    if (!animal.swapped && time >= SWAP_TIME) {
+      const model = createAnimal(animal.kind);
+      model.takeOver(animal.model);
+      this.scene.remove(animal.model.root);
+      this.scene.add(model.root);
+      animal.model = model;
+      animal.swapped = true;
+    }
+    const grown = Math.min(1, Math.max(0, (time - SWAP_TIME) / GROW_TIME));
+    // Schiet even door de volle grootte heen, dat geeft een veerkrachtig effect.
+    const size = animal.swapped ? 0.4 + 0.6 * (grown + Math.sin(grown * Math.PI) * 0.25) : 1 - 0.6 * (time / SWAP_TIME);
+    animal.model.root.scale.setScalar(size);
+    if (grown === 1) animal.changing = null;
+  }
+
   /** Voor een andere tuin: iedereen landt opnieuw. */
   clearAnimals(): void {
     for (const { model } of this.animals.values()) this.scene.remove(model.root);
     this.animals.clear();
+    for (const puff of this.puffs) puff.dispose();
+    this.puffs = [];
   }
 
   /** `side` is de schouder waar je overheen kijkt: -1 is links, 1 is rechts en 0 is recht erachter. */
@@ -140,7 +185,7 @@ export class SceneView {
     const model = this.animals.get(id)?.model;
     if (!model) return null;
     const point = model.root.position.clone();
-    point.y += 0.52;
+    point.y += 0.58;
     point.project(this.camera);
     if (point.z > 1) return null;
     return { x: (point.x * 0.5 + 0.5) * this.canvas.clientWidth, y: (0.5 - point.y * 0.5) * this.canvas.clientHeight };

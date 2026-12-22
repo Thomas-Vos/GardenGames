@@ -1,3 +1,4 @@
+import type { AnimalKind } from '../sim/animals';
 import type { LobbyState } from '../sim/lobby';
 import { wrapAngle, type PigeonInput, type PigeonState } from '../sim/pigeon';
 
@@ -32,6 +33,8 @@ export interface Room {
   poses(now: number, alpha: number): Pose[];
   setReady(ready: boolean): void;
   setName(name: string): void;
+  /** Verander in een ander dier. Iedereen in de tuin ziet dat. */
+  setAnimal(animal: AnimalKind): void;
   /** Sluit de tuin of verlaat hem. */
   leave(): void;
 }

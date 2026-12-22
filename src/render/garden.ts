@@ -398,8 +398,7 @@ export function buildGarden(): GardenView {
 
   sign.write([{ text: 'KAMERCODE', size: 0.13 }, { text: '…', size: 0.36 }]);
   modeBowl.write([{ text: 'Gamemode', size: 0.24 }, { text: 'komt later', size: 0.16 }]);
-  // Hier staat nooit wat je gekozen hebt: dat blijft geheim.
-  animalBowl.write([{ text: 'Dier', size: 0.3 }, { text: 'geheime keuze', size: 0.16 }]);
+  animalBowl.write([{ text: 'Dier', size: 0.3 }, { text: 'verander jezelf', size: 0.16 }]);
   settingsBowl.write([{ text: 'Instellingen', size: 0.24 }]);
   startBowl.write([{ text: 'Start', size: 0.3 }]);
 
