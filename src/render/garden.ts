@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { layout } from '../maps/garden';
+import { garden, layout } from '../maps/garden';
 import { lumpy } from './shapes';
 import * as tex from './textures';
 import { TextBoard, seededRandom } from './textures';
@@ -120,13 +120,24 @@ export function buildGarden(): GardenView {
   const tufts = new THREE.InstancedMesh(blade, lambert('#ffffff'), 4200);
   const bladeColors = ['#5f6e42', '#70804d', '#4f5f33', '#86875a'].map((color) => new THREE.Color(color));
   const place = new THREE.Object3D();
+  /** Geen gras door het kleed, de voerbakken, potten en andere voorwerpen op de grond. */
+  const isCovered = (x: number, z: number) => {
+    const { rug } = layout;
+    if (Math.abs(x - rug.x) < rug.width / 2 + 0.1 && Math.abs(z - rug.z) < rug.depth / 2 + 0.1) return true;
+    // Ruimte voor de breedte van een pol, die ook nog schuin kan staan.
+    const margin = 0.1;
+    return garden.colliders.some((c) =>
+      c.kind === 'circle'
+        ? Math.hypot(x - c.x, z - c.z) < c.r + margin
+        : Math.abs(x - c.x) < c.halfW + margin && Math.abs(z - c.z) < c.halfD + margin,
+    );
+  };
   for (let i = 0; i < tufts.count; i += 6) {
     const x = minX + 0.1 + random() * (width - 0.2);
     const z = minZ + 0.1 + random() * (depth - 0.2);
-    const { rug } = layout;
-    const onRug = Math.abs(x - rug.x) < rug.width / 2 + 0.1 && Math.abs(z - rug.z) < rug.depth / 2 + 0.1;
+    const hidden = isCovered(x, z);
     for (let j = 0; j < 6; j++) {
-      place.position.set(x + (random() - 0.5) * 0.07, onRug ? -1 : 0, z + (random() - 0.5) * 0.07);
+      place.position.set(x + (random() - 0.5) * 0.07, hidden ? -1 : 0, z + (random() - 0.5) * 0.07);
       place.rotation.set((random() - 0.5) * 0.7, random() * 3, (random() - 0.5) * 0.7);
       place.scale.setScalar(0.7 + random() * 0.8);
       place.updateMatrix();
