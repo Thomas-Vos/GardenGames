@@ -81,8 +81,8 @@ export class CameraRig {
     this.distance = CAMERA_DISTANCE;
   }
 
-  /** `side` is de schouder waar je overheen kijkt: -1 is links, 1 is rechts en 0 is recht erachter. */
-  update(map: GameMap, { x, y, z }: Point, yaw: number, pitch: number, side: -1 | 0 | 1, dt: number): void {
+  /** `side` is de schouder waar je overheen kijkt, van -1 voor links tot 1 voor rechts. 0 is recht erachter. */
+  update(map: GameMap, { x, y, z }: Point, yaw: number, pitch: number, side: number, dt: number): void {
     // Loopt iets achter op een sprong, zodat je het dier echt ziet opspringen.
     this.lift += (y - this.lift) * ease(7, dt);
     const body = { x, y: y + BODY_HEIGHT, z };

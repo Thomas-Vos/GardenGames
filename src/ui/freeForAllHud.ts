@@ -14,9 +14,9 @@ export function fighterName({ player, body }: FighterInfo, { animals }: FreeForA
 
 /** Tijdens Free for All boven in beeld: de tijd, je harten, hoeveel vechters er nog zijn en later de pijl. */
 export class FreeForAllHud {
-  readonly root = el('section', { className: 'petryk', hidden: true });
+  readonly root = el('section', { className: 'petryk fight', hidden: true });
   private readonly time = el('strong', { className: 'time' });
-  private readonly hearts = el('p', { className: 'hearts' });
+  private readonly hearts = el('span', { className: 'hearts' });
   private readonly line = el('p');
   private readonly arrow = arrow();
   private readonly enemy = el('span');
@@ -25,7 +25,8 @@ export class FreeForAllHud {
   constructor() {
     this.time.setAttribute('role', 'timer');
     this.time.setAttribute('aria-label', 'Resterende tijd');
-    this.root.append(this.time, this.hearts, this.line, this.hunt);
+    this.hearts.setAttribute('role', 'img');
+    this.root.append(el('p', {}, this.time, this.hearts), this.line, this.hunt);
   }
 
   update(round: FreeForAllInfo | null): void {
@@ -38,7 +39,7 @@ export class FreeForAllHud {
     setText(this.hearts, heartsText(own));
     this.hearts.setAttribute('aria-label', `Jouw harten: ${own}`);
     this.hearts.hidden = own === 0;
-    setText(this.line, `${own ? '' : 'Je ligt eruit en kijkt mee. '}Nog ${fighters.filter(({ hearts }) => hearts > 0).length} van ${fighters.length} over`);
+    setText(this.line, `${own ? '' : 'Je kijkt mee. '}Nog ${fighters.filter(({ hearts }) => hearts > 0).length} van ${fighters.length} over`);
   }
 
   /** Wijst naar de dichtstbijzijnde tegenstander, of naar niemand. */

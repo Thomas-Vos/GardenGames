@@ -10,7 +10,7 @@ import { MODES, isGameMode, modeName, type GameMode, type RoundInfo } from '../s
 import type { PetrykInfo } from '../sim/petryk';
 import { SENSITIVITY, type Settings } from '../settings';
 import { CODE_LENGTH } from '../net/code';
-import { isBlind } from '../net/room';
+import { isBlind, isControlling } from '../net/room';
 import { el, setText } from './dom';
 import { FreeForAllHud, fighterName, heartsText } from './freeForAllHud';
 import { HideHud } from './hideHud';
@@ -18,6 +18,7 @@ import { PetrykHud, ranking, type Directions } from './petrykHud';
 import { rules } from './rules';
 import { StaminaBar } from './staminaBar';
 import type { Stamina } from '../sim/stamina';
+import { TouchHud, canFillScreen, keepAboveKeyboard, resetZoom, toggleFullScreen } from './touchHud';
 
 export type PanelId = 'welcome' | 'menu' | 'sign' | 'mode' | 'rules' | 'animal' | 'settings' | 'over';
 
@@ -49,9 +50,6 @@ export interface UiActions {
 
 /** Zoveel seconden na het einde komt, behalve bij Impostor Finder, de knop terug naar de tuin pas in beeld. */
 const BACK_DELAY = 5;
-
-/** De tekstballon blijft onder de balk met de tijd, ook als je vlak voor het kindje staat. */
-const BUBBLE_TOP = 195;
 
 /** Een tekst die boven iets in de tuin hangt. */
 export interface Label {
@@ -89,7 +87,8 @@ export class Ui {
   private readonly players = el('ul', { className: 'players' });
   private readonly codeLine = el('p', { className: 'code-line' });
   private readonly ownerLine = el('p', { className: 'note' });
-  private readonly prompt = el('div', { className: 'prompt', hidden: true });
+  /** Op een touchscherm kun je hier ook op tikken. */
+  readonly prompt = el('div', { className: 'prompt', hidden: true });
   private readonly promptText = el('span');
   private readonly hint = el('p', { className: 'hint' }, 'Klik in de tuin om met de muis te sturen');
   private readonly countdown = el('div', { className: 'countdown', hidden: true });
@@ -103,6 +102,8 @@ export class Ui {
   private readonly petryk = new PetrykHud();
   private readonly hide = new HideHud();
   private readonly ffa = new FreeForAllHud();
+  readonly touch = new TouchHud(() => this.open('menu'));
+  private usesTouch = false;
   private readonly labels = new Map<string, HTMLElement>();
   private readonly labelLayer = el('div', { className: 'labels' });
   private current: { id: PanelId; panel: Panel } | null = null;
@@ -114,23 +115,34 @@ export class Ui {
     this.toasts.setAttribute('role', 'status');
     this.rush.setAttribute('role', 'status');
     this.players.setAttribute('aria-label', 'Spelers in deze tuin');
-    this.prompt.append(el('kbd', {}, 'E'), this.promptText);
+    this.prompt.append(el('kbd', { className: 'for-mouse' }, 'E'), el('kbd', { className: 'for-touch' }, 'Pik'), this.promptText);
     root.append(
       this.labelLayer,
       el('section', { className: 'corner' }, this.codeLine, this.ownerLine, this.players),
-      this.prompt, this.hint, this.stamina.root, this.slow, this.petryk.root, this.hide.root, this.ffa.root, this.rush, this.countdown, this.shed, this.toasts, this.dialog,
+      this.prompt, this.hint, this.stamina.root, this.slow, this.petryk.root, this.hide.root, this.ffa.root, this.rush, this.countdown, this.shed, this.touch.root, this.toasts, this.dialog,
     );
     this.dialog.addEventListener('cancel', (event) => {
       event.preventDefault();
       if (this.current?.id !== 'over') this.close();
     });
+    // Met de terugknop van een telefoon gaat een menu ook dicht als dat nog niet mag.
+    this.dialog.addEventListener('close', () => {
+      if (this.current && !this.dialog.open) this.dialog.showModal();
+    });
     // Toetsen in een menu mogen de duif niet besturen.
+    keepAboveKeyboard(this.dialog);
     this.dialog.addEventListener('keydown', (event) => event.stopPropagation());
     this.update(state);
   }
 
   get openPanel(): PanelId | null {
     return this.current?.id ?? null;
+  }
+
+  /** Laat de knoppen op het scherm zien, en in alle teksten wat je daarmee doet. */
+  setTouch(usesTouch: boolean): void {
+    this.usesTouch = usesTouch;
+    document.documentElement.classList.toggle('touch', usesTouch);
   }
 
   open(id: Exclude<PanelId, 'rules'>): void {
@@ -148,8 +160,13 @@ export class Ui {
     this.dialog.replaceChildren(panel.element);
     this.dialog.setAttribute('aria-label', panel.element.querySelector('h2')?.textContent ?? 'Menu');
     panel.update(this.state);
+    // Op een touchscherm zou een tekstvak meteen het toetsenbord openen, over het menu heen.
+    this.dialog.autofocus = this.usesTouch;
+    this.dialog.tabIndex = -1;
     if (!this.dialog.open) this.dialog.showModal();
-    panel.element.querySelector<HTMLElement>('[data-focus]')?.focus();
+    this.dialog.scrollTop = 0;
+    if (this.usesTouch) this.dialog.focus();
+    else panel.element.querySelector<HTMLElement>('[data-focus]')?.focus();
     this.actions.panelChanged(true);
   }
 
@@ -158,6 +175,7 @@ export class Ui {
     this.current.panel.closed?.();
     this.current = null;
     this.dialog.close();
+    resetZoom();
     this.actions.panelChanged(false);
   }
 
@@ -197,10 +215,12 @@ export class Ui {
       this.shed.replaceChildren(
         el('p', {}, 'Jij bent de zoeker. Ogen dicht!'),
         el('strong', {}, String(round.timeLeft)),
-        el('p', {}, 'De anderen verstoppen zich nu in het huis. Vind ze door vlak bij ze te klikken.'),
+        el('p', {}, 'De anderen verstoppen zich nu in het huis. Vind ze door vlak bij ze te pikken.'),
       );
     }
     this.shed.hidden = !inShed && !blind;
+    const steers = isControlling(round, state.selfId);
+    this.touch.update(round === null || steers || round.phase === 'playing', round?.phase === 'playing' && !steers);
     this.current?.panel.update(state);
   }
 
@@ -256,8 +276,8 @@ export class Ui {
       const className = look ? `label ${look}` : 'label';
       if (label.className !== className) label.className = className;
       if (label.dataset.hearts !== hearts) label.dataset.hearts = hearts;
-      const top = look === 'bubble' ? Math.max(BUBBLE_TOP, y) : y;
-      label.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${top.toFixed(1)}px)`;
+      const down = `${y.toFixed(1)}px`;
+      label.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${look === 'bubble' ? `max(var(--bubble-top), ${down})` : down})`;
     }
   }
 
@@ -313,13 +333,15 @@ export class Ui {
     const lobbyOnly = [['Kamercode', 'sign'], ['Gamemode', 'mode'], ['Dier', 'animal']] as const;
     const go = (text: string, id: Exclude<PanelId, 'rules'>) => el('button', { type: 'button', onclick: () => this.open(id) }, text);
     const lobbyButtons = lobbyOnly.map(([text, id]) => go(text, id));
+    const fullScreen = el('button', { type: 'button', className: 'for-touch', hidden: !canFillScreen(), onclick: () => { this.close(); void toggleFullScreen(); } },
+      document.fullscreenElement ? 'Volledig scherm uit' : 'Volledig scherm');
     const resume = el('button', { type: 'button', className: 'main', onclick: () => this.close() }, 'Verder spelen');
     resume.dataset.focus = '';
     const element = el('div', { className: 'menu' },
       el('h2', {}, 'Menu'),
       resume, ready,
       ...lobbyButtons, go('Instellingen', 'settings'),
-      stop, leave, controlsList(),
+      stop, leave, fullScreen, controlsList(),
     );
     return {
       element,
@@ -337,8 +359,19 @@ export class Ui {
     const code = el('output', { className: 'code' });
     const status = el('p', { className: 'note' });
     const copy = el('button', { type: 'button', onclick: () => void copyCode() }, 'Kopieer code');
+    // Een telefoon stuurt de code zo meteen door naar een chat.
+    const share = el('button', { type: 'button', className: 'main for-touch', onclick: () => void shareCode() }, 'Stuur naar een vriend');
     const title = el('h2');
-    const invite = el('section', {}, title, code, copy, status);
+    const invite = el('section', {}, title, code, share, copy, status);
+
+    const shareCode = async () => {
+      const link = location.origin + location.pathname;
+      try {
+        await navigator.share({ text: `Kom in mijn tuin in Garden Games! Mijn kamercode is ${this.state.code}.`, url: link });
+      } catch {
+        // Toch niet gestuurd: de code staat er nog en kopiëren kan ook.
+      }
+    };
 
     const copyCode = async () => {
       try {
@@ -391,7 +424,8 @@ export class Ui {
         visiting.hidden = state.isHost;
         setText(title, state.isHost ? 'Jouw kamercode' : `Tuin van ${host}`);
         setText(code, state.code ?? '·····');
-        copy.disabled = state.code === null;
+        copy.disabled = share.disabled = state.code === null;
+        share.hidden = !('share' in navigator);
         setText(status, state.isHost
           ? statusText[state.status]
           : `Geef deze code aan je vrienden. Zij landen dan ook in de tuin van ${host}.`);
@@ -476,10 +510,11 @@ export class Ui {
       el('p', {}, 'Je verandert meteen, en iedereen in de tuin ziet dat. Dit dier ben je straks ook in het spel.'),
       group, choice,
       el('button', { type: 'submit', className: 'main' }, 'Verander'),
+      el('button', { type: 'button', className: 'quiet for-touch', onclick: () => this.close() }, 'Toch niet'),
     );
     // Onder de muis draait een dier rond, en het gekozen dier blijft lopen.
     portraits.start((kind) =>
-      tiles.get(kind)!.matches(':hover') ? 'turn' : kind === chosen ? 'walk' : 'rest',
+      !this.usesTouch && tiles.get(kind)!.matches(':hover') ? 'turn' : kind === chosen ? 'walk' : 'rest',
     );
     return {
       element: form,
@@ -515,7 +550,7 @@ export class Ui {
       el('label', { htmlFor: 'name' }, 'Naam'), name,
       el('label', { htmlFor: 'volume' }, 'Geluid'),
       slider('volume', 0, 1, settings.volume, (volume) => this.actions.changeSettings({ volume })),
-      el('label', { htmlFor: 'sensitivity' }, 'Muisgevoeligheid'),
+      el('label', { htmlFor: 'sensitivity' }, el('span', { className: 'for-mouse' }, 'Muisgevoeligheid'), el('span', { className: 'for-touch' }, 'Hoe snel je draait')),
       slider('sensitivity', SENSITIVITY.min, SENSITIVITY.max, settings.sensitivity,
         (sensitivity) => this.actions.changeSettings({ sensitivity })),
       el('p', { id: 'shoulder', className: 'field' }, 'Camera over schouder'),
@@ -578,8 +613,8 @@ function playerRows(state: UiState): HTMLElement[] {
       : round.found.includes(id) ? playerRow(state, id, 'gevonden', 'out') : playerRow(state, id, 'verstopt')));
   }
   if (round?.mode === 'ffa') {
-    return round.fighters.map((fighter) => (fighter.hearts ? fighterRow(state, round, fighter, heartsText(fighter.hearts), 'fighter')
-      : fighterRow(state, round, fighter, 'ligt eruit', 'out')));
+    return round.fighters.map((fighter) => (fighter.hearts ? fighterRow(state, round, fighter, heartsText(fighter.hearts), fighter.player === null ? 'fighter ai' : 'fighter')
+      : fighterRow(state, round, fighter, 'ligt eruit', fighter.player === null ? 'out ai' : 'out')));
   }
   return lobby.players.map(({ id, ready }) => {
     if (round) return round.out.includes(id) ? playerRow(state, id, 'ligt eruit', 'out') : playerRow(state, id, 'doet mee');
@@ -668,15 +703,25 @@ function hideResult(state: UiState, { seeker, found, caught, hidden, result }: H
 function controlsList(): HTMLElement {
   const row = (keys: string[], text: string) =>
     el('li', {}, el('span', {}, ...keys.map((key) => el('kbd', {}, key))), text);
-  return el('ul', { className: 'controls' },
-    row(['W', 'A', 'S', 'D'], 'lopen'),
-    row(['Shift'], 'rennen'),
-    row(['Muis'], 'sturen'),
-    row(['Rechtermuisknop'], 'rondkijken'),
-    row(['Spatie'], 'springen'),
-    row(['Klik', 'E'], 'pikken en gebruiken'),
-    row(['Q'], 'andere schouder'),
-    row(['Esc'], 'menu'),
+  return el('div', {},
+    el('ul', { className: 'controls for-mouse' },
+      row(['W', 'A', 'S', 'D'], 'lopen'),
+      row(['Shift'], 'rennen'),
+      row(['Muis'], 'sturen'),
+      row(['Rechtermuisknop'], 'rondkijken'),
+      row(['Spatie'], 'springen'),
+      row(['Klik', 'E'], 'pikken en gebruiken'),
+      row(['Q'], 'andere schouder'),
+      row(['Esc'], 'menu'),
+    ),
+    el('ul', { className: 'controls for-touch' },
+      row(['Linkerduim'], 'lopen'),
+      row(['Verder duwen'], 'rennen'),
+      row(['Rechts vegen'], 'sturen'),
+      row(['Pik'], 'of tik rechts: pikken en gebruiken'),
+      row(['Spring'], 'springen'),
+      row(['Kijk rond'], 'vasthouden en vegen'),
+    ),
   );
 }
 
