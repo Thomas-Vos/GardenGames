@@ -26,6 +26,11 @@ ul { list-style: none; }
   padding: 10px 14px; background: var(--paper); border: 3px solid var(--wood); box-shadow: var(--shadow);
 }
 .code-line { font-weight: bold; overflow-wrap: anywhere; }
+/* Hangt onder het vak en schuift dus mee als er spelers bij komen. */
+.status {
+  position: absolute; top: calc(100% + 12px); left: 0; white-space: nowrap; font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums;
+  color: var(--paper); text-shadow: 0 0 3px var(--ink), 0 0 3px var(--ink), 0 1px 1px var(--ink);
+}
 .players li { display: flex; justify-content: space-between; gap: 12px; padding-top: 5px; overflow-wrap: anywhere; }
 .players small { color: var(--ink-soft); font-size: 0.85em; }
 .players .ready small { color: var(--green); font-weight: bold; }
@@ -168,6 +173,8 @@ html:not(.touch) :is(.for-touch, .touch-hud), .touch .for-mouse { display: none 
 .thumb.around { right: 12px; bottom: 106px; width: 72px; height: 72px; padding: 0 12px; font-size: 15px; }
 
 .touch .corner { top: var(--edge); left: var(--edge); min-width: 0; max-width: min(230px, 44vw); padding: 6px 10px; font-size: 14px; }
+/* Met veel spelers past de lijst anders niet boven de balk van een ronde. */
+.touch .players:has(li:nth-child(6)) li { padding-top: 1px; font-size: 12px; line-height: 1.2; }
 .touch .toasts { top: calc(var(--edge) + 54px); right: var(--edge); width: min(290px, 48vw); font-size: 14px; }
 .touch .toast { padding: 7px 10px; }
 .touch .petryk { top: var(--edge); padding: 5px 12px 6px; font-size: 14px; max-width: calc(100vw - 500px); }
@@ -185,7 +192,8 @@ html:not(.touch) :is(.for-touch, .touch-hud), .touch .for-mouse { display: none 
   .touch .stamina { bottom: 208px; width: min(300px, 60vw); }
   .touch .slow { bottom: 270px; }
   /* Naast elkaar past het niet, dus de balk van Petryk komt onder de stand. */
-  .touch .petryk { top: 190px; max-width: calc(100vw - 2 * var(--edge)); }
+  .touch .petryk { top: 190px; width: max-content; max-width: calc(100vw - 2 * var(--edge)); }
+  .touch .corner:has(li:nth-child(6)) ~ .petryk { top: 212px; }
   .touch .petryk:not([hidden]) ~ .toasts { top: calc(var(--edge) + 54px); }
   .touch .label.bubble { --bubble-top: 350px; }
 }
@@ -199,6 +207,7 @@ html:not(.touch) :is(.for-touch, .touch-hud), .touch .for-mouse { display: none 
   .touch .corner { max-width: 165px; }
   .touch .petryk { max-width: calc(100vw - 350px); font-size: 13px; }
   .touch .toasts { width: min(290px, calc(100vw - 290px)); }
+  .touch .petryk:not([hidden]) ~ .toasts { width: min(290px, calc(100vw - 390px)); }
 }
 
 /* --- Menu's --- */
