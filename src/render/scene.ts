@@ -8,6 +8,7 @@ import { digs, isBathing, restInSand, shakeAt } from '../sim/sandBath';
 import { createAnimal } from './animals';
 import { runShare, type AnimalModel, type AnimalPose, type Slope } from './animals/animal';
 import { createChild, type ChildView } from './child';
+import { buildFalcon } from './falcon';
 import { Fallen } from './fallen';
 import { buildGarden, type GardenView } from './garden';
 import { bake } from './bake';
@@ -63,6 +64,7 @@ const SHADOW_AREA = {
   house: { left: -9, right: 14.5, top: 8, bottom: -10, near: -4, far: 28 },
   orchard: { left: -14, right: 14, top: 12, bottom: -11, near: -6, far: 32 },
   yard: { left: -15, right: 15, top: 13, bottom: -12, near: -6, far: 34 },
+  falcon: { left: -14, right: 14, top: 12, bottom: -12, near: -6, far: 34 },
 };
 
 /** Een tuin voor een ronde, met een schuur waarvan de deur open kan. */
@@ -73,7 +75,7 @@ interface RoundGarden {
 }
 
 /** Hoe je de tuin van een ronde bouwt, op het id van de map. Alle andere maps gebruiken de lobbytuin. */
-const ROUND_GARDENS = { orchard: buildOrchard, yard: buildYard } satisfies Record<string, () => RoundGarden>;
+const ROUND_GARDENS = { orchard: buildOrchard, yard: buildYard, falcon: buildFalcon } satisfies Record<string, () => RoundGarden>;
 const isRoundGarden = (id: string): id is keyof typeof ROUND_GARDENS => id in ROUND_GARDENS;
 
 /** Zonder `kind` is het een duif. */

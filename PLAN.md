@@ -17,7 +17,8 @@ De tuinen heten:
 |---|---|
 | **Lobbytuin** | De achtertuin waar je binnenkomt; bij Hide & seek is ook het huis open |
 | **Boomgaard** | De grootste tuin, met rode schuur en appelbomen |
-| **Schuurtjestuin** | De nieuwste tuin, met schuurtjes en sluipweggetjes |
+| **Schuurtjestuin** | Een middelgrote tuin met schuurtjes en sluipweggetjes |
+| **Valkentuin** | De nieuwste tuin: een patio in een U-vormig huis, met twee beelden van valken |
 
 De eerste map is de lobbytuin: een achtertuin met een deel van het huis. Later komen er meer maps bij. Het spel is daarom universeel opgezet: elke gamemode werkt op elke map, en een nieuwe map kan erbij zonder de spelregels aan te passen.
 
@@ -30,6 +31,8 @@ De tweede map is de boomgaard, een veel grotere tuin met een rode schuur, appelb
 De derde map is het huis zelf: dezelfde tuin en keuken als in de lobby, maar met de binnendeur open en vier kamers erachter. Dat huis is alleen open bij Hide & seek.
 
 De vierde map is de schuurtjestuin, tussen de achtertuin en de boomgaard in qua grootte. Rond het gras staan een lange schuur, een klein schuurtje, een stenen bijgebouw en een groot huis. Een licht pad slingert van het schuurtje naar het terras, met een lange tafel en twee ligbedden. Achterin liggen donkere tegels met een ondiepe vijver en stapstenen. Er zijn veel sluipweggetjes: achter de lange schuur langs en door het gangetje naast het huis, onder de overkapping door, en door een gat in de heg. Je kunt springen op de bank rond de boom, het muurtje, de kratten en de houtstapel. Elke ronde begint in de lange schuur. Hier speel je Free for All.
+
+De vijfde map is de Valkentuin, ook tussen de achtertuin en de boomgaard in qua grootte. Midden in een U-vormig huis met donkere pannendaken ligt een beschutte patio, met een rond wit tafeltje onder een parasol en dichte borders. Een licht pad loopt door de open kant naar buiten. Daar liggen een grasveld en, langs de linkervleugel, een lange strook roodbruine grond: samen een L om het huis. Een overdekte doorgang door de linkervleugel verbindt de strook ook direct met de patio, dus nergens zit je in de val. De tuin heet naar twee beelden van een valk: een van steen op een sokkel, midden in de patio, en een van hout op een stronk, op het grasveld bij de strook. Je sluipt achter een border langs of door een holle boomstam, en springt op de muurtjes, krukjes, kratten, houtstapel en de bank rond de boom. Rondom staat een dicht, donker bos achter een houten hek en een hoge heg. Elke ronde begint in de garage in de rechtervleugel. Er hoort nog geen gamemode bij.
 
 ## Grafische stijl
 Low poly 3D, maar net iets realistischer dan een tekenfilm. Dit geldt voor alles: dieren, voorwerpen en alle maps.
