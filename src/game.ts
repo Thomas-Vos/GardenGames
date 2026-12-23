@@ -459,6 +459,7 @@ export class Game {
     this.life = self.life;
     this.view.updateCamera(self.x, self.y, self.z, look.heading, look.pitch, this.settings.shoulder === 'left' ? -1 : 1, dt);
     this.view.updateFieldOfView(self.speed, dt);
+    this.view.showNearBowl(round ? null : this.nearby(self), dt);
     this.view.render(dt);
     const fps = this.frameRate.frame(now);
     if (fps !== null) this.ui.setFrameRate(fps);
@@ -835,8 +836,8 @@ export class Game {
     );
     for (const { mode, name } of MODES) {
       const hint = state.lobby.mode === mode ? 'gekozen!' : state.isHost ? 'pik om te kiezen' : 'de host kiest';
-      modeBowls[mode].write([{ text: name, size: 0.3 }, { text: hint, size: 0.16 }]);
+      modeBowls[mode].write([{ text: name, size: 0.3 }, { text: hint, size: 0.225 }]);
     }
-    startBowl.write([{ text: 'Start', size: 0.3 }, { text: startBowlText(state.lobby), size: 0.15 }]);
+    startBowl.write([{ text: 'Start', size: 0.38 }, { text: startBowlText(state.lobby), size: 0.225 }]);
   }
 }

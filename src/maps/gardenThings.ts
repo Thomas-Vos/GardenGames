@@ -4,7 +4,7 @@ import { block, bush, round, shell, type Part, type Thing } from './thing';
 /** Namen van de materialen. In src/render/garden.ts staat hoe ze eruitzien. */
 export type GardenLook =
   | 'wood' | 'darkWood' | 'signWood' | 'metal' | 'frame' | 'glass' | 'glow' | 'leaf' | 'terracotta'
-  | 'planter' | 'wicker' | 'cushion' | 'seeds' | 'teal' | 'green' | 'ochre' | 'red' | 'purple' | 'blue' | 'pink' | 'roof' | 'sand';
+  | 'planter' | 'wicker' | 'cushion' | 'seeds' | 'steel' | 'sage' | 'mustard' | 'red' | 'purple' | 'pink' | 'roof' | 'sand';
 
 type GardenPart = Part<GardenLook>;
 
@@ -166,7 +166,7 @@ const bowlSign = (at: Spot, color: GardenLook): Thing<GardenLook> => ({
   ],
 });
 
-const bowls = ([['petryk', 'purple'], ['impostor', 'teal'], ['animal', 'green'], ['settings', 'ochre'], ['start', 'red'], ['hide', 'blue'], ['ffa', 'pink']] as const).flatMap(([id, color]) => {
+const bowls = ([['petryk', 'purple'], ['impostor', 'steel'], ['animal', 'sage'], ['settings', 'mustard'], ['start', 'red'], ['hide', 'sage'], ['ffa', 'pink']] as const).flatMap(([id, color]) => {
   const { reach: _reach, ...at }: Spot & { reach: number } = layout.bowls[id];
   return [bowl(at, color), bowlSign(at, color)];
 });

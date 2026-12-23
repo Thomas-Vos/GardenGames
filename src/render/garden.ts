@@ -4,8 +4,10 @@ import { SAND_HEIGHT, bowlBoard, cloth, gardenThings, signBoard, type GardenLook
 import { MODES, type GameMode } from '../sim/modes';
 import { isOver } from '../sim/shape';
 import { buildHedge } from './hedge';
+import { BowlGlow } from './bowlGlow';
 import { buildHouse } from './house';
 import { CLOSED_DOOR } from './kitchen';
+import { PALETTE } from './palette';
 import { buildPlant } from './plants';
 import { featherShape } from './puff';
 import { lumpy } from './shapes';
@@ -23,12 +25,22 @@ export interface GardenView {
   modeBowls: Record<GameMode, TextBoard>;
   settingsBowl: TextBoard;
   startBowl: TextBoard;
+  /** Laat zien bij welke voerbak je staat. */
+  bowlGlow: BowlGlow;
   /** De dichte deur en muur tussen de keuken en de rest van het huis. */
   innerDoor: THREE.Object3D;
 }
 
 const lambert = (color: string, map?: THREE.Texture) =>
   new THREE.MeshLambertMaterial({ color, map: map ?? null, flatShading: true });
+
+/** De felle zon maakt kleuren voller. Iets matter geverfd komt een kleur in beeld uit zoals hij bedoeld is. */
+function painted(color: string): THREE.MeshLambertMaterial {
+  const paint = lambert(color);
+  const { h, s, l } = paint.color.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+  paint.color.setHSL(h, s * 0.68, l * 0.92, THREE.SRGBColorSpace);
+  return paint;
+}
 
 /** Zelfde texture, maar met een eigen herhaling per vlak. */
 function tiled(texture: THREE.Texture, x: number, y: number): THREE.MeshLambertMaterial {
@@ -97,13 +109,12 @@ export function buildGarden(): GardenView {
     wicker: lambert('#ffffff', tex.wicker()),
     cushion: lambert('#bfb193'),
     seeds: lambert('#ffffff', tex.seeds()),
-    teal: lambert('#40706d'),
-    green: lambert('#5f7a3c'),
-    purple: lambert('#6d5580'),
-    ochre: lambert('#a9783a'),
-    blue: lambert('#4a6484'),
-    pink: lambert('#a55f78'),
-    red: lambert('#9c4a3b'),
+    steel: painted(PALETTE.steel),
+    sage: painted(PALETTE.sage),
+    purple: painted(PALETTE.purple),
+    mustard: painted(PALETTE.mustard),
+    pink: painted(PALETTE.pink),
+    red: painted(PALETTE.terracotta),
     roof: lambert('#3a4046'),
     sand: lambert('#ffffff', tex.sand()),
   };
@@ -267,8 +278,11 @@ export function buildGarden(): GardenView {
   }
 
   // --- Voorwerpen uit de map: beeld en botsvorm komen uit dezelfde beschrijving ---
+  const bowlGlow = new BowlGlow();
   for (const thing of gardenThings) {
-    root.add(buildThing(thing, looks, garden.terrain(thing.x, thing.z)));
+    const built = buildThing(thing, looks, garden.terrain(thing.x, thing.z));
+    root.add(built);
+    for (const [id, { x, z }] of Object.entries(layout.bowls)) if (thing.x === x && thing.z === z) bowlGlow.add(id, built);
     if (thing.shadow) spot(thing.x, thing.z, thing.shadow[0] * (thing.size ?? 1), thing.shadow[1] * (thing.size ?? 1));
   }
 
@@ -309,6 +323,11 @@ export function buildGarden(): GardenView {
 
   // --- Kleed ---
   const { rug } = layout;
+  // Een smalle schaduw eromheen, zodat het kleed op het gras ligt.
+  for (const side of [-1, 1]) {
+    edge(rug.x, rug.z + (side * rug.depth) / 2, rug.width, side > 0 ? 0 : Math.PI, 0.16);
+    edge(rug.x + (side * rug.width) / 2, rug.z, rug.depth, (side * Math.PI) / 2, 0.16);
+  }
   const rugTexture = tex.rug();
   rugTexture.repeat.set(rug.width / 0.9, rug.depth / 0.9);
   // Bijna gelijk met het gras, anders zakken poten erin weg.
@@ -322,7 +341,7 @@ export function buildGarden(): GardenView {
   }
 
   // --- Tekst en schroeven op het bord met de kamercode ---
-  const sign = new TextBoard(512, 320, '#d8ae78', '#4a2c16');
+  const sign = new TextBoard(512, 320, PALETTE.parchment, PALETTE.espresso);
   const boardFront = layout.sign.x + signBoard.thickness;
   const board = add(new THREE.PlaneGeometry(1.18, 0.7375), new THREE.MeshLambertMaterial({ map: sign.texture }), boardFront + 0.003, signBoard.middle, layout.sign.z);
   board.rotation.y = Math.PI / 2;
@@ -334,27 +353,31 @@ export function buildGarden(): GardenView {
   }
 
   // --- Tekst en schroeven op de bordjes achter de voerbakken ---
-  const bowlText = (at: { x: number; z: number; turn: number; size?: number }) => {
-    const text = new TextBoard(384, 224, '#fbf3df', '#3a2a1c');
+  const bowlText = (id: keyof typeof layout.bowls) => {
+    const at: { x: number; z: number; turn: number; size?: number } = layout.bowls[id];
+    const text = new TextBoard(384, 224, PALETTE.parchment, PALETTE.espresso);
     const g = group(at.x, at.z, at.turn);
+    bowlGlow.addText(id, g);
     g.scale.setScalar(at.size ?? 1);
     for (const x of [-0.24, 0.24]) {
       for (const y of [0.355, 0.645]) add(screw, metal, x, y, bowlBoard.front + 0.005, g);
     }
-    const face = add(new THREE.PlaneGeometry(0.62, 0.3617), new THREE.MeshLambertMaterial({ map: text.texture }), 0, 0.5, bowlBoard.front + 0.003, g);
+    // Start heeft een dikkere rand dan de rest.
+    const plate = id === 'start' ? 0.93 : 1;
+    const face = add(new THREE.PlaneGeometry(0.62 * plate, 0.3617 * plate), new THREE.MeshLambertMaterial({ map: text.texture }), 0, 0.5, bowlBoard.front + 0.003, g);
     face.castShadow = false;
     return text;
   };
-  const modeBowls = Object.fromEntries(MODES.map(({ mode }) => [mode, bowlText(layout.bowls[mode])])) as Record<GameMode, TextBoard>;
-  const animalBowl = bowlText(layout.bowls.animal);
-  const settingsBowl = bowlText(layout.bowls.settings);
-  const startBowl = bowlText(layout.bowls.start);
+  const modeBowls = Object.fromEntries(MODES.map(({ mode }) => [mode, bowlText(mode)])) as Record<GameMode, TextBoard>;
+  const animalBowl = bowlText('animal');
+  const settingsBowl = bowlText('settings');
+  const startBowl = bowlText('start');
 
   sign.write([{ text: 'KAMERCODE', size: 0.13 }, { text: '…', size: 0.36 }]);
   for (const { mode, name } of MODES) modeBowls[mode].write([{ text: name, size: 0.3 }]);
-  animalBowl.write([{ text: 'Dier', size: 0.3 }, { text: 'verander jezelf', size: 0.16 }]);
-  settingsBowl.write([{ text: 'Instellingen', size: 0.24 }]);
-  startBowl.write([{ text: 'Start', size: 0.3 }]);
+  animalBowl.write([{ text: 'Dier', size: 0.38 }, { text: 'verander jezelf', size: 0.225 }]);
+  settingsBowl.write([{ text: 'Instellingen', size: 0.27 }]);
+  startBowl.write([{ text: 'Start', size: 0.38 }]);
 
-  return { root, sign, modeBowls, settingsBowl, startBowl, innerDoor: root.getObjectByName(CLOSED_DOOR)! };
+  return { root, sign, modeBowls, settingsBowl, startBowl, bowlGlow, innerDoor: root.getObjectByName(CLOSED_DOOR)! };
 }

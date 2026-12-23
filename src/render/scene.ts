@@ -211,6 +211,11 @@ export class SceneView {
     return left > 0 && !this.calm.matches && (left * BLINKS) % 1 > 0.55;
   }
 
+  /** De voerbak waar je nu bij staat, of null. */
+  showNearBowl(id: string | null, dt: number): void {
+    this.garden.bowlGlow.update(id, dt, this.calm.matches);
+  }
+
   setShedDoor(open: boolean): void {
     this.roundGarden?.setDoor(open);
   }

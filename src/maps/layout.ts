@@ -34,8 +34,8 @@ export const layout = {
     ffa: { x: -3.24, z: -1.22, turn: 0.42, reach: 0.55 },
     // Vlak bij het bord met de kamercode.
     settings: { x: -4.81, z: -0.46, turn: 0.63, reach: 0.65 },
-    // In het midden en groter dan de rest, met ruimte voor iedereen eromheen.
-    start: { x: 0.45, z: -0.01, turn: -0.09, size: 1.25, reach: 1 },
+    // In het midden en een vijfde groter dan de rest, met ruimte voor iedereen eromheen.
+    start: { x: 0.45, z: -0.01, turn: -0.09, size: 1.2, reach: 1 },
     animal: { x: 2.72, z: -0.23, turn: -0.43, reach: 0.65 },
   },
   /** Voor de kippen. De open kant wijst naar het kleed; tussen kleed en Dier loop je er vrij langs. */

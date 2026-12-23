@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FONT } from './palette';
 
 /** Korrelige, in code getekende textures. Een vaste seed geeft overal hetzelfde beeld. */
 export function seededRandom(seed: number): () => number {
@@ -77,7 +78,7 @@ export const grass = () =>
   });
 
 const PLANK_TONES = {
-  fence: ['#8d7c68', '#988671', '#837361', '#a08e78'],
+  fence: ['#8c7155', '#977a5c', '#81674c', '#a08363'],
   gate: ['#6d5340', '#765b47', '#634a39', '#7d624d'],
   sign: ['#a5845b', '#ae8d63', '#9c7c55', '#b4946b'],
 };
@@ -449,10 +450,22 @@ export function sky(): THREE.CanvasTexture {
 
 export const SKY_HORIZON = '#d3dbdb';
 /** Een getekend vlak met tekst dat je later opnieuw kunt beschrijven. */
+export interface BoardLine {
+  text: string;
+  /** Deel van de hoogte van het bord. */
+  size: number;
+}
+
+/** Zoveel smaller mogen letters worden voordat een regel in tweeën gaat. */
+const SQUEEZE = 1.12;
+/** Hoogte van een regel, vergeleken met de letters. */
+const LINE = 1.1;
+
 export class TextBoard {
   readonly texture: THREE.CanvasTexture;
   private readonly canvas = document.createElement('canvas');
   private last = '';
+  private lines: readonly BoardLine[] = [];
 
   constructor(width: number, height: number, private readonly background: string, private readonly ink: string) {
     this.canvas.width = width;
@@ -460,30 +473,46 @@ export class TextBoard {
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.anisotropy = 8;
+    // Een canvas wacht niet op een lettertype, dus daarna nog een keer schrijven.
+    if (document.fonts) void Promise.all([600, 700].map((weight) => document.fonts.load(`${weight} 20px Fredoka`))).then(() => this.draw(), () => {});
   }
 
-  /** Regels van boven naar beneden. `size` is een deel van de hoogte. */
-  write(lines: { text: string; size: number }[]): void {
+  /** Regels van boven naar beneden. De eerste is de titel. */
+  write(lines: readonly BoardLine[]): void {
     const key = JSON.stringify(lines);
     if (key === this.last) return;
     this.last = key;
+    this.lines = lines;
+    this.draw();
+  }
+
+  private draw(): void {
     const { width, height } = this.canvas;
     const ctx = this.canvas.getContext('2d')!;
     ctx.fillStyle = this.background;
     ctx.fillRect(0, 0, width, height);
-    ctx.strokeStyle = this.ink;
-    ctx.lineWidth = height * 0.03;
-    ctx.strokeRect(height * 0.05, height * 0.05, width - height * 0.1, height * 0.9);
     ctx.fillStyle = this.ink;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const total = lines.reduce((sum, line) => sum + line.size * 1.2, 0);
-    let y = height * (0.5 - total / 2);
-    for (const { text, size } of lines) {
-      y += height * size * 0.6;
-      ctx.font = `bold ${height * size}px "Trebuchet MS", Verdana, sans-serif`;
-      ctx.fillText(text, width / 2, y, width * 0.86);
-      y += height * size * 0.6;
+    const room = width * 0.92;
+    const rows = this.lines.flatMap(({ text, size }, i) => {
+      const weight = i ? 600 : 700;
+      ctx.font = `${weight} ${height * size}px ${FONT}`;
+      const words = text.split(' ');
+      if (words.length === 1 || ctx.measureText(text).width <= room * SQUEEZE) return [{ text, size, weight }];
+      const half = Math.ceil(words.length / 2);
+      return [words.slice(0, half), words.slice(half)].map((part) => ({ text: part.join(' '), size, weight }));
+    });
+    // Past het samen niet, dan wordt alles even veel kleiner.
+    const wanted = rows.reduce((sum, { size }) => sum + size * LINE, 0);
+    const scale = Math.min(1, 0.94 / wanted);
+    let y = height * (0.5 - (wanted * scale) / 2);
+    for (const { text, size, weight } of rows) {
+      const tall = height * size * scale;
+      y += (tall * LINE) / 2;
+      ctx.font = `${weight} ${tall}px ${FONT}`;
+      ctx.fillText(text, width / 2, y, room);
+      y += (tall * LINE) / 2;
     }
     this.texture.needsUpdate = true;
   }

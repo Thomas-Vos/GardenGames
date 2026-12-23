@@ -31,6 +31,42 @@ Low poly 3D, maar net iets realistischer dan een tekenfilm. Dit geldt voor alles
 - Gedempte, natuurlijke kleuren
 - Een sterke zon met duidelijke schaduwen, en donkere randen waar iets de grond raakt
 - Een lucht met zachte wolken en nevel in de verte, met eenvoudige huizen achter de schutting
+- Warm middaglicht. Muren, daken en gras hebben tinten door elkaar, nooit één vlakke kleur
+
+### Sfeer
+Een gezellig, laagdrempelig partyspel vanuit het perspectief van kleine tuindieren, in een herkenbare Nederlandse achtertuin: een tastbare miniatuurwereld met speelse accenten. De borden in de tuin en de vlakken in beeld horen zichtbaar bij elkaar, met dezelfde ondergrond, randen en letters.
+
+### Kleuren
+| Rol | Kleur | Code | Waar |
+|---|---|---|---|
+| Vlakken en borden | Warm perkament | `#F5EFE6` | Vlakken in beeld, knoppen en borden |
+| Randen en hout | Schuttingbruin | `#7A5638` | Randen van vlakken, palen, schutting en meubels |
+| Onderrand van knoppen | Donker schuttingbruin | `#5C3F28` | Maakt een knop indrukbaar |
+| Tekst | Donker espresso | `#2E2218` | Tekst op borden en in beeld, in plaats van zwart |
+| Grond | Tuingras | `#688B44` | Gazons en groen |
+| Accent | Picknickblauw | `#3B6E9C` | Strepen van het kleed en de rand om wat je met het toetsenbord kiest |
+
+| Bord en voerbak | Kleur | Code |
+|---|---|---|
+| Start | Terracotta rood | `#C84B3C` |
+| Instellingen | Mosterdgeel | `#D9A13B` |
+| Petryk | Zacht paars | `#825B8C` |
+| Free for All | Oudroze | `#C46D7E` |
+| Impostor Finder | Staalblauw | `#4C7A96` |
+| Hide & seek en Dier | Saliegroen | `#5A875E` |
+
+Dit zijn de kleuren zoals je ze in beeld ziet. De zon maakt kleuren voller, dus in de tuin is de verf zelf iets matter. Kleine rode letters zijn donkerder dan terracotta, anders zijn ze op perkament slecht te lezen.
+
+### Letters
+Overal **Fredoka**, op de borden en in beeld. Het lettertype zit in het spel zelf, dus er wordt niets bij een andere website opgehaald.
+
+- Titels op borden en teksten op knoppen: Bold
+- Kleine tekst op borden: SemiBold, en groot genoeg om vanaf het kleed te lezen
+- Fps en versie: Medium, met een zachte donkere schaduw
+
+### Vlakken en knoppen
+- Vlakken hebben ronde hoeken en een vaste bruine rand; de actieknoppen op een telefoon zijn helemaal rond
+- Knoppen hebben een dikkere, donkere onderrand en zakken in als je erop drukt
 
 ## Techniek
 Het spel draait in de webbrowser. Spelers hoeven niets te installeren.
@@ -106,6 +142,8 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
 
 ### Voerbakken als knoppen
 Je loopt naar een voerbak en pikt erin om hem te gebruiken. De voerbakken staan verspreid door de tuin, met hun bordje naar het kleed gedraaid. Start is het grootst en staat in het midden. Links daarvan staan de gamemodes als een los groepje. Instellingen staat bij het bord met de kamercode en Dier staat rechts. Vanaf het kleed lees je alle bordjes; geen bordje staat voor een ander.
+
+Een bord heeft houten palen, een gekleurde rand en een plaat van perkament. Alle borden zijn even groot, behalve Start: dat is een vijfde groter en heeft een dikkere rode rand. Sta je bij een voerbak, dan licht die op en veert het bordje iets omhoog. Dat zie je alleen zelf. Wie in zijn systeem beweging heeft uitgezet, ziet alleen het licht.
 
 | Voorwerp | Wat het doet |
 |---|---|
