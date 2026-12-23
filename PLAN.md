@@ -148,7 +148,7 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 ### Free for All
 - **De vechters:** je bent het dier dat je bij de voerbak Dier gekozen hebt. Je vecht in de schuurtjestuin. AI-dieren vullen aan tot 8 vechters; elk AI-dier is een andere soort. Er lopen geen vreedzame dieren rond. Niets is geheim: boven iedereen staan zijn naam en harten, en bij een AI-dier staat er "AI" voor.
 - **Harten:** je hebt één leven met 3 harten. Elke treffer kost er een, en harten komen niet terug.
-- **Aanvallen:** vlak bij een ander pikken, met de linkermuisknop. Wie geraakt is, springt een stukje achteruit, knippert en is 1,5 seconde niet te raken. De eerste 3 seconden van het gevecht is niemand te raken.
+- **Aanvallen:** vlak bij een ander pikken, met de linkermuisknop of de knop **Pik** op een telefoon. Wie geraakt is, springt een stukje achteruit, knippert en is 1,5 seconde niet te raken. De eerste 3 seconden van het gevecht is niemand te raken.
 - **AI-dieren:** die rennen op iemand in de buurt af, mikken even, pikken en lopen weer weg. Daarna scharrelen ze een tijdje rond, tenzij ze geraakt worden: dan nemen ze meestal wraak. Ze kiezen niet met meer dan twee tegelijk hetzelfde doel, en vallen elkaar net zo goed aan als spelers.
 - **Eruit:** zonder harten val je om. Je kijkt daarna mee met wie er nog is.
 - **Verstoppen:** na 1 minuut krijgt iedereen een pijl naar de dichtstbijzijnde tegenstander, en nemen de AI-dieren geen rust meer.

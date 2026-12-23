@@ -264,7 +264,7 @@ export class Game {
       if (!isSelf) this.ui.toast(`${this.fighterName(fighter, after)} ligt eruit`);
       else this.ui.toast(after.phase === 'over' ? 'Je ligt eruit.' : `Je ligt eruit. Je kijkt nu mee; ${this.controls.usesTouch ? 'tik' : 'klik'} om een ander dier te volgen.`);
     }
-    if (after.arrows && !before.arrows) this.ui.toast('Verstoppen helpt niet meer: de pijl wijst naar de dichtstbijzijnde tegenstander.');
+    if (after.arrows && !before.arrows) this.ui.toast('Verstoppen helpt niet meer: volg de pijl.');
     if (after.phase === 'over' && before.phase !== 'over') this.sounds.start();
   }
 

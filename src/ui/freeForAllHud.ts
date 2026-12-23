@@ -17,7 +17,7 @@ export class FreeForAllHud {
   readonly root = el('section', { className: 'petryk fight', hidden: true });
   private readonly time = el('strong', { className: 'time' });
   private readonly hearts = el('span', { className: 'hearts' });
-  private readonly line = el('p');
+  private readonly line = el('p', { className: 'count' });
   private readonly arrow = arrow();
   private readonly enemy = el('span');
   private readonly hunt = el('p', { className: 'call', hidden: true }, this.arrow, this.enemy);
