@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { seededRandom } from './textures';
 
-/** Zoveel korrels gooit een schuddende kip per seconde op. Op een telefoon zijn het er minder. */
+/** Zoveel korrels gooit een schuddende kip of gravend konijn per seconde op. Op een telefoon zijn het er minder. */
 const RATE = { full: 70, light: 24 };
 const MOST = { full: 160, light: 50 };
 const GRAVITY = 4.2;
@@ -15,7 +15,7 @@ interface Grain {
   alive: boolean;
 }
 
-/** Zand dat opspat bij een zandbad. Eén vaste voorraad korrels voor alle kippen samen. */
+/** Zand dat opspat bij een zandbad of het graven. Eén vaste voorraad korrels voor alle dieren samen. */
 export class SandSpray {
   readonly root: THREE.InstancedMesh;
   private readonly grains: Grain[];
@@ -37,16 +37,17 @@ export class SandSpray {
     });
   }
 
-  /** Gooit zand op rond een kip. `strength` loopt van 0 tot 1. */
-  throw(x: number, floor: number, z: number, strength: number, dt: number): void {
+  /** Gooit zand op rond een kip. `strength` loopt van 0 tot 1. Met `yaw` graaft een konijn: van zijn voorpoten naar achteren. */
+  throw(x: number, floor: number, z: number, strength: number, dt: number, yaw?: number): void {
     for (this.owed += this.rate * strength * dt; this.owed >= 1; this.owed--) {
       const grain = this.grains[this.next]!;
       this.next = (this.next + 1) % this.grains.length;
-      const angle = this.random() * Math.PI * 2;
+      const digging = yaw !== undefined;
+      const angle = digging ? yaw + (this.random() - 0.5) * 1.1 : this.random() * Math.PI * 2;
       const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
-      const out = 0.25 + this.random() * 0.55;
-      const from = 0.1 + this.random() * 0.06;
-      grain.position.set(x + sin * from, floor + 0.03 + this.random() * 0.1, z + cos * from);
+      const out = digging ? 0.7 + this.random() * 0.7 : 0.25 + this.random() * 0.55;
+      const from = digging ? -0.13 : 0.1 + this.random() * 0.06;
+      grain.position.set(x + sin * from, floor + 0.03 + this.random() * (digging ? 0.03 : 0.1), z + cos * from);
       grain.velocity.set(sin * out, 0.6 + this.random() * 0.75, cos * out);
       Object.assign(grain, { size: 0.5 + this.random() * 0.9, floor, alive: true });
     }

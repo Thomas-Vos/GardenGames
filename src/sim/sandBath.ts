@@ -3,11 +3,11 @@ import type { GameMap } from '../maps/types';
 import type { AnimalKind } from './animals';
 
 /**
- * Het zandbad van de kippen. Alleen beeld en geluid: elke computer leidt het zelf af uit wat
+ * Het zandbad van de kippen en het graven van de konijnen. Alleen beeld en geluid: elke computer leidt het zelf af uit wat
  * er te zien is. De spelregels, de snelheid en het netwerk weten er niets van.
  */
 
-/** Zoveel seconden staat een kip stil voordat ze gaat liggen. */
+/** Zoveel seconden staat een dier stil voordat het gaat liggen of graven. */
 export const BATH_DELAY = 0.9;
 /** Eerst even goed gaan zitten, dan pas schudden. */
 const SETTLE_TIME = 0.5;
@@ -30,7 +30,10 @@ export interface Bather {
   dead?: boolean;
 }
 
-export const likesSand = (kind: AnimalKind): boolean => kind === 'rooster' || kind.startsWith('chicken-');
+/** Konijnen graven in het zand, waar kippen erin baden. */
+export const digs = (kind: AnimalKind): boolean => kind.startsWith('rabbit-');
+
+export const likesSand = (kind: AnimalKind): boolean => kind === 'rooster' || kind.startsWith('chicken-') || digs(kind);
 
 export function inSand(x: number, z: number): boolean {
   const { sandbox } = layout;
@@ -40,8 +43,8 @@ export function inSand(x: number, z: number): boolean {
 }
 
 /**
- * Hoeveel seconden een kip nu al stilstaat in het zand. Alles wat ze doet zet hem meteen op nul.
- * `before` is hoe ze er bij het vorige beeld bij stond, `floor` de hoogte van wat eronder ligt.
+ * Hoeveel seconden een kip of konijn nu al stilstaat in het zand. Alles wat het doet zet hem meteen op nul.
+ * `before` is hoe het er bij het vorige beeld bij stond, `floor` de hoogte van wat eronder ligt.
  */
 export function restInSand(rest: number, kind: AnimalKind, before: Bather, now: Bather, floor: number, map: GameMap, dt: number): number {
   const still = Math.abs(now.speed) < STILL && now.y - floor < 0.03
@@ -54,7 +57,7 @@ export const isBathing = (rest: number): boolean => rest > BATH_DELAY;
 /** Hoeveelste keer schudden dit is, vanaf 0. Nog niet begonnen is -1. */
 export const shakeCount = (rest: number): number => Math.max(-1, Math.floor((rest - BATH_DELAY - SETTLE_TIME) / SHAKE_EVERY));
 
-/** Hoe hard de kip nu schudt, van 0 tot 1. */
+/** Hoe hard de kip nu schudt of het konijn graaft, van 0 tot 1. */
 export function shakeAt(rest: number): number {
   const time = rest - BATH_DELAY - SETTLE_TIME;
   if (time < 0) return 0;

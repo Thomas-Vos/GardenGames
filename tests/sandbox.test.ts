@@ -5,7 +5,7 @@ import { orchard } from '../src/maps/orchard';
 import { toPose } from '../src/net/room';
 import { ANIMALS, type AnimalKind } from '../src/sim/animals';
 import { NO_INPUT, PIGEON_RADIUS, STEP, groundHeight, resolveCollisions, spawnPigeon, stepPigeon, type PigeonInput, type PigeonState } from '../src/sim/pigeon';
-import { BATH_DELAY, inSand, isBathing, likesSand, restInSand, shakeAt, shakeCount } from '../src/sim/sandBath';
+import { BATH_DELAY, digs, inSand, isBathing, likesSand, restInSand, shakeAt, shakeCount } from '../src/sim/sandBath';
 
 const { sandbox, bowls } = layout;
 const [sin, cos] = [Math.sin(sandbox.turn), Math.cos(sandbox.turn)];
@@ -115,10 +115,11 @@ describe('zandbad', () => {
   const still = [NO_INPUT, 2] as [PigeonInput, number];
   const middle = spot(0, 0);
 
-  it('nemen alleen kippen en de haan', () => {
-    const bathers = ANIMALS.map(({ kind }) => kind).filter((kind) => isBathing(rest(kind, middle, [still])));
-    expect(bathers).toEqual(['chicken-brown', 'chicken-white', 'chicken-black', 'rooster']);
-    expect(ANIMALS.filter(({ kind }) => likesSand(kind))).toHaveLength(4);
+  it('nemen kippen en de haan, en konijnen graven', () => {
+    const bathers = ANIMALS.map(({ kind }) => kind).filter((kind) => isBathing(rest(kind, middle, [still]))).sort();
+    expect(bathers).toEqual(['chicken-brown', 'chicken-white', 'chicken-black', 'rooster', 'rabbit-brown', 'rabbit-white', 'rabbit-dutch', 'rabbit-lop'].sort());
+    expect(ANIMALS.filter(({ kind }) => likesSand(kind))).toHaveLength(8);
+    expect(ANIMALS.filter(({ kind }) => digs(kind))).toHaveLength(4);
   });
 
   it('begint pas na even stilstaan, en alleen in het zand van de lobbytuin', () => {

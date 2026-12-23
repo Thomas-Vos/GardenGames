@@ -80,7 +80,7 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
 - De keuken achter die deur, met aanrecht, koelkast en een eettafel waar je onderdoor loopt. De binnendeur naar de rest van het huis is in de lobby dicht en gaat alleen bij Hide & seek open
 - Een rieten stoel, een bankje, een statafel met lantaarns en een bloempot met roze bloemen
 - Een blauw-wit kleed op het gras, waar spelers binnenkomen
-- Een lage houten zandbak, met de open kant naar het kleed. Een kip of haan die daar even stilstaat, neemt een zandbad: ze zakt door haar poten, schudt en gooit zand op. Dat is alleen beeld en geluid, en elke computer leidt het zelf af (`src/sim/sandBath.ts`)
+- Een lage houten zandbak, met de open kant naar het kleed. Een kip of haan die daar even stilstaat, neemt een zandbad: ze zakt door haar poten, schudt en gooit zand op. Een konijn dat er stilstaat, gaat graven: neus omlaag, krabben met de voorpoten, en het zand vliegt naar achteren. Dat is alleen beeld en geluid, en elke computer leidt het zelf af (`src/sim/sandBath.ts`)
 - Zonnig weer met een blauwe lucht
 
 ### Voerbakken als knoppen

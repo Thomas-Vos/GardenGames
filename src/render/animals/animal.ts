@@ -39,9 +39,9 @@ export interface Motion {
   walking: number;
   /** Afgelegde meters, bij rennen minder omdat de passen dan groter zijn. Loopt terug bij achteruit lopen en kan dus onder nul komen. */
   distance: number;
-  /** 1 als een kip in het zand ligt. */
+  /** 1 als een kip in het zand ligt of een konijn er graaft. */
   bath: number;
-  /** Hoe hard ze daar nu schudt, van 0 tot 1. */
+  /** Hoe hard het daar nu schudt of graaft, van 0 tot 1. */
   shake: number;
 }
 

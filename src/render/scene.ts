@@ -4,7 +4,7 @@ import type { AnimalKind } from '../sim/animals';
 import type { LeafSpot } from '../sim/petryk';
 import { CameraRig } from '../sim/cameraRig';
 import { groundHeight } from '../sim/pigeon';
-import { isBathing, restInSand, shakeAt } from '../sim/sandBath';
+import { digs, isBathing, restInSand, shakeAt } from '../sim/sandBath';
 import { createAnimal } from './animals';
 import { runShare, type AnimalModel, type AnimalPose, type Slope } from './animals/animal';
 import { createChild, type ChildView } from './child';
@@ -52,7 +52,7 @@ interface Animal {
   swapped: boolean;
   /** Hoe het dier er bij het vorige beeld bij stond. */
   pose: AnimalView;
-  /** Seconden dat een kip al stilstaat in de zandbak. */
+  /** Seconden dat een kip of konijn al stilstaat in de zandbak. */
   rest: number;
 }
 
@@ -265,7 +265,7 @@ export class SceneView {
       // Wie liever weinig beweging ziet, krijgt een kip die alleen rustig gaat liggen.
       const shake = this.calm.matches ? 0 : shakeAt(animal.rest);
       animal.model.bathe(isBathing(animal.rest), shake);
-      if (shake > 0) this.spray.throw(pose.x, floor, pose.z, shake, dt);
+      if (shake > 0) this.spray.throw(pose.x, floor, pose.z, shake, dt, digs(kind) ? pose.yaw : undefined);
       animal.model.update(pose, floor, dt, this.slope(pose.x, pose.z, floor));
       animal.pose = pose;
     }

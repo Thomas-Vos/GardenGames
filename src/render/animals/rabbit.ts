@@ -132,19 +132,23 @@ export class RabbitModel extends AnimalModel {
     return { parent: this.head, at: [0, -0.008, -0.104] as const };
   }
 
-  protected animate({ air, jump, peck, walking, distance }: Readonly<Motion>): void {
+  protected animate({ air, jump, time, peck, walking, distance, bath, shake }: Readonly<Motion>): void {
     // Een konijn huppelt: afzetten, zweven en op de voorpoten landen.
     const hop = hopPhase(distance, 1.9);
     const lift = Math.sin(hop * Math.PI) * walking;
     const lean = Math.cos(hop * Math.PI) * walking;
     const crouch = peck * 0.02;
     const stretch = Math.max(air, jump);
+    // Graven in het zand: neus omlaag, billen omhoog en om de beurt krabben met de voorpoten.
+    const dip = bath * 0.12 + shake * 0.16;
+    const scratch = Math.sin(time * 24) * shake;
     // Schuin staan duwt de poten omlaag, dus dan gaat het lijf iets omhoog.
-    this.body.position.y = lift * 0.075 + Math.abs(lean) * 0.02 - crouch;
-    this.body.rotation.x = lean * 0.2 - peck * 0.1 + stretch * 0.2;
-    this.head.rotation.x = -lean * 0.12 - peck * 0.75;
+    this.body.position.y = lift * 0.075 + Math.abs(lean) * 0.02 - crouch - dip * 0.06;
+    this.body.rotation.x = lean * 0.2 - peck * 0.1 + stretch * 0.2 - dip;
+    this.body.rotation.z = scratch * 0.05;
+    this.head.rotation.x = -lean * 0.12 - peck * 0.75 - bath * 0.1 - shake * 0.4 + scratch * 0.04;
     this.head.position.y = NECK.y - peck * 0.045;
-    this.hind.forEach((leg) => (leg.rotation.x = lift * 0.95 - lean * 0.2 + stretch * 0.8 + peck * 0.1));
-    this.front.forEach((leg, i) => (leg.rotation.x = -lift * 0.7 - lean * 0.2 + (i ? 0.12 : 0) * lift - stretch * 0.6 + peck * 0.1));
+    this.hind.forEach((leg) => (leg.rotation.x = lift * 0.95 - lean * 0.2 + stretch * 0.8 + peck * 0.1 + dip));
+    this.front.forEach((leg, i) => (leg.rotation.x = -lift * 0.7 - lean * 0.2 + (i ? 0.12 : 0) * lift - stretch * 0.6 + peck * 0.1 + dip + shake * 0.3 + (i ? scratch : -scratch) * 0.75));
   }
 }
