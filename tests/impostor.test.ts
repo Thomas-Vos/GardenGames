@@ -26,7 +26,7 @@ function playing(players = [0, 1, 2], seed = 5): ImpostorRound {
 /** Zet een dier vlak voor een ander dier neer, met de kop ernaartoe. */
 function face(attacker: Body, victim: Body, distance = 0.4): void {
   const { x, z } = victim.state;
-  attacker.state = { ...attacker.state, x, z: z + distance, y: victim.state.y, yaw: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0 };
+  attacker.state = { ...attacker.state, x, z: z + distance, y: victim.state.y, yaw: 0, head: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0 };
 }
 
 const peck: PigeonInput = { ...NO_INPUT, peck: true };

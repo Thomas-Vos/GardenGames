@@ -23,7 +23,7 @@ function party(count: number): Visitors {
 /** Zet iemand ergens neer. Een `yaw` van 0 kijkt naar kleinere z. */
 function put(visitors: Visitors, id: number, x: number, z: number, change: { y?: number; yaw?: number } = {}): void {
   const visitor = visitors.get(id);
-  visitor.state = { ...visitor.state, x, z, y: garden.terrain(x, z), yaw: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0, ...change };
+  visitor.state = { ...visitor.state, x, z, y: garden.terrain(x, z), yaw: 0, head: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0, ...change };
 }
 
 /** Pikt en vertelt wie er opnieuw begon. */

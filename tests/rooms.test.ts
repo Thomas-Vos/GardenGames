@@ -13,7 +13,7 @@ import { HIDER_RUN_TIME, HIDE_TIME, SEEKER_RUN_TIME, SEEK_TIME, type HideInfo, t
 import type { ImpostorInfo, ImpostorRound } from '../src/sim/impostor';
 import { MAX_PLAYERS } from '../src/sim/lobby';
 import type { PetrykInfo } from '../src/sim/petryk';
-import { CARRY_PACE, JUMP_HEIGHT, NO_INPUT, RUN_SPEED, STEP, WALK_SPEED, spawnPigeon, wrapAngle, type PigeonInput } from '../src/sim/pigeon';
+import { CARRY_PACE, HEAD_LIMIT, JUMP_HEIGHT, NO_INPUT, RUN_SPEED, STEP, WALK_SPEED, lookOf, spawnPigeon, wrapAngle, type PigeonInput } from '../src/sim/pigeon';
 import { FULL, freshStamina } from '../src/sim/stamina';
 import { seeded } from './seeded';
 import { openSpots } from './spots';
@@ -604,7 +604,7 @@ describe('ronde Impostor Finder', () => {
     const [attacker, victim] = [game.bodyOf(0)!, game.bodyOf(1)!];
     const { x, z } = victim.state;
     // Op de grond, want in de lucht kun je niet pikken.
-    attacker.state = { ...attacker.state, x, y: game.map.terrain(x, z + 0.2), z: z + 0.2, yaw: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0 };
+    attacker.state = { ...attacker.state, x, y: game.map.terrain(x, z + 0.2), z: z + 0.2, yaw: 0, head: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0 };
     run(STEP, [[host, { ...NO_INPUT, peck: true }], [guest, NO_INPUT]]);
     run(0.5, [[host, NO_INPUT], [guest, NO_INPUT]]);
     expect(own(guest).dead).toBe(true);
@@ -866,7 +866,7 @@ describe('Free for All met host en gast', () => {
     run(START_SAFE_TIME, still);
     const put = (player: number, x: number, z: number, yaw = 0) => {
       const body = game.bodyOf(player)!;
-      body.state = { ...body.state, x, z, y: game.map.terrain(x, z), yaw, vx: 0, vz: 0, vy: 0 };
+      body.state = { ...body.state, x, z, y: game.map.terrain(x, z), yaw, head: 0, vx: 0, vz: 0, vy: 0 };
     };
     // Ver genoeg van de AI-dieren, die nu als standbeelden staan.
     game.bodies.filter(({ id }) => id !== host.bodyId && id !== guest.bodyId)
@@ -1044,6 +1044,13 @@ describe('berichten controleren', () => {
     expect(parseHostMessage({ type: 'round', round: { ...ffaRound, extra: 1 } })).toEqual({ type: 'round', round: ffaRound });
   });
 
+  it('laat een kop op zijn uiterste stand door, ook na het afronden', () => {
+    for (const head of [HEAD_LIMIT, -HEAD_LIMIT]) {
+      const pigeon = packPigeon(1, { ...spawnPigeon(garden, 1), head });
+      expect(parseHostMessage({ type: 'positions', ack: 0, stamina: null, pigeons: [pigeon] })).toMatchObject({ pigeons: [{ head }] });
+    }
+  });
+
   it('laat een goed bericht over Petryk door, zonder extra velden', () => {
     for (const round of [petrykRound, { ...petrykRound, holder: null, leaf: { x: 1, y: 0, z: -2 } }]) {
       expect(parseHostMessage({ type: 'round', round: { ...round, extra: 1 } })).toEqual({ type: 'round', round });
@@ -1068,6 +1075,7 @@ describe('berichten controleren', () => {
     { type: 'positions', ack: 0, stamina: null, pigeons: [{ id: 1 }] },
     ...[undefined, 3, {}, { ...freshStamina(), left: -1 }, { ...freshStamina(), left: FULL + 1 }, { ...freshStamina(), left: 0.5 }, { ...freshStamina(), tired: 1 }, { ...freshStamina(), runTime: 0 }, { ...freshStamina(), refillPace: 0 }, { ...freshStamina(), refillPace: '1' }]
       .map((stamina) => ({ type: 'positions', ack: 0, stamina, pigeons: [] })),
+    ...[HEAD_LIMIT + 0.01, -2, NaN, '1', undefined].map((head) => ({ type: 'positions', ack: 0, stamina: null, pigeons: [{ ...packPigeon(1, spawnPigeon(garden, 1)), head }] })),
     ...[-1, 0.5, '1', undefined].map((life) => ({ type: 'positions', ack: 0, stamina: null, pigeons: [{ ...packPigeon(1, spawnPigeon(garden, 1)), life }] })),
     { type: 'lobby', lobby: { hostId: 0, phase: 'feest', mode: 'petryk', countdown: 0, players: [] } },
     { type: 'lobby', lobby: { hostId: 0, phase: 'garden', mode: 'schaken', countdown: 0, players: [] } },
@@ -1114,6 +1122,34 @@ describe('kamercode', () => {
   it.each(['', 'ABCD', 'ABCDEF', 'ABC0E', 'ABÇDE'])('weigert "%s"', (text) => expect(parseCode(text)).toBeNull());
 });
 
+describe('om zich heen kijken', () => {
+  it('ziet er bij de host, de gast zelf en een andere gast hetzelfde uit', async () => {
+    const host = new HostRoom(garden, 'Host');
+    const { guest } = await visit(host, 'Gast');
+    const { guest: witness } = await visit(host, 'Kijker');
+    FakeChannel.delay = 0.1;
+    const view = (room: HostRoom | GuestRoom) => room.poses(FakeChannel.time, 1).find(({ id }) => id === guest.selfId)!;
+    const watch = (seconds: number, input: PigeonInput) => {
+      run(seconds, [[host, NO_INPUT], [guest, input], [witness, NO_INPUT]]);
+      return [host, guest, witness].map(view);
+    };
+    const start = guest.heading;
+    // Alleen de kop, dan ook het lijf, en lopend weer recht.
+    for (const { yaw, head } of watch(1, { ...NO_INPUT, yaw: start + 0.7 })) {
+      expect(yaw).toBeCloseTo(start, 3);
+      expect(head).toBeCloseTo(0.7, 3);
+    }
+    for (const { yaw, head } of watch(1, { ...NO_INPUT, yaw: start + 2 })) {
+      expect(yaw).toBeCloseTo(start + 2 - HEAD_LIMIT, 3);
+      expect(head).toBeCloseTo(HEAD_LIMIT, 3);
+    }
+    for (const { yaw, head } of watch(1, { ...NO_INPUT, yaw: start + 2, moveX: -Math.sin(start + 2), moveZ: -Math.cos(start + 2) })) {
+      expect(yaw).toBeCloseTo(start + 2, 3);
+      expect(head).toBeCloseTo(0, 3);
+    }
+  });
+});
+
 describe('snel draaien', () => {
   it('gaat bij de host en bij een gast met vertraging dezelfde kant op', async () => {
     const host = new HostRoom(garden, 'Host');
@@ -1127,7 +1163,7 @@ describe('snel draaien', () => {
     });
     const totals = [0, 0];
     let seen = 0;
-    const hostView = () => host.poses(FakeChannel.time, 1).find(({ id }) => id === guest.selfId)!.yaw;
+    const hostView = () => lookOf(host.poses(FakeChannel.time, 1).find(({ id }) => id === guest.selfId)!);
     run(0.5, [[host, { ...NO_INPUT, yaw: host.heading }], [guest, { ...NO_INPUT, yaw: guest.heading }]]);
     let last = hostView();
     for (let i = 0; i < 60; i++) {

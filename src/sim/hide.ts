@@ -1,6 +1,6 @@
 import type { GameMap, HideMap, HidingSpot } from '../maps/types';
 import { ANIMALS, type AnimalKind } from './animals';
-import { NO_INPUT, PIGEON_HEIGHT, STEP, stepPigeon, type PigeonInput, type PigeonState } from './pigeon';
+import { PIGEON_HEIGHT, STEP, idle, lookOf, stepPigeon, type PigeonInput, type PigeonState } from './pigeon';
 import { FIRST_BODY, findVictim, shuffled, type Body, type Place, type RoundBasics, type RoundPhase } from './round';
 import { isOver } from './shape';
 import { freshStamina } from './stamina';
@@ -113,7 +113,7 @@ export class HideRound {
     // De zoeker staat midden op het kleed, de anderen eromheen.
     const { x, z, yaw } = map.spawn;
     const hiders = shuffled(players.filter(({ id }) => id !== this.seeker), random);
-    const onRug = (dx: number, dz: number): Place => ({ x: x + dx, z: z + dz, y: map.terrain(x + dx, z + dz), yaw });
+    const onRug = (dx: number, dz: number): Place => ({ x: x + dx, z: z + dz, y: map.terrain(x + dx, z + dz), yaw, head: 0 });
     this.actors = [
       actor(players.find(({ id }) => id === this.seeker)!.animal, this.seeker, onRug(0, 0)),
       ...hiders.map(({ id, animal }, i) => {
@@ -126,7 +126,7 @@ export class HideRound {
     const spots = shuffled(map.hide.spots, random);
     for (let i = 0; i < PRACTICE_ANIMALS; i++) {
       const spot = spots[i]!;
-      this.actors.push(actor(kinds[i % kinds.length]!, null, { x: spot.x, y: spot.y, z: spot.z, yaw: (random() - 0.5) * Math.PI * 2 }));
+      this.actors.push(actor(kinds[i % kinds.length]!, null, { x: spot.x, y: spot.y, z: spot.z, yaw: (random() - 0.5) * Math.PI * 2, head: 0 }));
     }
   }
 
@@ -192,7 +192,7 @@ export class HideRound {
     for (const actor of this.actors) {
       const { body, player } = actor;
       if (player === null && !body.dead && this.phase !== 'over') this.fidget(actor);
-      else if (player === null || !this.controls(player)) body.state = stepPigeon(body.state, { ...NO_INPUT, yaw: body.state.yaw }, this.map);
+      else if (player === null || !this.controls(player)) body.state = stepPigeon(body.state, idle(body.state), this.map);
     }
     if (this.phase === 'over') return;
     this.timeLeft -= STEP;
@@ -287,7 +287,7 @@ export class HideRound {
     const moves = actor.wait <= 0;
     if (moves) actor.wait = this.pause();
     const pecks = moves && this.random() < 0.6;
-    const yaw = moves && !pecks ? body.state.yaw + (this.random() - 0.5) * 0.7 : body.state.yaw;
-    body.state = stepPigeon(body.state, { ...NO_INPUT, yaw, peck: pecks }, this.map);
+    const yaw = lookOf(body.state) + (moves && !pecks ? (this.random() - 0.5) * 0.7 : 0);
+    body.state = stepPigeon(body.state, { ...idle(body.state), yaw, peck: pecks }, this.map);
   }
 }

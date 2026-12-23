@@ -5,7 +5,7 @@ import type { ImpostorInfo } from '../sim/impostor';
 import type { LobbyPlayer, LobbyState, Phase } from '../sim/lobby';
 import { isGameMode, type RoundInfo } from '../sim/modes';
 import type { PetrykInfo } from '../sim/petryk';
-import type { PigeonInput, PigeonState } from '../sim/pigeon';
+import { HEAD_LIMIT, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import type { RoundBasics, RoundPhase } from '../sim/round';
 import { FULL, type Stamina } from '../sim/stamina';
 
@@ -214,12 +214,14 @@ function parseHide({ seeker, timeLeft, found, caught, hidden, outside, placed, n
 
 function parsePigeon(data: unknown): PigeonEntry | null {
   if (!isObject(data)) return null;
-  const { id, x, z, y, yaw, vx, vz, vy, peckLeft, pecks, slowLeft, life, carries, attacks, angry, dead } = data;
+  const { id, x, z, y, yaw, head, vx, vz, vy, peckLeft, pecks, slowLeft, life, carries, attacks, angry, dead } = data;
   if (!isCount(id) || !isCount(pecks) || !isCount(life)) return null;
   if (!isNumber(y) || !isNumber(vy) || !isNumber(slowLeft) || !isCount(attacks)) return null;
   if (typeof angry !== 'boolean' || typeof dead !== 'boolean' || typeof carries !== 'boolean') return null;
   if (!isNumber(x) || !isNumber(z) || !isNumber(yaw) || !isNumber(vx) || !isNumber(vz) || !isNumber(peckLeft)) return null;
-  return { id, x, z, y, yaw, vx, vz, vy, peckLeft, pecks, slowLeft, life, carries, attacks, angry, dead };
+  // Verder draait geen enkel dier zijn kop.
+  if (!isNumber(head) || Math.abs(head) > HEAD_LIMIT) return null;
+  return { id, x, z, y, yaw, head, vx, vz, vy, peckLeft, pecks, slowLeft, life, carries, attacks, angry, dead };
 }
 
 /** Kortere getallen op de lijn. Een tiende millimeter is nauwkeurig genoeg. */
@@ -231,6 +233,7 @@ export function packPigeon(id: number, state: PigeonState, { attacks, angry, dea
     z: round(state.z),
     y: round(state.y),
     yaw: round(state.yaw),
+    head: round(state.head),
     vx: round(state.vx),
     vz: round(state.vz),
     vy: round(state.vy),

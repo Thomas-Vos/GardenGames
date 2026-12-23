@@ -15,6 +15,8 @@ De eerste map is een achtertuin met een deel van het huis. Later komen er meer m
 
 Je ziet alles vanaf duifhoogte: een tuinstoel is enorm en een schutting is een muur. De camera kijkt net scheef over de schouder van je dier; je kiest zelf of dat de linker- of rechterschouder is.
 
+Je dier kijkt mee met de camera. Sta je stil, dan draait eerst alleen zijn kop, tot zestig graden opzij. Kijk je verder, dan draait zijn lijf mee. Zodra je loopt, staat het lijf weer recht onder de kop. In de lucht werkt dat hetzelfde. Pikken, aanvallen en voerbakken gebruiken de richting van de kop: het dier valt uit waar je kijkt. Los rondkijken met een aparte knop is er daarom niet.
+
 De tweede map is de boomgaard, een veel grotere tuin met een rode schuur, appelbomen, een ondiepe vijver, een moestuin met een vogelverschrikker, heggen, hooibalen en een picknicktafel. Hier speel je Impostor Finder en Petryk.
 
 De derde map is het huis zelf: dezelfde tuin en keuken als in de lobby, maar met de binnendeur open en vier kamers erachter. Dat huis is alleen open bij Hide & seek.
@@ -138,7 +140,7 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 ### Impostor Finder
 - **De menigte:** er lopen altijd 15 dieren in de boomgaard, spelers meegeteld: vijf soorten, van elke soort drie. AI-dieren vullen de plekken aan. Er doen hooguit 8 spelers mee.
 - **Je dier:** in de schuur word je een willekeurig dier, met de deur dicht. Alleen jij ziet welk dier je bent. Bij de start lopen er van elk dier evenveel rond, spelers meegeteld.
-- **Niet opvallen:** de AI-dieren staan niet stil, maar lopen rond, pikken een paar keer, kijken om zich heen en rennen of springen soms. Dat doe je zo goed mogelijk na. Wie stilstaat of zich anders gedraagt, valt op.
+- **Niet opvallen:** de AI-dieren staan niet stil, maar lopen rond, pikken een paar keer, kijken om zich heen en rennen of springen soms. Net als bij een speler draait bij stilstaan eerst hun kop. Dat doe je zo goed mogelijk na. Wie stilstaat of zich anders gedraagt, valt op.
 - **Aanvallen:** met de linkermuisknop of de knop **Pik** op een telefoon, net als gewoon pikken. Je moet dichtbij staan. Elk dier doet het op zijn eigen manier: een duif en een kip pikken, een kikker gebruikt zijn tong, een konijn bijt en een egel stoot met zijn stekels.
 - **Een speler geraakt:** het dier gaat dood en valt natuurlijk neer, bijvoorbeeld op zijn rug. Dat ziet iedereen. Die speler ligt eruit en kijkt daarna mee met de dieren die nog leven.
 - **Een AI-dier geraakt:** het dier wordt boos, krijgt een rood uitroepteken boven zijn kop en achtervolgt je 5 seconden. Haalt het je in, dan pikt het je en ben je 5 seconden een kwart trager.

@@ -1,7 +1,7 @@
 import type { RoundMap } from '../maps/types';
 import type { AnimalKind } from './animals';
 import { Bot, isClear, type Spot } from './bot';
-import { NO_INPUT, PIGEON_HEIGHT, STEP, stepPigeon, wrapAngle, type PigeonInput, type PigeonState } from './pigeon';
+import { PIGEON_HEIGHT, STEP, idle, lookOf, stepPigeon, wrapAngle, type PigeonInput, type PigeonState } from './pigeon';
 import { FULL, freshStamina } from './stamina';
 
 /** Alle dieren samen: spelers en AI-dieren. */
@@ -86,14 +86,14 @@ export function openRoles(players: readonly { id: number; animal: AnimalKind }[]
   ], random);
 }
 
-/** Waar een dier staat en waar het heen kijkt. */
-export type Place = Pick<PigeonState, 'x' | 'y' | 'z' | 'yaw'>;
+/** Waar een dier staat, hoe zijn lijf staat en waar zijn kop heen wijst. */
+export type Place = Pick<PigeonState, 'x' | 'y' | 'z' | 'yaw' | 'head'>;
 
 /** Hoe goed een pik op een ander dier gericht is: lager is beter, en null is mis. */
 export function aim(from: Place, to: Place): number | null {
   const distance = Math.hypot(to.x - from.x, to.z - from.z);
   if (distance > ATTACK_REACH || Math.abs(to.y - from.y) > PIGEON_HEIGHT) return null;
-  const angle = Math.abs(wrapAngle(Math.atan2(from.x - to.x, from.z - to.z) - from.yaw));
+  const angle = Math.abs(wrapAngle(Math.atan2(from.x - to.x, from.z - to.z) - lookOf(from)));
   // Wie precies op je staat, raak je altijd.
   if (angle > ATTACK_ANGLE && distance > 0.15) return null;
   return distance + angle * 0.25;
@@ -132,7 +132,7 @@ export abstract class Round {
       const bot = new Bot(random);
       bot.follow([...map.start.exit, spots[i]!]);
       const state: PigeonState = {
-        x, z, y: map.terrain(x, z), yaw: map.start.yaw, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0, stamina: freshStamina(runTime, refillPace),
+        x, z, y: map.terrain(x, z), yaw: map.start.yaw, head: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0, stamina: freshStamina(runTime, refillPace),
       };
       return { body: { id: FIRST_BODY + i, kind, state, attacks: 0, angry: false, dead: false }, player, bot, delay: 0 };
     });
@@ -204,7 +204,7 @@ export abstract class Round {
   protected standStill(): void {
     for (const actor of this.actors) {
       const { body } = actor;
-      if (this.isPlayer(actor) && !body.dead) body.state = stepPigeon(body.state, { ...NO_INPUT, yaw: body.state.yaw }, this.map);
+      if (this.isPlayer(actor) && !body.dead) body.state = stepPigeon(body.state, idle(body.state), this.map);
     }
   }
 

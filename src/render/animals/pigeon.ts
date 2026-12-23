@@ -29,6 +29,8 @@ const BODY: Ring[] = [
 
 /** Van de schouders via de nek naar de snavelpunt. */
 const NECK_AND_HEAD: Ring[] = [
+  // Rond van onderen, zodat je geen rand ziet als de nek gedraaid naar voren buigt.
+  { y: -0.07, z: 0.052, w: 0.035, h: 0.032, color: BACK, under: PURPLE },
   { y: -0.05, z: 0.03, w: 0.074, h: 0.066, color: BACK, under: PURPLE },
   { y: -0.004, z: 0.012, w: 0.064, h: 0.06, color: GREEN, under: PURPLE },
   { y: 0.04, z: 0, w: 0.049, h: 0.049, color: GREEN, under: GREEN },
@@ -109,6 +111,11 @@ function createParts() {
   };
 }
 
+/** Een duif heeft een lange nek: zijn lijf draait bijna niet mee. */
+const TWIST = 0.1;
+/** Bij het pikken wel: ver bukken met een gedraaide nek kan niet, dus dan draait zijn lijf boven de poten mee. */
+const PECK_TWIST = 0.8;
+
 let parts: ReturnType<typeof createParts> | null = null;
 
 export class PigeonModel extends AnimalModel {
@@ -133,7 +140,7 @@ export class PigeonModel extends AnimalModel {
     return { parent: this.head, at: [0, 0.104, -0.108] as const };
   }
 
-  protected animate({ air, jump, flying, time, peck, walking, distance }: Readonly<Motion>): void {
+  protected animate({ air, jump, flying, time, peck, look, walking, distance }: Readonly<Motion>): void {
     const stride = distance * 11;
     const swing = Math.sin(stride) * walking;
     this.legs[0]!.rotation.x = flying * 0.9 + swing * 0.65;
@@ -144,6 +151,8 @@ export class PigeonModel extends AnimalModel {
     // Een duif houdt zijn kop stil en trekt hem daarna met een schokje bij.
     this.head.position.z = -0.1 - Math.sin(stride * 2) * walking * 0.018;
     this.head.rotation.x = -peck * 1.15 - air * 0.2;
+
+    this.lookAside(look, TWIST + (PECK_TWIST - TWIST) * peck, this.head, this.body);
 
     const flap = flying * (1.25 + Math.sin(time * 42) * 0.75);
     this.wings[0]!.rotation.z = -flap;

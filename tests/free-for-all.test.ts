@@ -43,7 +43,7 @@ function fighting(count = FIGHTERS, seed = 5): FreeForAllRound {
 }
 
 function put(body: Body, x: number, z: number, yaw = 0): void {
-  body.state = { ...body.state, x, z, y: map.terrain(x, z), yaw, vx: 0, vz: 0, vy: 0, peckLeft: 0 };
+  body.state = { ...body.state, x, z, y: map.terrain(x, z), yaw, head: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0 };
 }
 
 const fighterOf = (round: FreeForAllRound, player: number): FighterInfo => round.info(0).fighters.find((fighter) => fighter.player === player)!;
@@ -187,7 +187,7 @@ describe('einde van Free for All', () => {
   });
 
   it('stopt meteen als alle spelers eruit liggen, en dan winnen de AI-dieren', () => {
-    const round = toFight(start(1, 3));
+    const round = toFight(start(1, 4));
     run(FIGHT_TIME, () => round.phase === 'playing' && round.tick());
     expect(round.phase).toBe('over');
     expect(round.bodyOf(0)!.dead).toBe(true);

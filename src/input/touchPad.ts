@@ -14,8 +14,8 @@ const STICK_REACH = 1.75;
 const TAP_TIME = 0.25;
 const TAP_DISTANCE = 10;
 
-/** `stick` laat je lopen, `steer` draait je dier en `around` laat je alleen rondkijken. */
-export type FingerRole = 'stick' | 'steer' | 'around';
+/** `stick` laat je lopen, `steer` draait de camera. */
+export type FingerRole = 'stick' | 'steer';
 
 interface Finger {
   role: FingerRole;
@@ -90,10 +90,6 @@ export class TouchPad {
 
   clear(): void {
     this.fingers.clear();
-  }
-
-  get isLookingAround(): boolean {
-    return this.find('around') !== undefined;
   }
 
   get stick(): Stick | null {

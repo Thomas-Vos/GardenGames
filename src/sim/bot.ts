@@ -1,5 +1,5 @@
 import type { GameMap } from '../maps/types';
-import { NO_INPUT, PIGEON_RADIUS, STEP, resolveCollisions, wrapAngle, type PigeonInput, type PigeonState } from './pigeon';
+import { NO_INPUT, PIGEON_RADIUS, STEP, idle, lookOf, resolveCollisions, wrapAngle, type PigeonInput, type PigeonState } from './pigeon';
 
 export interface Spot {
   x: number;
@@ -8,6 +8,10 @@ export interface Spot {
 
 /** Zo dichtbij telt een doel als bereikt. */
 const ARRIVED = 0.2;
+/** Pas als hij bijna naar zijn doel kijkt, loopt hij weg. Hoe zijn lijf staat, telt niet: dat draait bij zodra hij loopt. */
+const FACING = 0.7;
+/** Zo snel kijkt hij om zich heen, in radialen per seconde. Elke keer anders, net als bij iemand met een muis. */
+const GLANCE_SPEED = { min: 2.5, max: 8 };
 
 const headingTo = (from: Spot, to: Spot) => Math.atan2(from.x - to.x, from.z - to.z);
 
@@ -41,7 +45,9 @@ export class Bot {
   /** Wat hij op zijn plek nog wil doen. */
   private pecksLeft = 0;
   private wait = 0;
+  /** Waar hij naar gaat kijken, of null als hij blijft kijken waar hij keek. */
   private look: number | null = null;
+  private glanceSpeed = GLANCE_SPEED.max;
   private stuck = 0;
   private detour = 0;
   private detourSide = 1;
@@ -63,7 +69,7 @@ export class Bot {
     if (onRoute) {
       if (Math.hypot(onRoute.x - state.x, onRoute.z - state.z) > ARRIVED) return this.walk(state, onRoute, false);
       this.route.shift();
-      return this.route.length ? this.wander(state, map) : { ...NO_INPUT, yaw: state.yaw };
+      return this.route.length ? this.wander(state, map) : idle(state);
     }
 
     if (this.target) {
@@ -83,7 +89,7 @@ export class Bot {
     }
 
     this.wait -= STEP;
-    const yaw = this.look ?? state.yaw;
+    const yaw = this.glance(state);
     if (this.wait > 0) return { ...NO_INPUT, yaw };
     if (this.pecksLeft > 0) {
       this.pecksLeft--;
@@ -111,8 +117,22 @@ export class Bot {
   private walk(state: PigeonState, goal: Spot, sprint: boolean): PigeonInput {
     const yaw = headingTo(state, goal);
     // Eerst een beetje draaien, anders schuift hij zijwaarts weg.
-    const facing = Math.abs(wrapAngle(yaw - state.yaw)) < 0.9;
+    const facing = Math.abs(wrapAngle(yaw - lookOf(state))) < FACING;
     return { ...NO_INPUT, yaw, sprint, moveX: facing ? -Math.sin(yaw) : 0, moveZ: facing ? -Math.cos(yaw) : 0 };
+  }
+
+  /** Waar hij in deze stap heen kijkt, als hij rustig om zich heen kijkt. */
+  private glance(state: PigeonState): number {
+    const now = lookOf(state);
+    if (this.look === null) return now;
+    const most = this.glanceSpeed * STEP;
+    return now + Math.min(most, Math.max(-most, wrapAngle(this.look - now)));
+  }
+
+  /** Kijkt hooguit zoveel radialen opzij. */
+  private lookAside(state: PigeonState, most: number): void {
+    this.look = wrapAngle(lookOf(state) + (this.random() * 2 - 1) * most);
+    this.glanceSpeed = GLANCE_SPEED.min + this.random() * (GLANCE_SPEED.max - GLANCE_SPEED.min);
   }
 
   /** Kiest wat hij op zijn nieuwe plek gaat doen. Lang stilstaan doet hij nooit. */
@@ -123,8 +143,10 @@ export class Bot {
     if (choice < 0.5) {
       this.pecksLeft = 1 + Math.floor(this.random() * 3);
       this.wait = 0.1 + this.random() * 0.3;
+      // Soms pikt hij opzij. Een speler doet dat ook, dus daaraan mag je hem niet herkennen.
+      if (this.random() < 0.4) this.lookAside(state, 0.9);
     } else if (choice < 0.8) {
-      this.look = wrapAngle(state.yaw + (this.random() - 0.5) * 3);
+      this.lookAside(state, 1.5);
       this.wait = 0.4 + this.random() * 1.1;
     } else {
       this.wait = 0;

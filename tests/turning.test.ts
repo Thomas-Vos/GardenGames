@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { garden } from '../src/maps/garden';
 import { Look } from '../src/input/look';
-import { NO_INPUT, STEP, spawnPigeon, stepPigeon, wrapAngle, type PigeonState } from '../src/sim/pigeon';
+import { NO_INPUT, STEP, lookOf, spawnPigeon, stepPigeon, wrapAngle, type PigeonState } from '../src/sim/pigeon';
 
 const rad = (degrees: number) => (degrees * Math.PI) / 180;
 const FASTEST = 11 * STEP;
 
-/** Een speler die stilstaat en alleen draait. Houdt bij hoever het dier elke stap draaide. */
+/** Een speler die stilstaat en alleen draait. Houdt bij hoever de kop van het dier elke stap draaide. */
 class Player {
   readonly look = new Look();
   readonly turns: number[] = [];
@@ -17,9 +17,9 @@ class Player {
     this.body = { ...spawnPigeon(garden, 0), yaw };
   }
   step(): void {
-    const { yaw } = this.body;
-    this.body = stepPigeon(this.body, { ...NO_INPUT, yaw: this.look.steer(yaw) }, garden);
-    this.turns.push(wrapAngle(this.body.yaw - yaw));
+    const before = lookOf(this.body);
+    this.body = stepPigeon(this.body, { ...NO_INPUT, yaw: this.look.steer(before) }, garden);
+    this.turns.push(wrapAngle(lookOf(this.body) - before));
   }
   /** Draait de camera in zoveel seconden, met de muis op `rate` beelden per seconde. */
   swing(degrees: number, seconds: number, rate = 60): void {
@@ -37,11 +37,11 @@ class Player {
     return this.turns.reduce((sum, turn) => sum + turn, 0);
   }
   get off(): number {
-    return Math.abs(wrapAngle(this.look.heading - this.body.yaw));
+    return Math.abs(wrapAngle(this.look.heading - lookOf(this.body)));
   }
 }
 
-describe('je dier draait mee met de camera', () => {
+describe('je dier kijkt mee met de camera', () => {
   for (const degrees of [90, 170, 200, 350, 700]) {
     for (const [seconds, rate] of [[0, 60], [0.1, 60], [0.25, 30], [0.25, 60], [0.25, 144], [0.6, 60]] as const) {
       it(`${degrees} graden in ${seconds} s bij ${rate} beelden per seconde, naar beide kanten`, () => {
@@ -114,7 +114,7 @@ describe('je dier draait mee met de camera', () => {
     const moved = new Player();
     moved.swing(300, 0);
     moved.step();
-    moved.body = { ...moved.body, yaw: rad(-70) };
+    moved.body = { ...moved.body, yaw: rad(-70), head: 0 };
     moved.turns.length = 0;
     moved.rest();
     expect(moved.total).toBeCloseTo(rad(10));
@@ -126,14 +126,5 @@ describe('je dier draait mee met de camera', () => {
     player.look.turn(rad(200), 0);
     player.rest();
     expect(player.total).toBeCloseTo(rad(220));
-  });
-
-  it('draait niet mee tijdens het rondkijken, ook niet na het loslaten', () => {
-    const player = new Player();
-    player.look.start();
-    player.swing(300, 0.2);
-    player.look.stop();
-    player.rest();
-    expect(player.turns.every((turn) => turn === 0)).toBe(true);
   });
 });

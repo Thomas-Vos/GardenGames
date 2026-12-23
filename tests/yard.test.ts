@@ -156,7 +156,7 @@ function begin<T extends Round>(round: T): T {
 }
 
 const put = (body: Body, x: number, z: number, yaw = 0) => {
-  body.state = { ...body.state, x, z, y: yard.terrain(x, z), yaw, vx: 0, vz: 0, vy: 0, peckLeft: 0 };
+  body.state = { ...body.state, x, z, y: yard.terrain(x, z), yaw, head: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0 };
 };
 
 describe('een ronde in de schuurtjestuin', () => {

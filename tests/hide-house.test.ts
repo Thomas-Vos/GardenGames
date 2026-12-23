@@ -115,8 +115,8 @@ describe('het huis van Hide & seek', () => {
             const sy = groundHeight(sx, sz, height, hideHouse);
             const free = resolveCollisions(sx, sz, PIGEON_RADIUS, hideHouse, sy);
             if (Math.hypot(free.x - sx, free.z - sz) > 1e-6) continue;
-            const seeker = { x: sx, y: sy, z: sz, yaw: Math.atan2(sx - x, sz - z) };
-            const hider = { x, y, z, yaw: 0 };
+            const seeker = { x: sx, y: sy, z: sz, yaw: Math.atan2(sx - x, sz - z), head: 0 };
+            const hider = { x, y, z, yaw: 0, head: 0 };
             if (aim(seeker, hider) !== null && inSight(hideHouse, seeker, hider)) ways++;
           }
         }
@@ -134,7 +134,7 @@ describe('het huis van Hide & seek', () => {
     ] as const;
     const seen = pairs.map(([name, from, to]) => {
       expect(Math.hypot(from.x - to.x, from.z - to.z), name).toBeLessThan(ATTACK_REACH);
-      return inSight(hideHouse, { ...from, y: 0, yaw: 0 }, { ...to, y: 0, yaw: 0 });
+      return inSight(hideHouse, { ...from, y: 0, yaw: 0, head: 0 }, { ...to, y: 0, yaw: 0, head: 0 });
     });
     // Alleen de doos is van voren open.
     expect(seen).toEqual([false, false, false, true]);

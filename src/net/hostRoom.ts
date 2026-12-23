@@ -7,7 +7,7 @@ import { ImpostorRound } from '../sim/impostor';
 import { Lobby, MAX_PLAYERS, type LobbyState } from '../sim/lobby';
 import type { GameMode, RoundGame, RoundInfo } from '../sim/modes';
 import { PetrykRound } from '../sim/petryk';
-import { STEP, type PigeonInput, type PigeonState } from '../sim/pigeon';
+import { STEP, lookOf, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import { Visitors } from '../sim/visitors';
 import { Door, refuse, type JoinMessage } from './door';
 import type { GardenStatus } from './gardenStatus';
@@ -72,7 +72,7 @@ export class HostRoom implements Room {
   }
 
   get heading() {
-    return this.current.yaw;
+    return lookOf(this.current);
   }
 
   get stamina() {

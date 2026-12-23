@@ -200,16 +200,18 @@ describe('besturing', () => {
     expect(canvas.requestPointerLock).not.toHaveBeenCalled();
   });
 
-  it('kijkt alleen rond zolang je die knop vasthoudt', () => {
-    const { controls } = start();
-    const around = new EventTarget();
-    controls.addButton(around as HTMLElement, 'around');
-    finger('pointerdown', 1, 700, 200, around);
-    finger('pointermove', 1, 600, 200, win);
+  it('doet niets met de rechtermuisknop, en laat ook geen menu van de browser zien', () => {
+    const { controls, did } = start();
+    // Op een Mac is Ctrl met een klik hetzelfde.
+    for (const press of [{ button: 2, buttons: 2 }, { button: 0, buttons: 1, ctrlKey: true }]) {
+      send(canvas, 'mousedown', { pointerType: 'mouse', ...press });
+      send(win, 'mousemove', { movementX: 100, movementY: 0 });
+      send(win, 'mouseup', { ...press, buttons: 0 });
+    }
+    expect(send(canvas, 'contextmenu', {}).defaultPrevented).toBe(true);
     expect(controls.look.heading).toBe(0);
-    expect(controls.look.cameraYaw).toBeCloseTo(0.65);
-    finger('pointerup', 1, 600, 200);
-    expect(controls.look.isFree).toBe(false);
+    expect(did).toEqual([]);
+    expect(canvas.requestPointerLock).not.toHaveBeenCalled();
   });
 
   it.each([

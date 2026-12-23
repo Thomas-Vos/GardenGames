@@ -8,6 +8,8 @@ const FACE = '#a48c6e';
 const BELLY = '#9a8266';
 const SPINE_ROOT = new THREE.Color('#3f3228');
 const SPINE_TIP = new THREE.Color('#c9b591');
+/** Een egel heeft bijna geen nek, dus zijn lijf doet veel van het opzij kijken. */
+const TWIST = 0.4;
 const NECK = { y: 0.078, z: -0.115 };
 
 /** Stekels: smalle driehoekige punten over de rug, schuin naar achteren. */
@@ -99,6 +101,8 @@ let parts: ReturnType<typeof createParts> | null = null;
 
 export class HedgehogModel extends AnimalModel {
   private readonly body = new THREE.Group();
+  /** De poten: die blijven staan als het lijf een beetje meedraait. */
+  private readonly stand = new THREE.Group();
   private readonly head: THREE.Group;
   private readonly legs: THREE.Group[] = [];
 
@@ -110,8 +114,9 @@ export class HedgehogModel extends AnimalModel {
     this.root.add(this.body);
     this.part(this.body, p.body, p.skin);
     this.head = this.joint(this.body, 0, NECK.y, NECK.z, p.head, p.skin);
+    this.body.add(this.stand);
     for (const z of [-0.07, 0.1]) {
-      for (const x of [-0.06, 0.06]) this.legs.push(this.joint(this.body, x, 0.05, z, p.leg, p.skin));
+      for (const x of [-0.06, 0.06]) this.legs.push(this.joint(this.stand, x, 0.05, z, p.leg, p.skin));
     }
   }
 
@@ -119,7 +124,7 @@ export class HedgehogModel extends AnimalModel {
     return { parent: this.head, at: [0, -0.02, -0.088] as const };
   }
 
-  protected animate({ air, jump, peck, attack, walking, distance }: Readonly<Motion>): void {
+  protected animate({ air, jump, peck, attack, look, walking, distance }: Readonly<Motion>): void {
     // Snelle kleine pasjes, met een waggelend lijf.
     const stride = distance * 15;
     const swing = Math.sin(stride) * walking;
@@ -132,5 +137,6 @@ export class HedgehogModel extends AnimalModel {
     this.body.position.y += attack * 0.07;
     this.head.rotation.x = -peck * 0.6 + Math.sin(stride * 0.5) * 0.06 * walking;
     this.head.position.z = NECK.z - peck * 0.018;
+    this.lookAside(look, TWIST, this.head, this.body, this.stand);
   }
 }

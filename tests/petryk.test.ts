@@ -35,7 +35,7 @@ function playing(count = 3, seed = 5): PetrykRound {
 }
 
 function put(body: Body, x: number, z: number, yaw = 0): void {
-  body.state = { ...body.state, x, z, y: petrykOrchard.terrain(x, z), yaw, vx: 0, vz: 0, vy: 0, peckLeft: 0 };
+  body.state = { ...body.state, x, z, y: petrykOrchard.terrain(x, z), yaw, head: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0 };
 }
 
 /** Zet de dief vlak achter een ander neer, met de kop ernaartoe. */

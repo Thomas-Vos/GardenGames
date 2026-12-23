@@ -2,7 +2,7 @@ import type { RoundMap } from '../maps/types';
 import { ANIMALS, type AnimalKind } from './animals';
 import type { Spot } from './bot';
 import { nextStep } from './path';
-import { NO_INPUT, RUN_SPEED, STEP, groundHeight, stepPigeon, type PigeonInput } from './pigeon';
+import { NO_INPUT, RUN_SPEED, STEP, groundHeight, lookOf, stepPigeon, type PigeonInput } from './pigeon';
 import { Round, aim, findVictim, openRoles, shuffled, type Actor, type RoundBasics, type RoundPhase } from './round';
 
 export const HEARTS = 3;
@@ -161,7 +161,7 @@ export class FreeForAllRound extends Round {
     const { state } = victim.body;
     const distance = Math.hypot(state.x - from.x, state.z - from.z);
     // Wie precies op elkaar staan: weg in de richting waar de aanvaller heen kijkt.
-    const [x, z] = distance > 0.01 ? [(state.x - from.x) / distance, (state.z - from.z) / distance] : [-Math.sin(from.yaw), -Math.cos(from.yaw)];
+    const [x, z] = distance > 0.01 ? [(state.x - from.x) / distance, (state.z - from.z) / distance] : [-Math.sin(lookOf(from)), -Math.cos(lookOf(from))];
     victim.body.state = { ...state, vx: x * PUSH_SPEED, vz: z * PUSH_SPEED, vy: HOP_SPEED };
     // Een AI-dier neemt meestal wraak, na even schrikken.
     fighter.retreat = 0.5;
@@ -264,7 +264,7 @@ export class FreeForAllRound extends Round {
     if (fighter.retreat > 0) {
       // Van zijn doel af: hij loopt naar het spiegelbeeld ervan.
       input = { ...bot.chase(state, { x: state.x - dx, z: state.z - dz }), sprint: false };
-    } else if (distance < AI.reach && aim({ ...state, yaw: Math.atan2(-dx, -dz) }, goal) !== null) {
+    } else if (distance < AI.reach && aim({ ...state, yaw: Math.atan2(-dx, -dz), head: 0 }, goal) !== null) {
       fighter.reaction -= STEP;
       input = { ...NO_INPUT, yaw: Math.atan2(-dx, -dz), peck: fighter.reaction <= 0 && this.fighters.get(target)!.safeLeft === 0 };
     } else {

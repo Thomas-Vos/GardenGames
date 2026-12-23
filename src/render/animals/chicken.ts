@@ -30,6 +30,10 @@ const HIP = { x: 0.048, y: 0.15, z: 0.012 };
 /** Zo ver zakt ze in het zand: haar buik ligt er net in. De gevouwen poten gaan er helemaal onder. */
 const SINK = 0.125;
 const LEG_SINK = 0.16;
+/** Een kip heeft een lange nek: haar lijf draait bijna niet mee. */
+const TWIST = 0.1;
+/** Bij het pikken wel, en in het zand een beetje: ver bukken met een gedraaide nek kan niet, dus dan draait haar lijf boven de poten mee. */
+const PECK_TWIST = 0.8;
 
 function bodyShape(plumage: Plumage): THREE.BufferGeometry {
   const { back, belly, tail, neck } = plumage;
@@ -61,6 +65,8 @@ function bodyShape(plumage: Plumage): THREE.BufferGeometry {
 function headShape(plumage: Plumage): THREE.BufferGeometry {
   const { neck, head } = plumage;
   const rings: Ring[] = [
+    // Rond van onderen, zodat je geen rand ziet als de nek gedraaid naar voren buigt.
+    { z: 0.058, y: -0.072, w: 0.035, h: 0.032, color: neck },
     { z: 0.034, y: -0.05, w: 0.074, h: 0.066, color: neck },
     { z: 0.004, y: 0.01, w: 0.057, h: 0.055, color: neck },
     { z: -0.012, y: 0.065, w: 0.041, h: 0.041, color: neck },
@@ -148,7 +154,7 @@ export class ChickenModel extends AnimalModel {
     return { parent: this.head, at: [0, 0.124, -0.1] as const };
   }
 
-  protected animate({ air, jump, flying, time, peck, walking, distance, bath, shake }: Readonly<Motion>): void {
+  protected animate({ air, jump, flying, time, peck, look, walking, distance, bath, shake }: Readonly<Motion>): void {
     const stride = distance * 9;
     const swing = Math.sin(stride) * walking * (1 - bath);
     this.legs[0]!.rotation.x = flying * 0.8 + swing * 0.6 - bath * 1.5;
@@ -158,7 +164,8 @@ export class ChickenModel extends AnimalModel {
     this.body.position.y = PIVOT + Math.abs(Math.cos(stride)) * 0.01 * walking * (1 - bath) - peck * 0.03 - bath * SINK + shake * Math.sin(time * 31) * 0.006;
     this.body.rotation.x = -peck * 0.6 + air * 0.3 + jump * 0.15;
     this.body.rotation.z = swing * 0.05 + shake * Math.sin(time * 27) * 0.2;
-    this.body.rotation.y = shake * Math.sin(time * 13) * 0.12;
+    this.lookAside(look, TWIST + (PECK_TWIST - TWIST) * Math.max(peck, bath * 0.5), this.head, this.body);
+    this.body.rotation.y += shake * Math.sin(time * 13) * 0.12;
     // Met opgezette veren komt het zand overal bij.
     this.body.scale.set(1 + bath * 0.06 + shake * 0.05, 1 - bath * 0.05, 1 + bath * 0.03);
     // De kop schokt naar voren bij elke stap.

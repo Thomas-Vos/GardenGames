@@ -3,7 +3,7 @@ import type { GameMap } from '../maps/types';
 import type { LobbyState } from '../sim/lobby';
 import type { GameMode, RoundInfo } from '../sim/modes';
 import type { Stamina } from '../sim/stamina';
-import { wrapAngle, type PigeonInput, type PigeonState } from '../sim/pigeon';
+import { lookOf, wrapAngle, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import { FINE, type Condition } from './protocol';
 
 /** Een verbinding met één andere browser. De rooms weten niet dat dit PeerJS is. */
@@ -20,7 +20,10 @@ export interface Pose extends Condition {
   x: number;
   z: number;
   y: number;
+  /** Richting van het lijf. */
   yaw: number;
+  /** Hoe ver de kop opzij staat, gezien vanaf het lijf. */
+  head: number;
   /** Negatief als de duif achteruit loopt. */
   speed: number;
   pecks: number;
@@ -44,7 +47,7 @@ export interface Room {
   readonly round: RoundInfo | null;
   /** Waar je nu rondloopt: de tuin of de map van de ronde. */
   readonly map: GameMap;
-  /** Waar je eigen dier na de laatste stap heen kijkt. */
+  /** Waar de kop van je eigen dier na de laatste stap heen wijst. */
   readonly heading: number;
   /** Hoe lang jij nog kunt rennen, of null als dat onbeperkt is. */
   readonly stamina: Stamina | null;
@@ -92,10 +95,12 @@ export function kindOf({ round, lobby }: Pick<Room, 'round' | 'lobby'>, id: numb
 }
 
 export function toPose(id: number, state: Omit<PigeonState, 'stamina'>, { attacks, angry, dead }: Condition = FINE): Pose {
-  const { x, y, z, yaw, vx, vz, pecks, slowLeft, life, carries } = state;
+  const { x, y, z, yaw, head, vx, vz, pecks, slowLeft, life, carries } = state;
   const speed = Math.hypot(vx, vz);
-  const forward = -Math.sin(yaw) * vx - Math.cos(yaw) * vz;
-  return { id, x, y, z, yaw, speed: forward < -0.3 * speed ? -speed : speed, pecks, slow: slowLeft > 0, life, carries, attacks, angry, dead };
+  // De kop telt: wie net begint te lopen, staat met zijn lijf nog scheef maar gaat al vooruit.
+  const look = lookOf(state);
+  const forward = -Math.sin(look) * vx - Math.cos(look) * vz;
+  return { id, x, y, z, yaw, head, speed: forward < -0.3 * speed ? -speed : speed, pecks, slow: slowLeft > 0, life, carries, attacks, angry, dead };
 }
 
 export function blendPose(from: Pose, to: Pose, t: number): Pose {
@@ -107,6 +112,8 @@ export function blendPose(from: Pose, to: Pose, t: number): Pose {
     z: from.z + (to.z - from.z) * t,
     y: from.y + (to.y - from.y) * t,
     yaw: from.yaw + wrapAngle(to.yaw - from.yaw) * t,
+    // De kop draait nooit achterlangs, dus hier is geen kortste weg nodig.
+    head: from.head + (to.head - from.head) * t,
     speed: from.speed + (to.speed - from.speed) * t,
     pecks: from.pecks,
     slow: from.slow,

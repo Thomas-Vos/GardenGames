@@ -399,10 +399,9 @@ export class Game {
     const { look } = this.controls;
     // Zolang je dier vanzelf loopt, kijkt de camera met hem mee.
     if (round?.phase === 'shed' || round?.phase === 'leaving') look.face(look.heading + wrapAngle(self.yaw - look.heading) * Math.min(1, dt * 4));
-    look.update(dt);
     if (self.life !== this.life) this.view.jumpCamera(self.y);
     this.life = self.life;
-    this.view.updateCamera(self.x, self.y, self.z, look.cameraYaw, look.cameraPitch, this.settings.shoulder === 'left' ? -1 : 1, dt);
+    this.view.updateCamera(self.x, self.y, self.z, look.heading, look.pitch, this.settings.shoulder === 'left' ? -1 : 1, dt);
     this.view.updateFieldOfView(self.speed, dt);
     this.view.render(dt);
     const fps = this.frameRate.frame(now);
@@ -481,7 +480,7 @@ export class Game {
 
   /** Waar een plek is vanaf jou gezien: 0 is recht vooruit en positief is rechts. */
   private angleTo(self: Pose, spot: { x: number; z: number }): number {
-    return wrapAngle(this.controls.look.cameraYaw - Math.atan2(self.x - spot.x, self.z - spot.z));
+    return wrapAngle(this.controls.look.heading - Math.atan2(self.x - spot.x, self.z - spot.z));
   }
 
   // --- Acties van de speler ---

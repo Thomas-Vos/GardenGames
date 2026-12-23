@@ -10,18 +10,16 @@ const MOVEMENT = new Set([...FORWARD, ...BACK, ...LEFT, ...RIGHT, ...SPRINT]);
 const PLAY_KEYS = new Set([...MOVEMENT, 'KeyE', 'KeyQ', 'Space', 'Escape']);
 
 const LEFT_BUTTON = 0;
-const RIGHT_BUTTON = 2;
 const BASE_SENSITIVITY = 0.0024;
 /** Vegen draait sneller dan de muis, want je duim komt minder ver. Een half scherm is ongeveer een halve draai. */
 const TOUCH_SENSITIVITY = 0.0065;
 
 /** De knoppen op een touchscherm. */
-export type TouchButton = 'peck' | 'jump' | 'around';
+export type TouchButton = 'peck' | 'jump';
 
 /**
- * Toetsenbord, muis en touchscherm. De muis draait de duif en de camera samen. Met de
- * rechtermuisknop ingedrukt kijk je rond zonder dat je duif meedraait. Op een touchscherm loop je met je
- * linkerduim en stuur je met je rechter. Staat stil zolang er een menu open is.
+ * Toetsenbord, muis en touchscherm. De muis draait de camera, en je dier kijkt mee. Op een
+ * touchscherm loop je met je linkerduim en stuur je met je rechter. Staat stil zolang er een menu open is.
  */
 export class Controls {
   readonly look = new Look();
@@ -49,17 +47,15 @@ export class Controls {
     window.addEventListener('blur', () => this.release());
     canvas.addEventListener('contextmenu', (event) => event.preventDefault());
     canvas.addEventListener('mousedown', (event) => {
-      if (!this.active || this.touching) return;
-      // Op een Mac is Ctrl met een klik hetzelfde als de rechtermuisknop.
-      if (event.button === RIGHT_BUTTON || (event.button === LEFT_BUTTON && event.ctrlKey)) this.look.start();
+      // Alleen de linkermuisknop doet iets. Op een Mac is Ctrl met een klik hetzelfde als de rechter.
+      if (!this.active || this.touching || event.button !== LEFT_BUTTON || event.ctrlKey) return;
       this.dragging = true;
       // De eerste klik pakt alleen de muis vast.
       if (!this.locked) this.lock();
-      else if (event.button === LEFT_BUTTON && !event.ctrlKey) this.onPeck();
+      else this.onPeck();
     });
     window.addEventListener('mouseup', (event) => {
-      if (event.button === RIGHT_BUTTON || event.ctrlKey || event.buttons === 0) this.look.stop();
-      if (event.buttons === 0) this.dragging = false;
+      if (event.button === LEFT_BUTTON) this.dragging = false;
     });
     window.addEventListener('mousemove', (event) => {
       if (!this.active || !(this.locked || this.dragging)) return;
@@ -69,7 +65,6 @@ export class Controls {
     document.addEventListener('pointerlockchange', () => {
       if (this.locked) return;
       this.dragging = false;
-      this.look.stop();
       if (!this.releasing) this.onUnlock();
       this.releasing = false;
     });
@@ -87,9 +82,8 @@ export class Controls {
       event.preventDefault();
       if (!this.active) return;
       this.setTouching(event.pointerType !== 'mouse');
-      this.pad.press(event.pointerId, event.clientX, event.clientY, button === 'around' ? 'around' : 'steer', event.timeStamp / 1000);
-      if (button === 'around') this.look.start();
-      else if (button === 'peck') this.onPeck();
+      this.pad.press(event.pointerId, event.clientX, event.clientY, 'steer', event.timeStamp / 1000);
+      if (button === 'peck') this.onPeck();
       else this.onJump();
     });
     keepTouch(element);
@@ -117,20 +111,12 @@ export class Controls {
     });
     window.addEventListener('pointerup', (event) => {
       if (pad.lift(event.pointerId, event.timeStamp / 1000)) this.onPeck();
-      this.fingerGone();
     });
-    window.addEventListener('pointercancel', (event) => {
-      pad.drop(event.pointerId);
-      this.fingerGone();
-    });
+    window.addEventListener('pointercancel', (event) => pad.drop(event.pointerId));
     // Een andere app of een vergrendeld scherm meldt niet altijd dat je vingers weg zijn.
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.release();
     });
-  }
-
-  private fingerGone(): void {
-    if (this.touching && !this.pad.isLookingAround) this.look.stop();
   }
 
   private setTouching(touching: boolean): void {
@@ -172,7 +158,6 @@ export class Controls {
     this.held.clear();
     this.pad.clear();
     this.dragging = false;
-    this.look.stop();
   }
 
   /** Looprichting in de wereld, gezien vanuit de duif, en of hij rent. */

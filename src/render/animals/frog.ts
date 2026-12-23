@@ -7,6 +7,10 @@ const GREEN = '#61783b';
 const LIGHT = '#7c8f4b';
 const BELLY = '#c6c09a';
 const DARK = '#4b5f30';
+/** Een kikker heeft geen nek: zijn kop draait maar een beetje, en zijn lijf doet de rest. */
+const TWIST = 0.4;
+/** Hier draait de kop. De vorm ervan loopt binnen in het lijf door. */
+const NECK = { y: 0.088, z: -0.03 };
 const HIP = { x: 0.055, y: 0.055, z: 0.085 };
 const SHOULDER = { x: 0.066, y: 0.062, z: -0.055 };
 
@@ -50,7 +54,20 @@ function createParts() {
         { z: 0.135, y: 0.045, w: 0.02, h: 0.014, color: DARK },
         { z: 0.105, y: 0.054, w: 0.055, h: 0.034, color: GREEN, under: BELLY },
         { z: 0.045, y: 0.07, w: 0.083, h: 0.052, color: LIGHT, under: BELLY },
-        { z: -0.02, y: 0.086, w: 0.088, h: 0.058, color: GREEN, under: BELLY },
+        { z: -0.02, y: 0.084, w: 0.086, h: 0.056, color: GREEN, under: BELLY },
+        { z: -0.055, y: 0.086, w: 0.072, h: 0.046, color: GREEN, under: BELLY },
+        { z: -0.08, y: 0.087, w: 0.045, h: 0.028, color: GREEN, under: BELLY },
+        { z: -0.09, y: 0.087, w: 0.012, h: 0.008, color: GREEN, under: BELLY },
+      ],
+      12, 2, 2,
+    ),
+  ];
+  const head = [
+    loft(
+      [
+        { z: 0.03, y: 0.086, w: 0.03, h: 0.02, color: GREEN, under: BELLY },
+        { z: 0.012, y: 0.086, w: 0.068, h: 0.044, color: GREEN, under: BELLY },
+        { z: -0.02, y: 0.087, w: 0.088, h: 0.058, color: GREEN, under: BELLY },
         { z: -0.075, y: 0.096, w: 0.08, h: 0.05, color: GREEN, under: BELLY },
         { z: -0.115, y: 0.093, w: 0.062, h: 0.036, color: LIGHT, under: BELLY },
         { z: -0.14, y: 0.088, w: 0.032, h: 0.018, color: LIGHT, under: BELLY },
@@ -60,7 +77,7 @@ function createParts() {
     ),
   ];
   for (const side of [-1, 1]) {
-    body.push(
+    head.push(
       painted(new THREE.IcosahedronGeometry(0.027, 1).translate(side * 0.049, 0.135, -0.068), GREEN),
       painted(new THREE.IcosahedronGeometry(0.0195, 1).translate(side * 0.06, 0.14, -0.077), '#b99a3a'),
       painted(new THREE.IcosahedronGeometry(0.0115, 1).scale(0.8, 0.7, 1).translate(side * 0.071, 0.142, -0.084), '#131311'),
@@ -69,6 +86,7 @@ function createParts() {
   }
   return {
     body: merge(...body),
+    head: merge(...head).translate(0, -NECK.y, -NECK.z),
     hind: [hindLeg(-1), hindLeg(1)] as const,
     front: [frontLeg(-1), frontLeg(1)] as const,
     // Eén meter lang; de animatie maakt hem korter.
@@ -84,6 +102,9 @@ let parts: ReturnType<typeof createParts> | null = null;
 
 export class FrogModel extends AnimalModel {
   private readonly body = new THREE.Group();
+  private readonly head: THREE.Group;
+  /** De poten: die blijven staan als het lijf een beetje meedraait. */
+  private readonly stand = new THREE.Group();
   private readonly hind: THREE.Group[] = [];
   private readonly front: THREE.Group[] = [];
   private readonly tongue: THREE.Group;
@@ -95,19 +116,21 @@ export class FrogModel extends AnimalModel {
     this.body.scale.setScalar(1.45);
     this.root.add(this.body);
     this.part(this.body, p.body, p.skin);
-    this.tongue = this.joint(this.body, 0, 0.082, -0.135, p.tongue, p.skin);
+    this.head = this.joint(this.body, 0, NECK.y, NECK.z, p.head, p.skin);
+    this.body.add(this.stand);
+    this.tongue = this.joint(this.head, 0, 0.082 - NECK.y, -0.135 - NECK.z, p.tongue, p.skin);
     this.tongue.visible = false;
     [-1, 1].forEach((side, i) => {
-      this.hind.push(this.joint(this.body, side * HIP.x, HIP.y, HIP.z, p.hind[i]!, p.skin));
-      this.front.push(this.joint(this.body, side * SHOULDER.x, SHOULDER.y, SHOULDER.z, p.front[i]!, p.skin));
+      this.hind.push(this.joint(this.stand, side * HIP.x, HIP.y, HIP.z, p.hind[i]!, p.skin));
+      this.front.push(this.joint(this.stand, side * SHOULDER.x, SHOULDER.y, SHOULDER.z, p.front[i]!, p.skin));
     });
   }
 
   protected mouth() {
-    return { parent: this.body, at: [0, 0.082, -0.14] as const };
+    return { parent: this.head, at: [0, 0.082 - NECK.y, -0.14 - NECK.z] as const };
   }
 
-  protected animate({ air, jump, peck, attack, walking, distance }: Readonly<Motion>): void {
+  protected animate({ air, jump, peck, attack, look, walking, distance }: Readonly<Motion>): void {
     // Een aanval: de tong schiet naar voren.
     this.tongue.visible = attack > 0.02;
     this.tongue.scale.z = Math.max(0.01, attack * 0.32);
@@ -119,6 +142,7 @@ export class FrogModel extends AnimalModel {
     // Schuin staan duwt de poten omlaag, dus dan gaat het lijf iets omhoog.
     this.body.position.y = lift * 0.15 + Math.abs(lean) * 0.045 - peck * 0.012;
     this.body.rotation.x = lean * 0.35 - peck * 0.3 + stretch * 0.3;
+    this.lookAside(look, TWIST, this.head, this.body, this.stand);
     for (const leg of this.hind) leg.rotation.x = lift * 1.25 - lean * 0.3 + stretch * 1.1 + peck * 0.25;
     for (const leg of this.front) leg.rotation.x = lift * 0.7 - lean * 0.3 + stretch * 0.5 + peck * 0.25;
   }

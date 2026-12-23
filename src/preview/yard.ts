@@ -30,7 +30,7 @@ scene.traverse((object) => {
 interface Walker { state: PigeonState; bot: Bot }
 
 const standing = (x: number, z: number, yaw = 0): PigeonState => ({
-  x, z, y: yard.terrain(x, z), yaw, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0, stamina: null,
+  x, z, y: yard.terrain(x, z), yaw, head: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0, stamina: null,
 });
 
 /** Plekken om naartoe te springen. */
@@ -107,7 +107,6 @@ let behind = 0;
 function frame(now: number): void {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  controls.look.update(dt);
   const walked = doorOpen ? petrykYard.start.open : petrykYard;
   for (behind += dt; behind >= STEP; behind -= STEP) {
     player = stepPigeon(player, { ...NO_INPUT, ...controls.movement(), yaw: controls.look.heading, jump, peck }, walked);
@@ -125,7 +124,7 @@ function frame(now: number): void {
   ], dt);
   garden.update(dt);
   view.updateFieldOfView(Math.hypot(player.vx, player.vz), dt);
-  view.updateCamera(player.x, player.y, player.z, controls.look.cameraYaw, controls.look.cameraPitch, side, dt);
+  view.updateCamera(player.x, player.y, player.z, controls.look.heading, controls.look.pitch, side, dt);
   if (above) renderAbove();
   else view.render(dt);
   requestAnimationFrame(frame);

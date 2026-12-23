@@ -130,7 +130,7 @@ function play<R extends Round>(round: R): R {
 
 function put(body: Body, x: number, z: number, stamina: Partial<Stamina> = {}): void {
   body.state = {
-    ...body.state, x, z, y: orchard.terrain(x, z), yaw: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0, slowLeft: 0,
+    ...body.state, x, z, y: orchard.terrain(x, z), yaw: 0, head: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0, slowLeft: 0,
     stamina: { ...body.state.stamina!, ...stamina },
   };
 }

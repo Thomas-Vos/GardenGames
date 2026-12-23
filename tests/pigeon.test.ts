@@ -5,7 +5,7 @@ import { cameraDistance } from '../src/sim/camera';
 import { nearestInteractable } from '../src/sim/interact';
 import {
   JUMP_HEIGHT, NO_INPUT, PIGEON_HEIGHT, PIGEON_RADIUS, RUN_SPEED, STEP, WALK_SPEED,
-  groundHeight, resolveCollisions, spawnPigeon, stepPigeon, type PigeonInput, type PigeonState,
+  groundHeight, lookOf, resolveCollisions, spawnPigeon, stepPigeon, wrapAngle, type PigeonInput, type PigeonState,
 } from '../src/sim/pigeon';
 
 const go = (moveX: number, moveZ: number): PigeonInput => ({ moveX, moveZ, yaw: 0, peck: false, jump: false, sprint: false });
@@ -38,9 +38,9 @@ describe('lopen', () => {
     const start = { ...spawnPigeon(garden, 0), yaw: 2.8 };
     const turn = { ...NO_INPUT, yaw: -2.8 };
     const first = stepPigeon(start, turn, garden);
-    expect(Math.abs(first.yaw)).toBeGreaterThan(2.8);
-    expect(walk(start, turn, 0.5).yaw).toBeCloseTo(-2.8, 5);
-    expect(Math.abs(stepPigeon(spawnPigeon(garden, 0), { ...NO_INPUT, yaw: 2 }, garden).yaw)).toBeLessThan(0.5);
+    expect(lookOf(first)).toBeGreaterThan(2.8);
+    expect(wrapAngle(lookOf(walk(start, turn, 0.5)))).toBeCloseTo(-2.8, 5);
+    expect(lookOf(stepPigeon(spawnPigeon(garden, 0), { ...NO_INPUT, yaw: 2 }, garden))).toBeLessThan(0.5);
   });
 
   it('is schuin niet sneller dan rechtdoor', () => {

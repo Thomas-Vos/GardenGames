@@ -12,11 +12,12 @@ Je hoeft niets te installeren, en je hebt geen account en geen uitnodiging nodig
 |---|---|---|
 | Lopen | **W A S D** | Zet je linkerduim links op het scherm en duw een kant op |
 | Rennen | **Shift** | Duw je duim verder, tot buiten de ring |
-| Sturen | Muis | Veeg rechts op het scherm |
-| Rondkijken zonder te sturen | Rechtermuisknop | Houd **Kijk rond** vast en veeg |
+| Kijken en sturen | Muis | Veeg rechts op het scherm |
 | Pikken, aanvallen en voerbakken gebruiken | Klik of **E** | **Pik**, of een korte tik rechts op het scherm |
 | Springen | Spatie | **Spring** |
 | Menu | **Esc** | **Menu** rechtsboven |
+
+Sta je stil, dan draait je dier eerst alleen zijn kop. Kijk je verder opzij, dan draait zijn lijf mee. Pikken en aanvallen gaan altijd de kant op die je kijkt.
 
 Tips voor op je telefoon:
 

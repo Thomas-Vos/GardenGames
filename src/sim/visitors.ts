@@ -1,7 +1,7 @@
 import type { GameMap } from '../maps/types';
 import { nearestInteractable } from './interact';
 import { MAX_PLAYERS } from './lobby';
-import { STEP, spawnPigeon, stepPigeon, wrapAngle, type PigeonInput, type PigeonState } from './pigeon';
+import { STEP, lookOf, spawnPigeon, stepPigeon, wrapAngle, type PigeonInput, type PigeonState } from './pigeon';
 import { findVictim, type Place } from './round';
 
 /** Zoveel seconden ben je na het landen niet te raken. */
@@ -18,8 +18,8 @@ export interface Visitor {
   safeLeft: number;
 }
 
-/** Hoe ver een dier zijn kop moet draaien om ergens recht naartoe te kijken. */
-const turnTo = ({ x, z, yaw }: Place, spot: { x: number; z: number }) => Math.abs(wrapAngle(Math.atan2(x - spot.x, z - spot.z) - yaw));
+/** Hoe ver een dier nog moet draaien om ergens recht naartoe te kijken. */
+const turnTo = (from: Place, spot: { x: number; z: number }) => Math.abs(wrapAngle(Math.atan2(from.x - spot.x, from.z - spot.z) - lookOf(from)));
 
 /**
  * Wie je in de lobbytuin raakt als je nu pikt. Bij een voerbak telt waar je naar kijkt:

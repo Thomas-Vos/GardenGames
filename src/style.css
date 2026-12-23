@@ -174,7 +174,7 @@ html:not(.touch) :is(.for-touch, .touch-hud), .touch .for-mouse { display: none 
 .stick.running::before { border-color: #ffd84a; }
 .stick.running i { background: #ffd84a; }
 
-.thumb-buttons { position: absolute; right: var(--edge); bottom: var(--edge); width: 184px; height: 184px; }
+.thumb-buttons { position: absolute; right: var(--edge); bottom: var(--edge); width: 180px; height: 96px; }
 .waiting :is(.thumb-buttons, .stick) { display: none; }
 .thumb {
   position: absolute; display: grid; place-items: center; padding: 0; border-radius: 50%; pointer-events: auto; touch-action: none;
@@ -185,7 +185,6 @@ html:not(.touch) :is(.for-touch, .touch-hud), .touch .for-mouse { display: none 
 .touch .thumb:active:not(:disabled) { background: #ffd84a; }
 .thumb.peck { right: 0; bottom: 0; width: 96px; height: 96px; font-size: 20px; }
 .thumb.jump { right: 104px; bottom: 6px; width: 76px; height: 76px; }
-.thumb.around { right: 12px; bottom: 106px; width: 72px; height: 72px; padding: 0 12px; font-size: 15px; }
 
 .touch .corner { top: var(--edge); left: var(--edge); min-width: 0; max-width: min(230px, 44vw); padding: 6px 10px; font-size: 14px; }
 /* Met veel spelers past de lijst anders niet boven de balk van een ronde. */

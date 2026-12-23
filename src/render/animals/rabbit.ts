@@ -28,6 +28,8 @@ export type RabbitCoat = keyof typeof COATS;
 const INNER_EAR = '#c79c92';
 const HIP = { x: 0.078, y: 0.1, z: 0.11 };
 const SHOULDER = { x: 0.042, y: 0.12, z: -0.1 };
+/** Zoveel van het opzij kijken doet een konijn met zijn lijf. */
+const TWIST = 0.15;
 const NECK = { y: 0.18, z: -0.125 };
 
 function bodyShape(coat: Coat): THREE.BufferGeometry {
@@ -109,6 +111,8 @@ let skin: THREE.MeshLambertMaterial | null = null;
 
 export class RabbitModel extends AnimalModel {
   private readonly body = new THREE.Group();
+  /** De poten: die blijven staan als het lijf een beetje meedraait. */
+  private readonly stand = new THREE.Group();
   private readonly head: THREE.Group;
   private readonly hind: THREE.Group[] = [];
   private readonly front: THREE.Group[] = [];
@@ -122,9 +126,10 @@ export class RabbitModel extends AnimalModel {
     this.root.add(this.body);
     this.part(this.body, parts.body, material);
     this.head = this.joint(this.body, 0, NECK.y, NECK.z, parts.head, material);
+    this.body.add(this.stand);
     for (const side of [-1, 1]) {
-      this.hind.push(this.joint(this.body, side * HIP.x, HIP.y, HIP.z, parts.hind, material));
-      this.front.push(this.joint(this.body, side * SHOULDER.x, SHOULDER.y, SHOULDER.z, parts.front, material));
+      this.hind.push(this.joint(this.stand, side * HIP.x, HIP.y, HIP.z, parts.hind, material));
+      this.front.push(this.joint(this.stand, side * SHOULDER.x, SHOULDER.y, SHOULDER.z, parts.front, material));
     }
   }
 
@@ -132,7 +137,7 @@ export class RabbitModel extends AnimalModel {
     return { parent: this.head, at: [0, -0.008, -0.104] as const };
   }
 
-  protected animate({ air, jump, time, peck, walking, distance, bath, shake }: Readonly<Motion>): void {
+  protected animate({ air, jump, time, peck, look, walking, distance, bath, shake }: Readonly<Motion>): void {
     // Een konijn huppelt: afzetten, zweven en op de voorpoten landen.
     const hop = hopPhase(distance, 1.9);
     const lift = Math.sin(hop * Math.PI) * walking;
@@ -148,6 +153,7 @@ export class RabbitModel extends AnimalModel {
     this.body.rotation.z = scratch * 0.05;
     this.head.rotation.x = -lean * 0.12 - peck * 0.75 - bath * 0.1 - shake * 0.4 + scratch * 0.04;
     this.head.position.y = NECK.y - peck * 0.045;
+    this.lookAside(look, TWIST, this.head, this.body, this.stand);
     this.hind.forEach((leg) => (leg.rotation.x = lift * 0.95 - lean * 0.2 + stretch * 0.8 + peck * 0.1 + dip));
     this.front.forEach((leg, i) => (leg.rotation.x = -lift * 0.7 - lean * 0.2 + (i ? 0.12 : 0) * lift - stretch * 0.6 + peck * 0.1 + dip + shake * 0.3 + (i ? scratch : -scratch) * 0.75));
   }

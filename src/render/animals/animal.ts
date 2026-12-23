@@ -8,6 +8,8 @@ export interface AnimalPose {
   z: number;
   y: number;
   yaw: number;
+  /** Hoe ver de kop opzij staat, gezien vanaf het lijf. */
+  head?: number;
   /** Negatief als het dier achteruit loopt. */
   speed: number;
   pecks: number;
@@ -35,6 +37,8 @@ export interface Motion {
   peck: number;
   /** 1 op het hoogtepunt van een aanval. */
   attack: number;
+  /** Hoe ver het dier opzij kijkt, in radialen. Positief is naar links. */
+  look: number;
   /** Hoe groot de passen zijn: 0 is stilstaan of springen, 1 is lopen, en bij rennen iets meer dan 1. */
   walking: number;
   /** Afgelegde meters, bij rennen minder omdat de passen dan groter zijn. Loopt terug bij achteruit lopen en kan dus onder nul komen. */
@@ -140,7 +144,7 @@ export const hopPhase = (distance: number, hopsPerMetre: number) => THREE.MathUt
 export abstract class AnimalModel {
   readonly root = new THREE.Group();
   private readonly shadow: THREE.Mesh;
-  private readonly motion: Motion = { air: 0, jump: 0, flying: 0, time: 0, peck: 0, attack: 0, walking: 0, distance: 0, bath: 0, shake: 0 };
+  private readonly motion: Motion = { air: 0, jump: 0, flying: 0, time: 0, peck: 0, attack: 0, look: 0, walking: 0, distance: 0, bath: 0, shake: 0 };
   private bathing = false;
   private shaking = 0;
   private landing = LANDING_TIME;
@@ -175,6 +179,18 @@ export abstract class AnimalModel {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.castShadow = mesh.receiveShadow = true;
     parent.add(mesh);
+  }
+
+  /**
+   * Draait de kop opzij, en het lijf er voor het deel `twist` achteraan. Bij een dier met weinig nek is
+   * dat deel groter. `stand` zijn de poten: die blijven staan.
+   */
+  protected lookAside(look: number, twist: number, head: THREE.Object3D, body: THREE.Object3D, stand?: THREE.Object3D): void {
+    // Eerst opzij en dan pas omlaag, zodat het dier pikt waar het kijkt.
+    head.rotation.order = body.rotation.order = 'YXZ';
+    head.rotation.y = look * (1 - twist);
+    body.rotation.y = look * twist;
+    if (stand) stand.rotation.y = -look * twist;
   }
 
   /** Een draaipunt met een vorm eraan, zoals een poot aan een heup. */
@@ -225,7 +241,6 @@ export abstract class AnimalModel {
     motion.jump += (Number(pose.y - floor > 0.03) - motion.jump) * Math.min(1, dt * 18);
     motion.flying = motion.air > 0 ? 1 : motion.jump;
     this.root.position.set(pose.x, pose.y + motion.air * LANDING_HEIGHT, pose.z);
-    this.root.rotation.y = pose.yaw;
     const sin = Math.sin(pose.yaw);
     const cos = Math.cos(pose.yaw);
     const follow = Math.min(1, dt * 14);
@@ -247,8 +262,12 @@ export abstract class AnimalModel {
     this.lastAttacks = attacks;
     this.attackTime = Math.max(0, this.attackTime - dt);
     motion.attack = Math.sin((this.attackTime / ATTACK_TIME) * Math.PI);
-    this.root.position.x -= sin * motion.attack * LUNGE;
-    this.root.position.z -= cos * motion.attack * LUNGE;
+    // Een aanval gaat waar het dier kijkt: het gooit even zijn hele lijf die kant op.
+    const head = pose.head ?? 0;
+    this.root.rotation.y = pose.yaw + head * motion.attack;
+    motion.look = head * (1 - motion.attack);
+    this.root.position.x -= Math.sin(pose.yaw + head) * motion.attack * LUNGE;
+    this.root.position.z -= Math.cos(pose.yaw + head) * motion.attack * LUNGE;
     this.showMark(pose.angry ?? false);
     this.showLeaf(pose.carries ?? false);
 
@@ -274,7 +293,7 @@ export abstract class AnimalModel {
     if (this.fallTime === 0) this.fallsFrom = Math.max(0, root.position.y - floor);
     this.fallTime = Math.min(FALL_TIME, this.fallTime + dt);
     shadow.visible = false;
-    Object.assign(motion, { air: 0, jump: 0, flying: 0, peck: 0, attack: 0, walking: 0, bath: 0, shake: 0 });
+    Object.assign(motion, { air: 0, jump: 0, flying: 0, peck: 0, attack: 0, look: pose.head ?? 0, walking: 0, bath: 0, shake: 0 });
     this.animate(motion);
     const share = this.fallTime / FALL_TIME;
     // Langzaam omvallen, dan snel, met een klein stuitertje.

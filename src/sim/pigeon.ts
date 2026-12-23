@@ -31,6 +31,11 @@ const GROUND_MARGIN = 0.001;
 
 const ACCELERATION = 12;
 const TURN_SPEED = 11;
+/** Zo ver, in radialen, draait een dier zijn kop hooguit opzij: zestig graden. Daarna draait zijn lijf mee. */
+export const HEAD_LIMIT = 1.05;
+/** Zo draait het lijf bij onder de kop zodra het dier loopt: elke stap dit deel van wat er nog over is, en minstens zoveel radialen. */
+const STRAIGHTEN = 0.4;
+const MIN_STRAIGHTEN = 0.03;
 /** Zoveel sneller dan lopen telt nog als rennen. Ruim genoeg voor de afronding op het netwerk. */
 const COASTING = 0.05;
 
@@ -38,7 +43,7 @@ export interface PigeonInput {
   /** Looprichting in de wereld, niet vanuit de camera. Lengte is hooguit 1. */
   moveX: number;
   moveZ: number;
-  /** Waar de duif heen moet kijken. Hij kan dus ook opzij of achteruit lopen. */
+  /** Waar de duif heen moet kijken. Hij kan dus ook opzij of achteruit lopen. Staat hij stil, dan draait eerst alleen zijn kop. */
   yaw: number;
   peck: boolean;
   jump: boolean;
@@ -51,8 +56,10 @@ export interface PigeonState {
   z: number;
   /** Hoogte van de poten, gemeten vanaf nul en dus met de heuvel erbij. */
   y: number;
-  /** 0 is naar het noorden (-z), positief draait naar links. */
+  /** Richting van het lijf. 0 is naar het noorden (-z), positief draait naar links. */
   yaw: number;
+  /** Hoe ver de kop opzij staat, gezien vanaf het lijf. Positief is naar links. */
+  head: number;
   vx: number;
   vz: number;
   vy: number;
@@ -72,9 +79,32 @@ export interface PigeonState {
 
 export const NO_INPUT: PigeonInput = { moveX: 0, moveZ: 0, yaw: 0, peck: false, jump: false, sprint: false };
 
+/** Waar een dier heen kijkt: de richting van zijn kop. Dit telt voor pikken en aanvallen, niet hoe zijn lijf staat. */
+export const lookOf = ({ yaw, head }: Pick<PigeonState, 'yaw' | 'head'>): number => yaw + head;
+
+/** Invoer van een dier dat niets doet en blijft kijken waar het al keek. */
+export const idle = (state: Pick<PigeonState, 'yaw' | 'head'>): PigeonInput => ({ ...NO_INPUT, yaw: lookOf(state) });
+
+/**
+ * Draait de kop naar `wanted`. Stilstaand blijft het lijf staan tot de kop niet verder kan, en dan draait
+ * het mee. Een dier dat loopt, zet zijn lijf recht onder zijn kop. In de lucht werkt het hetzelfde.
+ */
+function turn({ yaw, head }: PigeonState, wanted: number, moves: boolean): { yaw: number; head: number } {
+  const most = TURN_SPEED * STEP;
+  const reach = head + clamp(wrapAngle(wanted - yaw - head), most);
+  let body = reach - clamp(reach, HEAD_LIMIT);
+  if (moves) {
+    const rest = reach - body;
+    body += clamp(rest, Math.min(most, Math.max(MIN_STRAIGHTEN, Math.abs(rest) * STRAIGHTEN)));
+  }
+  return { yaw: wrapAngle(yaw + body), head: reach - body };
+}
+
+const clamp = (value: number, most: number) => Math.min(most, Math.max(-most, value));
+
 /** Eén stap van een duif. Verandert de oude toestand niet. */
 export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap): PigeonState {
-  let { y, vy, yaw, peckLeft, pecks } = state;
+  let { y, vy, peckLeft, pecks } = state;
   const grounded = vy <= 0 && y <= groundHeight(state.x, state.z, y, map) + GROUND_MARGIN;
 
   peckLeft = Math.max(0, peckLeft - STEP);
@@ -109,9 +139,7 @@ export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap)
   const wantedX = state.x + (state.vx + dvx * portion) * STEP;
   const wantedZ = state.z + (state.vz + dvz * portion) * STEP;
 
-  const maxTurn = TURN_SPEED * STEP;
-  const difference = wrapAngle(input.yaw - yaw);
-  yaw = wrapAngle(yaw + Math.min(maxTurn, Math.max(-maxTurn, difference)));
+  const { yaw, head } = turn(state, input.yaw, moves);
 
   const { x, z } = resolveCollisions(wantedX, wantedZ, PIGEON_RADIUS, map, y, state);
   // Snelheid volgt uit de echte verplaatsing: tegen een muur lopen is stilstaan.
@@ -139,7 +167,7 @@ export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap)
     vy = 0;
   }
 
-  return { x, z, y, yaw, vx, vz, vy, peckLeft, pecks, slowLeft, carries: state.carries, life: state.life, stamina };
+  return { x, z, y, yaw, head, vx, vz, vy, peckLeft, pecks, slowLeft, carries: state.carries, life: state.life, stamina };
 }
 
 export function spawnPigeon(map: GameMap, index: number): PigeonState {
@@ -152,6 +180,7 @@ export function spawnPigeon(map: GameMap, index: number): PigeonState {
     z,
     y: map.terrain(x, z),
     yaw: spawn.yaw,
+    head: 0,
     vx: 0,
     vz: 0,
     vy: 0,

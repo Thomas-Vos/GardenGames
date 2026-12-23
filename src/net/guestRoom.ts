@@ -3,7 +3,7 @@ import type { GameMap } from '../maps/types';
 import { DEFAULT_ANIMAL, type AnimalKind } from '../sim/animals';
 import type { LobbyState } from '../sim/lobby';
 import type { RoundInfo } from '../sim/modes';
-import { stepPigeon, type PigeonInput, type PigeonState } from '../sim/pigeon';
+import { lookOf, stepPigeon, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import type { Stamina } from '../sim/stamina';
 import { PROTOCOL_VERSION, parseHostMessage, type ClientMessage, type HostReason, type PigeonEntry } from './protocol';
 import { PoseBuffer, SILENCE_LIMIT, blendPose, isControlling, toPose, type Channel, type Pose, type Room } from './room';
@@ -67,7 +67,7 @@ export class GuestRoom implements Room {
   }
 
   get heading() {
-    return this.current.yaw;
+    return lookOf(this.current);
   }
 
   get stamina() {

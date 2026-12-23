@@ -20,7 +20,7 @@ const start = (count: number, seed = 5, previous: number | null = null) => new H
 const hidersOf = (round: HideRound, count: number) => players(count).map(({ id }) => id).filter((id) => id !== round.seeker);
 
 function put(body: Body, { x, z, y = 0 }: { x: number; z: number; y?: number }, yaw = 0): void {
-  body.state = { ...body.state, x, z, y, yaw, vx: 0, vz: 0, vy: 0, peckLeft: 0 };
+  body.state = { ...body.state, x, z, y, yaw, head: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0 };
 }
 
 /** Een ronde waarin het zoeken net begint. Elke verstopper zit op een eigen plek. */

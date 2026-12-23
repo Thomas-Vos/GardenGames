@@ -798,8 +798,7 @@ function controlsList(): HTMLElement {
     el('ul', { className: 'controls for-mouse' },
       row(['W', 'A', 'S', 'D'], 'lopen'),
       row(['Shift'], 'rennen'),
-      row(['Muis'], 'sturen'),
-      row(['Rechtermuisknop'], 'rondkijken'),
+      row(['Muis'], 'kijken en sturen'),
       row(['Spatie'], 'springen'),
       row(['Klik', 'E'], 'pikken en gebruiken'),
       row(['Q'], 'andere schouder'),
@@ -808,10 +807,9 @@ function controlsList(): HTMLElement {
     el('ul', { className: 'controls for-touch' },
       row(['Linkerduim'], 'lopen'),
       row(['Verder duwen'], 'rennen'),
-      row(['Rechts vegen'], 'sturen'),
+      row(['Rechts vegen'], 'kijken en sturen'),
       row(['Pik'], 'of tik rechts: pikken en gebruiken'),
       row(['Spring'], 'springen'),
-      row(['Kijk rond'], 'vasthouden en vegen'),
     ),
   );
 }

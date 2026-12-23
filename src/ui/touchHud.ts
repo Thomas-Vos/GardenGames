@@ -9,15 +9,14 @@ export class TouchHud {
   readonly root: HTMLElement;
   private readonly peck = thumbButton('peck', 'Pik');
   private readonly jump = thumbButton('jump', 'Spring');
-  private readonly around = thumbButton('around', 'Kijk rond');
   private readonly knob = el('i');
   private readonly stick = el('div', { className: 'stick', hidden: true }, this.knob);
 
   constructor(openMenu: () => void) {
     this.menu.onclick = openMenu;
-    this.buttons = new Map([['peck', this.peck], ['jump', this.jump], ['around', this.around]]);
+    this.buttons = new Map([['peck', this.peck], ['jump', this.jump]]);
     this.stick.style.setProperty('--radius', `${STICK_RADIUS}px`);
-    this.root = el('div', { className: 'touch-hud' }, this.stick, el('div', { className: 'thumb-buttons' }, this.around, this.jump, this.peck), this.menu);
+    this.root = el('div', { className: 'touch-hud' }, this.stick, el('div', { className: 'thumb-buttons' }, this.jump, this.peck), this.menu);
   }
 
   /** `steers` is onwaar als je dier vanzelf loopt, `watches` is waar als je eruit ligt en meekijkt. */
