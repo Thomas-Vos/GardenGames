@@ -1,4 +1,5 @@
 import type { GameMode } from '../sim/modes';
+import { falcon } from './falcon';
 import { hideHouse } from './hideHouse';
 import { orchard, petrykOrchard } from './orchard';
 import type { GameMap } from './types';
@@ -10,5 +11,5 @@ export const roundMaps = {
   petryk: petrykOrchard,
   hide: hideHouse,
   ffa: yard,
-  tag: yard,
+  tag: falcon,
 } satisfies Record<GameMode, GameMap>;
