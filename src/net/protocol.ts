@@ -9,7 +9,7 @@ import type { RoundBasics, RoundPhase } from '../sim/round';
 import { FULL, type Stamina } from '../sim/stamina';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 19;
+export const PROTOCOL_VERSION = 20;
 
 /** Redenen die de host kan geven om je niet (meer) toe te laten. */
 export const HOST_REASONS = ['version', 'full', 'started', 'host-away', 'host-stopped'] as const;

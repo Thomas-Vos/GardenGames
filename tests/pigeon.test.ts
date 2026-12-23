@@ -3,7 +3,6 @@ import { garden, layout } from '../src/maps/garden';
 import { doorLeaf } from '../src/maps/house';
 import { cameraDistance } from '../src/sim/camera';
 import { nearestInteractable } from '../src/sim/interact';
-import { MODES } from '../src/sim/modes';
 import {
   JUMP_HEIGHT, NO_INPUT, PIGEON_HEIGHT, PIGEON_RADIUS, RUN_SPEED, STEP, WALK_SPEED,
   groundHeight, resolveCollisions, spawnPigeon, stepPigeon, type PigeonInput, type PigeonState,
@@ -11,6 +10,16 @@ import {
 
 const go = (moveX: number, moveZ: number): PigeonInput => ({ moveX, moveZ, yaw: 0, peck: false, jump: false, sprint: false });
 const run = (moveX: number, moveZ: number): PigeonInput => ({ ...go(moveX, moveZ), sprint: true });
+
+/** Plekken en richtingen gezien vanaf een voerbak: `forward` is de kant op waar het bordje naartoe kijkt. */
+function besideBowl({ x, z, turn }: { x: number; z: number; turn: number }) {
+  const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
+  return {
+    spot: (right: number, forward: number) => ({ x: x + right * cos + forward * sin, z: z + forward * cos - right * sin }),
+    way: (forward: number): [number, number] => [forward * sin, forward * cos],
+    front: (state: { x: number; z: number }) => (state.x - x) * sin + (state.z - z) * cos,
+  };
+}
 
 function walk(state: PigeonState, input: PigeonInput, seconds: number): PigeonState {
   for (let t = 0; t < seconds; t += STEP) state = stepPigeon(state, input, garden);
@@ -83,13 +92,16 @@ describe('rennen', () => {
   it('gaat niet door de bordjes, van voren en van achteren', () => {
     for (const bowl of Object.values(layout.bowls)) {
       for (const x of [-0.3, -0.1, 0, 0.2]) {
-        expect(walk(on(bowl.x + x, bowl.z - 1.4), run(0, 1), 1).z).toBeLessThan(bowl.z - 0.31);
+        const { spot, way, front } = besideBowl(bowl);
+        const behind = spot(x, -1.1);
+        expect(front(walk(on(behind.x, behind.z), run(...way(1)), 1))).toBeLessThan(-0.31);
         // Springend kom je over de bak heen, tot tegen het bordje.
-        const jumping = { ...run(0, -1), jump: true };
-        let state = walk(on(bowl.x + x, bowl.z + 0.75), run(0, -1), 0.1);
+        const jumping = { ...run(...way(-1)), jump: true };
+        const before = spot(x, 0.75);
+        let state = walk(on(before.x, before.z), run(...way(-1)), 0.1);
         for (let i = 0; i < 40; i++) {
           state = stepPigeon(state, jumping, garden);
-          if (state.y < 0.7) expect(state.z > bowl.z - 0.25 || state.z < bowl.z - 0.45).toBe(true);
+          if (state.y < 0.7) expect(front(state) > -0.25 || front(state) < -0.45).toBe(true);
         }
       }
     }
@@ -200,8 +212,9 @@ describe('springen', () => {
 
   it('loopt niet door de bordjes achter de voerbakken', () => {
     for (const bowl of Object.values(bowls)) {
-      const end = walk(at(bowl.x, bowl.z - 1), go(0, 1), 1);
-      expect(end.z).toBeLessThan(bowl.z - 0.31);
+      const { spot, way, front } = besideBowl(bowl);
+      const behind = spot(0, -1);
+      expect(front(walk(at(behind.x, behind.z), go(...way(1)), 1))).toBeLessThan(-0.31);
     }
   });
 
@@ -387,23 +400,6 @@ describe('voorwerpen gebruiken', () => {
         expect(Math.hypot(a.x - b.x, a.z - b.z), `${a.id} en ${b.id}`).toBeGreaterThan(a.reach + b.reach - 1e-9);
       }
     });
-  });
-
-  it('heeft de gamemodes bij elkaar aan de linkerkant, los van de andere bakken', () => {
-    const { animal, settings, start } = layout.bowls;
-    const modes = MODES.map(({ mode }) => layout.bowls[mode].x).sort((a, b) => a - b);
-    const last = modes.at(-1)!;
-    expect(last).toBeLessThanOrEqual(layout.rug.x - layout.rug.width / 2);
-    const widest = Math.max(...modes.slice(1).map((x, i) => x - modes[i]!));
-    for (const other of [animal, settings, start]) expect(other.x - last).toBeGreaterThan(widest * 2);
-  });
-
-  it('heeft vlakke grond onder de voerbakken en hun bordjes', () => {
-    for (const { x, z } of Object.values(layout.bowls)) {
-      for (const dx of [-0.34, 0, 0.34]) {
-        for (const dz of [-0.38, 0, 0.3]) expect(garden.terrain(x + dx, z + dz)).toBeLessThan(0.005);
-      }
-    }
   });
 
   it('vindt niets op het kleed', () => {

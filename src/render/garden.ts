@@ -266,7 +266,7 @@ export function buildGarden(): GardenView {
   // --- Voorwerpen uit de map: beeld en botsvorm komen uit dezelfde beschrijving ---
   for (const thing of gardenThings) {
     root.add(buildThing(thing, looks, garden.terrain(thing.x, thing.z)));
-    if (thing.shadow) spot(thing.x, thing.z, ...thing.shadow);
+    if (thing.shadow) spot(thing.x, thing.z, thing.shadow[0] * (thing.size ?? 1), thing.shadow[1] * (thing.size ?? 1));
   }
 
   // Het doek van de hangmat, met dezelfde ronding als de stukken waar je op staat.
@@ -322,9 +322,10 @@ export function buildGarden(): GardenView {
   }
 
   // --- Tekst en schroeven op de bordjes achter de voerbakken ---
-  const bowlText = (at: { x: number; z: number }) => {
+  const bowlText = (at: { x: number; z: number; turn: number; size?: number }) => {
     const text = new TextBoard(384, 224, '#fbf3df', '#3a2a1c');
-    const g = group(at.x, at.z);
+    const g = group(at.x, at.z, at.turn);
+    g.scale.setScalar(at.size ?? 1);
     for (const x of [-0.24, 0.24]) {
       for (const y of [0.355, 0.645]) add(screw, metal, x, y, bowlBoard.front + 0.005, g);
     }
