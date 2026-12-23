@@ -122,8 +122,8 @@ const nameOf = (state: UiState, id: number) => state.lobby.players.find((p) => p
 /** Alles wat als HTML over de tuin heen ligt. */
 export class Ui {
   private readonly dialog = el('dialog', { className: 'panel' });
-  /** Blijft altijd in beeld zolang onbekenden kunnen binnenkomen. Een tik sluit de tuin. */
-  private readonly openBadge = el('button', { type: 'button', className: 'open-badge', hidden: true, onclick: () => this.actions.closeGarden() }, el('b', {}, 'Open voor iedereen'), el('span', {}, 'Sluit'));
+  /** Blijft altijd in beeld zolang onbekenden kunnen binnenkomen. Alleen tekst, want tijdens het spelen heb je geen cursor. Sluiten doe je bij het bord. */
+  private readonly openBadge = el('p', { className: 'open-badge', hidden: true }, 'Open voor iedereen');
   private readonly players = el('ul', { className: 'players' });
   private readonly codeLine = el('p', { className: 'code-line' });
   private readonly ownerLine = el('p', { className: 'note' });

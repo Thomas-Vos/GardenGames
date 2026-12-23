@@ -53,7 +53,7 @@ Linksboven staat ook je kamercode van 5 tekens. Die is van jouw browser en blijf
 Kies **Snel spelen**, op het welkomstscherm of bij het bord. Je vliegt dan naar de open tuin met de meeste spelers. Is er geen, dan gaat jouw eigen tuin open en wacht je daar op iemand. Bij **Open tuinen** kun je er zelf een uitkiezen.
 
 - In een open tuin kun je **onbekenden** tegenkomen, en iedereen op de lijst ziet de naam die je hebt ingevuld. Gebruik dus liever niet je volledige naam.
-- Jouw tuin is dicht, tot je op Snel spelen tikt of bij het bord **Zet mijn tuin open** kiest. Zolang hij open is, staat linksboven **Open voor iedereen**. Tik daarop om hem te sluiten. Wie er al is, mag dan blijven. Na verversen is je tuin ook weer dicht.
+- Jouw tuin is dicht, tot je op Snel spelen tikt of bij het bord **Zet mijn tuin open** kiest. Zolang hij open is, staat linksboven **Open voor iedereen**. Sluiten doe je bij het bord, met **Sluit mijn tuin**. Wie er al is, mag dan blijven. Na verversen is je tuin ook weer dicht.
 - Onbekenden krijgen een aparte, tijdelijke code. Je vaste code krijgen ze niet.
 - Doet iemand vervelend? De host kiest bij het bord **Spelers in je tuin** en dan **Zet eruit**. Tijdens een ronde staat dat in het menu.
 

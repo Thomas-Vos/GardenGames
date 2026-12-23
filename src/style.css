@@ -338,11 +338,8 @@ button.danger:hover:not(:disabled) { background: #ad3e30; }
 
 /* Staat bij je kamercode zolang onbekenden binnen kunnen komen. */
 .open-badge {
-  pointer-events: auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; width: 100%; min-height: 0; margin-top: 6px; padding: 5px 8px;
-  font-size: 0.9em; text-align: left; color: #fff; background: var(--green); border-color: #2b5030; touch-action: manipulation;
+  margin-top: 6px; padding: 3px 10px; font-size: 0.9em; font-weight: bold; text-align: center; color: #fff; background: var(--green); border-radius: 8px;
 }
-.open-badge:hover:not(:disabled) { background: #345e39; }
-.open-badge span { font-weight: normal; text-decoration: underline; }
 
 /* Onderweg naar een andere tuin. */
 .trip { max-width: min(440px, calc(100vw - 32px)); line-height: 1.35; }
