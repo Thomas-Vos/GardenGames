@@ -96,7 +96,7 @@ Je loopt naar een voerbak en pikt erin om hem te gebruiken. De voerbakken staan 
 | **Voerbak Map** (later) | De host kiest de map, zodra er meer dan één is; iedereen ziet de keuze op de bak |
 | **Voerbak Uiterlijk** (later) | Kleur of hoedje voor je dier, alleen zichtbaar in de lobby, want in het spel zou het je verraden |
 
-`Esc` opent dezelfde opties als gewoon menu. Op een telefoon doet de knop **Menu** dat.
+`Esc` opent een klein menu met alleen wat niet in de tuin staat: verder spelen, stoppen of terug naar je eigen tuin, de besturing en de versie. Op een telefoon doet de knop **Menu** dat, en daar staat ook **Volledig scherm**. Tijdens een ronde kun je niet bij de voerbakken, dus dan staat **Instellingen** er ook in.
 
 ## Gamemodes
 

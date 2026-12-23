@@ -42,7 +42,7 @@ Spreek af wie de **host** is. De anderen komen naar zijn of haar tuin. Je kunt m
 **Ga je op bezoek?**
 
 1. Open het spel en vul je naam in.
-2. Loop naar het bordje aan de schutting en druk op **E** (of tik op **Pik**). Of open het menu en kies **Kamercode**.
+2. Loop naar het bordje aan de schutting en druk op **E** (of tik op **Pik**).
 3. Vul de code van de host in en kies **Vlieg erheen**.
 
 Je kunt alleen samen spelen als iedereen dezelfde versie heeft. Ververs de pagina dus even voordat je begint.

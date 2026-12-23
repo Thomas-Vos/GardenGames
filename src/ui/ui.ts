@@ -6,7 +6,7 @@ import type { FighterInfo, FreeForAllInfo } from '../sim/freeForAll';
 import type { HideInfo } from '../sim/hide';
 import type { ImpostorInfo } from '../sim/impostor';
 import { MAX_NAME_LENGTH, shouldRush, type LobbyState } from '../sim/lobby';
-import { MODES, isGameMode, modeName, type GameMode, type RoundInfo } from '../sim/modes';
+import { isGameMode, modeName, type GameMode, type RoundInfo } from '../sim/modes';
 import type { PetrykInfo } from '../sim/petryk';
 import { SENSITIVITY, type Settings } from '../settings';
 import { CODE_LENGTH } from '../net/code';
@@ -22,7 +22,7 @@ import type { Stamina } from '../sim/stamina';
 import { pageVersion } from '../version';
 import { TouchHud, keepAboveKeyboard, resetZoom } from './touchHud';
 
-export type PanelId = 'welcome' | 'menu' | 'sign' | 'mode' | 'rules' | 'animal' | 'settings' | 'home' | 'over';
+export type PanelId = 'welcome' | 'menu' | 'sign' | 'rules' | 'animal' | 'settings' | 'home' | 'over';
 
 export interface UiState {
   lobby: LobbyState;
@@ -39,9 +39,7 @@ export interface UiActions {
   /** Geeft een foutmelding terug, of null als het gelukt is. */
   join(code: string): Promise<string | null>;
   leaveGarden(): void;
-  toggleReady(): void;
   backToGarden(): void;
-  chooseMode(mode: GameMode): void;
   changeSettings(change: Partial<Settings>): void;
   /** Bewegende plaatjes van alle dieren. */
   animalPortraits(): AnimalPortraits;
@@ -302,7 +300,6 @@ export class Ui {
       case 'welcome': return this.welcomePanel();
       case 'menu': return this.menuPanel();
       case 'sign': return this.signPanel();
-      case 'mode': return this.modePanel();
       case 'animal': return this.animalPanel();
       case 'settings': return this.settingsPanel();
       case 'home': return this.homePanel();
@@ -344,12 +341,11 @@ export class Ui {
   }
 
   private menuPanel(): Panel {
-    const ready = el('button', { type: 'button', onclick: () => this.actions.toggleReady() });
     const leave = el('button', { type: 'button', onclick: () => this.actions.leaveGarden() }, 'Terug naar mijn eigen tuin');
     const stop = el('button', { type: 'button', onclick: () => { this.close(); this.actions.backToGarden(); } }, 'Stop de ronde voor iedereen');
-    const lobbyOnly = [['Kamercode', 'sign'], ['Gamemode', 'mode'], ['Dier', 'animal']] as const;
-    const go = (text: string, id: Exclude<PanelId, 'rules'>) => el('button', { type: 'button', onclick: () => this.open(id) }, text);
-    const lobbyButtons = lobbyOnly.map(([text, id]) => go(text, id));
+    // In de tuin staat hier een voerbak voor, maar tijdens een ronde kun je daar niet bij.
+    const settings = el('button', { type: 'button', onclick: () => this.open('settings') }, 'Instellingen');
+    const where = el('p', { className: 'note' }, 'Kamercode, gamemode, dier, instellingen en Start vind je bij het bord en de voerbakken in de tuin.');
     const { screen } = this;
     const fullScreen = el('button', {
       type: 'button', className: 'for-touch', hidden: !screen.isPossible && !screen.needsHomeScreen,
@@ -364,19 +360,17 @@ export class Ui {
     resume.dataset.focus = '';
     const element = el('div', { className: 'menu' },
       el('h2', {}, 'Menu'),
-      resume, ready,
-      ...lobbyButtons, go('Instellingen', 'settings'),
-      stop, leave, fullScreen, controlsList(),
+      resume, settings, stop, leave, fullScreen, where, controlsList(),
       el('p', { className: 'note' }, `Garden Games ${version.text}${version.commit && `, commit ${version.commit}`}`),
     );
     return {
       element,
       update: (state) => {
-        setText(ready, selfOf(state)?.ready ? 'Toch niet klaar' : 'Ik ben klaar');
         leave.hidden = state.isHost;
         stop.hidden = !state.isHost || !state.round;
         setText(stop, state.lobby.players.length === 1 ? 'Terug naar de tuin' : 'Stop de ronde voor iedereen');
-        for (const button of [ready, ...lobbyButtons]) button.hidden = state.round !== null;
+        settings.hidden = !state.round;
+        where.hidden = state.round !== null;
       },
     };
   }
@@ -474,40 +468,6 @@ export class Ui {
         setText(status, state.isHost
           ? statusText[state.status]
           : `Geef deze code aan je vrienden. Zij landen dan ook in de tuin van ${host}.`);
-      },
-    };
-  }
-
-  private modePanel(): Panel {
-    const close = this.closeButton('Sluiten');
-    const inputs = new Map(MODES.map(({ mode }) => [mode, el('input', {
-      type: 'radio', name: 'mode', value: mode, onchange: () => this.actions.chooseMode(mode),
-    })]));
-    const choices = el('div', { className: 'choices' }, ...MODES.map(({ mode, name }) => el('label', {}, inputs.get(mode)!, name)));
-    choices.setAttribute('role', 'radiogroup');
-    choices.setAttribute('aria-label', 'Gamemode');
-    (this.state.isHost ? inputs.get(this.state.lobby.mode)! : close).dataset.focus = '';
-    const who = el('p', { className: 'note' });
-    const title = el('h3');
-    const list = el('ul', { className: 'rules' });
-    let shown: GameMode | null = null;
-    return {
-      element: el('div', {},
-        el('h2', {}, 'Gamemode'), who, choices, title, list,
-        el('p', { className: 'note' }, 'Deathmatch komt later.'),
-        close,
-      ),
-      update: (state) => {
-        const { mode } = state.lobby;
-        for (const [option, input] of inputs) {
-          input.checked = option === mode;
-          input.disabled = !state.isHost || state.round !== null;
-        }
-        setText(who, state.isHost ? 'Jij kiest voor iedereen. Na een wijziging moet iedereen opnieuw klaar zijn.' : `${hostOf(state)?.name ?? 'De host'} kiest de gamemode.`);
-        if (mode === shown) return;
-        shown = mode;
-        setText(title, modeName(mode));
-        list.replaceChildren(...rules[mode].map((rule) => el('li', {}, rule)));
       },
     };
   }

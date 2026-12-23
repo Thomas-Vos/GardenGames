@@ -72,9 +72,7 @@ export class Game {
     this.ui = new Ui(uiRoot, this.uiState(), {
       join: (code) => this.join(code),
       leaveGarden: () => this.goHome(),
-      toggleReady: () => this.toggleReady(),
       backToGarden: () => this.room.backToGarden(),
-      chooseMode: (mode) => this.chooseMode(mode),
       changeSettings: (change) => this.changeSettings(change),
       animalPortraits: () => {
         // Alle stemmen alvast klaarzetten, dan hoor je een dier meteen als je het aanklikt.
@@ -447,13 +445,9 @@ export class Game {
     this.watching = alive.find((id) => id > (this.watching ?? -1)) ?? alive[0] ?? null;
   }
 
-  private chooseMode(mode: GameMode): void {
-    this.room.setMode(mode);
-  }
-
   /** De voerbak van een gamemode: de host kiest die meteen. Een gast, of wie hem al koos, ziet de regels. */
   private useModeBowl(mode: GameMode): void {
-    if (this.room instanceof HostRoom && this.room.lobby.mode !== mode) this.chooseMode(mode);
+    if (this.room instanceof HostRoom && this.room.lobby.mode !== mode) this.room.setMode(mode);
     else this.ui.showRules(mode);
   }
 
