@@ -170,6 +170,24 @@ kbd {
 .tag-shout strong { font-size: clamp(36px, 7vw, 84px); line-height: 1.05; color: #ff8f7d; -webkit-text-stroke: 12px var(--ink); paint-order: stroke fill; }
 .tag-shout span { padding: 6px 14px; font-weight: bold; color: var(--paper); background: rgb(46 34 24 / 0.85); border-radius: var(--round); }
 
+/* --- Emotes: een rond menu met vijf taartpunten --- */
+.emotes { position: absolute; top: 50%; left: 50%; width: min(360px, 62vw, 66vh); aspect-ratio: 1; transform: translate(-50%, -50%); }
+.emotes svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 6px 0 rgb(46 34 24 / 0.3)); }
+.emote-part { pointer-events: auto; cursor: pointer; outline: none; touch-action: none; }
+.emote-slice { fill: var(--paper); fill-opacity: 0.94; stroke: var(--wood); stroke-width: 2.4; stroke-linejoin: round; }
+.emote-icon { fill: none; stroke: var(--wood); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.emote-part text { fill: var(--ink); text-anchor: middle; font-weight: bold; }
+.emote-name { font-size: 10.5px; }
+.emote-number { font-size: 9px; fill: var(--ink-soft) !important; }
+/* Dezelfde groene kleur als elke andere hoofdkeuze. */
+.emote-part.chosen .emote-slice { fill: var(--green); fill-opacity: 1; }
+.emote-part.chosen text { fill: #fff !important; }
+.emote-part.chosen .emote-icon { stroke: #fff; }
+.emote-part:focus-visible .emote-slice { stroke: var(--blue); stroke-width: 4; }
+.spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* Zolang je kiest, is er even geen andere aanwijzing in de weg. */
+.choosing :is(.prompt, .hint) { display: none; }
+
 /* --- Touchscherm --- */
 html:not(.touch) :is(.for-touch, .touch-hud), .touch .for-mouse { display: none !important; }
 .touch { --top: env(safe-area-inset-top); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
@@ -212,6 +230,7 @@ html:not(.touch) :is(.for-touch, .touch-hud), .touch .for-mouse { display: none 
 .touch .thumb:active:not(:disabled) { background: #ffd84a; }
 .thumb.peck { right: 0; bottom: 0; width: 96px; height: 96px; font-size: 20px; }
 .thumb.jump { right: 104px; bottom: 6px; width: 76px; height: 76px; }
+.thumb.emote { right: 14px; bottom: 106px; width: 68px; height: 68px; font-size: 15px; }
 
 .touch .corner { top: var(--edge); left: var(--edge); min-width: 0; max-width: min(230px, 44vw); padding: 6px 10px; font-size: 14px; }
 /* Met veel spelers past de lijst anders niet boven de balk van een ronde. */
@@ -232,6 +251,7 @@ html:not(.touch) :is(.for-touch, .touch-hud), .touch .for-mouse { display: none 
 .touch .rush span { font-size: 14px; }
 @media (orientation: portrait) {
   .touch .corner { max-width: min(230px, calc(100vw - 110px)); }
+  .touch .emotes { width: min(320px, 84vw); }
   .touch .prompt { bottom: 208px; max-width: calc(100vw - 2 * var(--edge)); }
   .touch .stamina { bottom: 208px; width: min(300px, 60vw); }
   .touch .slow { bottom: 270px; }
@@ -253,6 +273,8 @@ html:not(.touch) :is(.for-touch, .touch-hud), .touch .for-mouse { display: none 
   .touch .tag:not([hidden]) ~ .toasts { top: calc(var(--edge) + 90px); }
   /* De grote tekst staat hier op de plek van de meldingen, en is even belangrijker. */
   .touch .tag-shout:not([hidden]) ~ .toasts { visibility: hidden; }
+  /* Boven het balkje voor rennen. */
+  .touch .emotes { top: 44%; width: min(300px, 76vh); }
   /* Weinig hoogte: bij Free for All komt de pijl in plaats van het aantal vechters. */
   .touch .fight:has(.call:not([hidden])) .count { display: none; }
   .touch .fight:not([hidden]) ~ .toasts { top: calc(var(--edge) + 86px); }

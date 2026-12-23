@@ -2,6 +2,7 @@ import type { NetworkStatus } from '../net/network';
 import type { InteractableId } from '../maps/types';
 import type { AnimalPortraits } from '../render/portraits';
 import { ANIMALS, animalName, type AnimalKind } from '../sim/animals';
+import type { Emote } from '../sim/emotes';
 import type { FighterInfo, FreeForAllInfo } from '../sim/freeForAll';
 import type { HideInfo } from '../sim/hide';
 import type { ImpostorInfo } from '../sim/impostor';
@@ -18,6 +19,7 @@ import type { Trip } from '../net/travel';
 import { isBlind, isControlling, isSpectator, isWaiting } from '../net/room';
 import { confirmButton, copyButton } from './buttons';
 import { el, setText } from './dom';
+import { EmoteWheel } from './emoteWheel';
 import { FreeForAllHud, fighterName, heartsText } from './freeForAllHud';
 import type { FullScreen } from './fullScreen';
 import { HideHud } from './hideHud';
@@ -82,6 +84,7 @@ export interface UiActions {
   animalPortraits(): AnimalPortraits;
   /** Laat horen hoe een dier klinkt. */
   hearAnimal(kind: AnimalKind): void;
+  playEmote(emote: Emote): void;
   panelChanged(open: boolean): void;
 }
 
@@ -154,14 +157,16 @@ export class Ui {
   private readonly ffa = new FreeForAllHud();
   private readonly tag = new TagHud();
   readonly touch = new TouchHud(() => this.open('menu'));
+  readonly emotes: EmoteWheel;
   private usesTouch = false;
   private readonly labels = new Map<string, HTMLElement>();
   private readonly labelLayer = el('div', { className: 'labels' });
   private current: { id: PanelId; panel: Panel } | null = null;
   private state: UiState;
 
-  constructor(root: HTMLElement, state: UiState, private readonly actions: UiActions, private readonly screen: FullScreen) {
+  constructor(private readonly root: HTMLElement, state: UiState, private readonly actions: UiActions, private readonly screen: FullScreen) {
     this.state = state;
+    this.emotes = new EmoteWheel((emote) => actions.playEmote(emote), () => root.classList.remove('choosing'));
     this.countdown.setAttribute('role', 'timer');
     this.toasts.setAttribute('role', 'status');
     this.rush.setAttribute('role', 'status');
@@ -172,7 +177,7 @@ export class Ui {
     root.append(
       this.labelLayer,
       el('section', { className: 'corner' }, this.codeLine, this.ownerLine, this.openBadge, this.players, this.status),
-      this.prompt, this.hint, this.stamina.root, this.spectator, this.slow, this.petryk.root, this.hide.root, this.ffa.root, this.tag.root, this.tag.shout, this.trip, this.rush, this.countdown, this.shed, this.touch.root, this.toasts, this.dialog,
+      this.prompt, this.hint, this.stamina.root, this.spectator, this.slow, this.petryk.root, this.hide.root, this.ffa.root, this.tag.root, this.tag.shout, this.trip, this.rush, this.countdown, this.shed, this.touch.root, this.emotes.root, this.toasts, this.dialog,
     );
     this.dialog.addEventListener('cancel', (event) => {
       event.preventDefault();
@@ -213,7 +218,14 @@ export class Ui {
     this.show('rules', this.rulesPanel(mode));
   }
 
+  /** Het ronde menu met emotes, met de naam die bij je dier past. */
+  openEmotes(kind: AnimalKind): void {
+    this.root.classList.add('choosing');
+    this.emotes.open(kind);
+  }
+
   private show(id: PanelId, panel: Panel): void {
+    this.emotes.close();
     this.current?.panel.closed?.();
     this.current = { id, panel };
     this.dialog.replaceChildren(panel.element);
@@ -942,6 +954,7 @@ function controlsList(): HTMLElement {
       row(['Spatie'], 'springen'),
       row(['Klik', 'E'], 'pikken en gebruiken'),
       row(['Q'], 'andere schouder'),
+      row(['F'], 'emote kiezen'),
       row(['Esc'], 'menu'),
     ),
     el('ul', { className: 'controls for-touch' },
@@ -950,6 +963,7 @@ function controlsList(): HTMLElement {
       row(['Rechts vegen'], 'kijken en sturen'),
       row(['Pik'], 'of tik rechts: pikken en gebruiken'),
       row(['Spring'], 'springen'),
+      row(['Emote'], 'emote kiezen'),
     ),
   );
 }

@@ -124,7 +124,8 @@ export class HedgehogModel extends AnimalModel {
     return { parent: this.head, at: [0, -0.02, -0.088] as const };
   }
 
-  protected animate({ air, jump, peck, attack, look, walking, distance }: Readonly<Motion>): void {
+  protected animate(motion: Readonly<Motion>): void {
+    const { air, jump, peck, attack, look, walking, distance, trick, trickTime } = motion;
     // Snelle kleine pasjes, met een waggelend lijf.
     const stride = distance * 15;
     const swing = Math.sin(stride) * walking;
@@ -137,6 +138,13 @@ export class HedgehogModel extends AnimalModel {
     this.body.position.y += attack * 0.07;
     this.head.rotation.x = -peck * 0.6 + Math.sin(stride * 0.5) * 0.06 * walking;
     this.head.position.z = NECK.z - peck * 0.018;
+    // Zijn emote: neus omhoog, en met korte rukjes snuffelen.
+    const sniff = Math.max(0, Math.sin(trickTime * 5)) * Math.sin(trickTime * 32) * trick;
+    this.head.rotation.x += trick * 0.95 + sniff * 0.12;
+    this.head.position.z -= sniff * 0.006;
+    this.body.rotation.x += trick * 0.2;
+    this.stand.rotation.x = -trick * 0.2;
     this.lookAside(look, TWIST, this.head, this.body, this.stand);
+    this.sway(motion, 0.03, 0.5, this.head, this.body, this.stand);
   }
 }

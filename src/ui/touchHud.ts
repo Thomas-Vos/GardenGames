@@ -9,20 +9,21 @@ export class TouchHud {
   readonly root: HTMLElement;
   private readonly peck = thumbButton('peck', 'Pik');
   private readonly jump = thumbButton('jump', 'Spring');
+  private readonly emote = thumbButton('emote', 'Emote');
   private readonly knob = el('i');
   private readonly stick = el('div', { className: 'stick', hidden: true }, this.knob);
 
   constructor(openMenu: () => void) {
     this.menu.onclick = openMenu;
-    this.buttons = new Map([['peck', this.peck], ['jump', this.jump]]);
+    this.buttons = new Map([['peck', this.peck], ['jump', this.jump], ['emote', this.emote]]);
     this.stick.style.setProperty('--radius', `${STICK_RADIUS}px`);
-    this.root = el('div', { className: 'touch-hud' }, this.stick, el('div', { className: 'thumb-buttons' }, this.jump, this.peck), this.menu);
+    this.root = el('div', { className: 'touch-hud' }, this.stick, el('div', { className: 'thumb-buttons' }, this.jump, this.peck, this.emote), this.menu);
   }
 
   /** `steers` is onwaar als je dier vanzelf loopt, `watches` is waar als je eruit ligt en meekijkt. */
   update(steers: boolean, watches: boolean): void {
     this.root.classList.toggle('waiting', !steers);
-    this.jump.hidden = watches;
+    this.jump.hidden = this.emote.hidden = watches;
     setText(this.peck, watches ? 'Volgend dier' : 'Pik');
   }
 

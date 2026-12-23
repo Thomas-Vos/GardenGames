@@ -1,4 +1,5 @@
 import { DEFAULT_ANIMAL, type AnimalKind } from '../sim/animals';
+import type { Emote } from '../sim/emotes';
 import type { GameMap } from '../maps/types';
 import type { LobbyState } from '../sim/lobby';
 import type { GameMode, RoundInfo } from '../sim/modes';
@@ -34,6 +35,9 @@ export interface Pose extends Condition {
   carries: boolean;
   /** Een ander getal dan net: dit dier viel om en staat nu op een startplek. */
   life: number;
+  /** Aantal emotes tot nu toe, en de emote die nu bezig is of 0. */
+  emotes: number;
+  emote: Emote | 0;
 }
 
 /** De tuin waar je nu in staat: die van jezelf of die van een ander. */
@@ -105,12 +109,12 @@ export function kindOf({ round, lobby }: Pick<Room, 'round' | 'lobby'>, id: numb
 }
 
 export function toPose(id: number, state: Omit<PigeonState, 'stamina'>, { attacks, angry, dead }: Condition = FINE): Pose {
-  const { x, y, z, yaw, head, vx, vz, pecks, slowLeft, life, carries } = state;
+  const { x, y, z, yaw, head, vx, vz, pecks, slowLeft, life, carries, emotes, emote } = state;
   const speed = Math.hypot(vx, vz);
   // De kop telt: wie net begint te lopen, staat met zijn lijf nog scheef maar gaat al vooruit.
   const look = lookOf(state);
   const forward = -Math.sin(look) * vx - Math.cos(look) * vz;
-  return { id, x, y, z, yaw, head, speed: forward < -0.3 * speed ? -speed : speed, pecks, slow: slowLeft > 0, life, carries, attacks, angry, dead };
+  return { id, x, y, z, yaw, head, speed: forward < -0.3 * speed ? -speed : speed, pecks, slow: slowLeft > 0, life, carries, attacks, angry, dead, emotes, emote: dead ? 0 : emote };
 }
 
 export function blendPose(from: Pose, to: Pose, t: number): Pose {
@@ -132,6 +136,8 @@ export function blendPose(from: Pose, to: Pose, t: number): Pose {
     attacks: from.attacks,
     angry: from.angry,
     dead: from.dead,
+    emotes: from.emotes,
+    emote: from.emote,
   };
 }
 

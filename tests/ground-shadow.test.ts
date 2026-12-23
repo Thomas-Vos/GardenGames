@@ -99,6 +99,14 @@ describe('de schaduw onder een dier', () => {
     }
   });
 
+  it('maakt het beeld nergens doorzichtig, anders schijnt de blauwe pagina erdoorheen', () => {
+    const { blending, blendSrc, blendDst, blendSrcAlpha, blendDstAlpha } = groundShadowMaterial(0.45);
+    expect(blending).toBe(THREE.CustomBlending);
+    expect([blendSrc, blendDst]).toEqual([THREE.SrcAlphaFactor, THREE.OneMinusSrcAlphaFactor]);
+    // Zonder eigen waarde neemt Three.js voor de dekking dezelfde als voor de kleur.
+    expect([blendSrcAlpha ?? blendSrc, blendDstAlpha ?? blendDst]).toEqual([THREE.OneFactor, THREE.OneMinusSrcAlphaFactor]);
+  });
+
   it('past de diepte echt aan in de shader van deze versie van Three.js', () => {
     const shader = { vertexShader: THREE.ShaderLib.basic.vertexShader };
     groundShadowMaterial(1).onBeforeCompile(shader as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);

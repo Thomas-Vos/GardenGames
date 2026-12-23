@@ -11,7 +11,15 @@ Een online 3D-spel in de browser, geïnspireerd op Pigeon Agents. Je bent een ge
 - **Wapens craften:** komt later.
 
 ## De wereld
-De eerste map is een achtertuin met een deel van het huis. Later komen er meer maps bij. Het spel is daarom universeel opgezet: elke gamemode werkt op elke map, en een nieuwe map kan erbij zonder de spelregels aan te passen.
+De tuinen heten:
+
+| Naam | Wat het is |
+|---|---|
+| **Lobbytuin** | De achtertuin waar je binnenkomt; bij Hide & seek is ook het huis open |
+| **Boomgaard** | De grootste tuin, met rode schuur en appelbomen |
+| **Schuurtjestuin** | De nieuwste tuin, met schuurtjes en sluipweggetjes |
+
+De eerste map is de lobbytuin: een achtertuin met een deel van het huis. Later komen er meer maps bij. Het spel is daarom universeel opgezet: elke gamemode werkt op elke map, en een nieuwe map kan erbij zonder de spelregels aan te passen.
 
 Je ziet alles vanaf duifhoogte: een tuinstoel is enorm en een schutting is een muur. De camera kijkt net scheef over de schouder van je dier; je kiest zelf of dat de linker- of rechterschouder is.
 
@@ -158,6 +166,22 @@ Een bord heeft houten palen, een gekleurde rand en een plaat van perkament. Alle
 | **Voerbak Uiterlijk** (later) | Kleur of hoedje voor je dier, alleen zichtbaar in de lobby, want in het spel zou het je verraden |
 
 `Esc` opent een klein menu met alleen wat niet in de tuin staat: verder spelen, stoppen of terug naar je eigen tuin, de besturing en de versie. Op een telefoon doet de knop **Menu** dat, en daar staat ook **Volledig scherm**. Tijdens een ronde kun je niet bij de voerbakken, dus dan staat **Instellingen** er ook in.
+
+## Emotes
+Met een emote laat je zien wat je vindt, zonder chat. Met `F` opent een rond menu met vijf even grote taartpunten; op een telefoon doet de knop **Emote** dat.
+
+| Punt | Emote |
+|---|---|
+| 1 | Drie keer schudden met de kop |
+| 2 | Dansen, een paar seconden lang |
+| 3 | Iets wat bij het dier past: duiven, kippen en de haan fladderen, konijnen wiebelen met hun oren, een kikker steekt zijn tong uit en een egel snuffelt met zijn neus omhoog |
+| 4 | Een rondje draaien |
+| 5 | Het menu sluiten |
+
+- **Kiezen:** er is in het spel geen cursor. Je beweegt de muis een kant op, de punt aan die kant licht op, en met klikken of nog een keer `F` kies je hem. De toetsen 1 tot en met 5 werken ook, en `Esc` sluit alleen dit menu. Op een telefoon tik je een punt aan. Ondertussen kun je gewoon lopen, maar niet pikken, en de camera staat stil.
+- **Alleen beeld:** een emote verandert niets aan snelheid, botsen, stamina of spelregels. Bij het rondje draait alleen het dier, niet waar je kijkt.
+- **Wanneer:** in de lobbytuin en in elke gamemode, zolang je zelf je dier bestuurt en stilstaat op de grond. Hij stopt meteen als je loopt, springt, pikt, geraakt wordt of omvalt. Een emote gaat voor het zandbad en het graven.
+- **Samen:** iedereen ziet elkaars emotes. AI-dieren doen ze niet, dus bij Impostor Finder verraad je jezelf ermee.
 
 ## Gamemodes
 

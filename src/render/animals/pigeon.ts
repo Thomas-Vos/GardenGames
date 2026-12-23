@@ -140,22 +140,32 @@ export class PigeonModel extends AnimalModel {
     return { parent: this.head, at: [0, 0.104, -0.108] as const };
   }
 
-  protected animate({ air, jump, flying, time, peck, look, walking, distance }: Readonly<Motion>): void {
+  protected animate(motion: Readonly<Motion>): void {
+    const { air, jump, flying, time, peck, look, walking, distance, dance, beat, trick, trickTime } = motion;
     const stride = distance * 11;
     const swing = Math.sin(stride) * walking;
     this.legs[0]!.rotation.x = flying * 0.9 + swing * 0.65;
     this.legs[1]!.rotation.x = flying * 0.9 - swing * 0.65;
 
     this.body.position.y = 0.19 + Math.abs(Math.cos(stride)) * 0.008 * walking;
-    this.body.rotation.x = -peck * 0.75 + air * 0.35 + jump * 0.18;
+    this.body.rotation.x = -peck * 0.75 + air * 0.35 + jump * 0.18 + trick * 0.22;
+    this.body.rotation.z = 0;
     // Een duif houdt zijn kop stil en trekt hem daarna met een schokje bij.
     this.head.position.z = -0.1 - Math.sin(stride * 2) * walking * 0.018;
     this.head.rotation.x = -peck * 1.15 - air * 0.2;
 
     this.lookAside(look, TWIST + (PECK_TWIST - TWIST) * peck, this.head, this.body);
 
-    const flap = flying * (1.25 + Math.sin(time * 42) * 0.75);
+    this.sway(motion, -0.02, 1, this.head, this.body);
+    // Om de beurt een poot optillen.
+    const step = Math.sin(beat * Math.PI) * dance * 0.8;
+    this.legs[0]!.rotation.x += Math.max(0, step);
+    this.legs[1]!.rotation.x += Math.max(0, -step);
+
+    const flap = flying * (1.25 + Math.sin(time * 42) * 0.75) + (1 - flying) * (trick * (1.35 + Math.sin(trickTime * 26) * 0.75) + dance * (0.45 + Math.sin(beat * Math.PI * 2) * 0.35));
     this.wings[0]!.rotation.z = -flap;
     this.wings[1]!.rotation.z = flap;
+    // Uitgeslagen vleugels zijn langer dan gevouwen vleugels, anders zie je het fladderen bijna niet.
+    for (const wing of this.wings) wing.scale.y = 1 + trick * 1.1 + dance * 0.5;
   }
 }

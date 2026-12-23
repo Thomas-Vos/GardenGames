@@ -19,6 +19,8 @@ export function groundShadowMaterial(opacity: number): THREE.MeshBasicMaterial {
     depthWrite: false,
     // Mengt met wat er al staat, maar wordt niet als doorzichtig gesorteerd: dan kwam hij na de dieren.
     blending: THREE.CustomBlending,
+    // Het beeld zelf blijft dicht. Anders schijnt de lichtblauwe pagina achter het spel door de schaduw.
+    blendSrcAlpha: THREE.OneFactor,
   });
   // Elk punt schuift over de kijklijn omhoog. In beeld blijft het op zijn plek, alleen de diepte verandert.
   material.onBeforeCompile = (shader) => {

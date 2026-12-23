@@ -62,7 +62,7 @@ export interface PetrykPlayer {
 const seconds = (time: number) => Math.max(0, Math.ceil(time - 1e-6));
 
 const carrying = (state: PigeonState, carries: boolean): PigeonState =>
-  ({ ...state, carries, stamina: withRunTime(state.stamina, carries ? CARRY_RUN_TIME : RUN_TIME) });
+  ({ ...state, carries, emote: 0, stamina: withRunTime(state.stamina, carries ? CARRY_RUN_TIME : RUN_TIME) });
 
 /** De regels van Petryk: houd het slablaadje zo lang mogelijk vast. Alleen de host gebruikt dit. */
 export class PetrykRound extends Round {

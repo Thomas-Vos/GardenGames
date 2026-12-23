@@ -8,6 +8,7 @@ import { orchard } from '../src/maps/orchard';
 import type { GameMap } from '../src/maps/types';
 import { HostRoom } from '../src/net/hostRoom';
 import { PROTOCOL_VERSION } from '../src/net/protocol';
+import { NO_EMOTE } from '../src/sim/emotes';
 import { kindOf, toPose, type Channel } from '../src/net/room';
 import { ANIMALS, type AnimalKind } from '../src/sim/animals';
 import { Bot } from '../src/sim/bot';
@@ -126,7 +127,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const stateAt = (x: number, z: number): PigeonState => ({ x, z, y: orchard.terrain(x, z), yaw: 0, head: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0, stamina: null });
+const stateAt = (x: number, z: number): PigeonState => ({ x, z, y: orchard.terrain(x, z), yaw: 0, head: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0, stamina: null, ...NO_EMOTE });
 const SELF = 7;
 const earAt = (x: number, z: number, reach = 4.5): Ear => {
   const body = { x, y: orchard.terrain(x, z), z };
