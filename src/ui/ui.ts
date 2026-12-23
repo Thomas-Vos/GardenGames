@@ -13,15 +13,16 @@ import { CODE_LENGTH } from '../net/code';
 import { isBlind, isControlling } from '../net/room';
 import { el, setText } from './dom';
 import { FreeForAllHud, fighterName, heartsText } from './freeForAllHud';
+import type { FullScreen } from './fullScreen';
 import { HideHud } from './hideHud';
 import { PetrykHud, ranking, type Directions } from './petrykHud';
 import { rules } from './rules';
 import { StaminaBar } from './staminaBar';
 import type { Stamina } from '../sim/stamina';
 import { pageVersion } from '../version';
-import { TouchHud, canFillScreen, keepAboveKeyboard, resetZoom, toggleFullScreen } from './touchHud';
+import { TouchHud, keepAboveKeyboard, resetZoom } from './touchHud';
 
-export type PanelId = 'welcome' | 'menu' | 'sign' | 'mode' | 'rules' | 'animal' | 'settings' | 'over';
+export type PanelId = 'welcome' | 'menu' | 'sign' | 'mode' | 'rules' | 'animal' | 'settings' | 'home' | 'over';
 
 export interface UiState {
   lobby: LobbyState;
@@ -114,7 +115,7 @@ export class Ui {
   private current: { id: PanelId; panel: Panel } | null = null;
   private state: UiState;
 
-  constructor(root: HTMLElement, state: UiState, private readonly actions: UiActions) {
+  constructor(root: HTMLElement, state: UiState, private readonly actions: UiActions, private readonly screen: FullScreen) {
     this.state = state;
     this.countdown.setAttribute('role', 'timer');
     this.toasts.setAttribute('role', 'status');
@@ -133,6 +134,12 @@ export class Ui {
     // Met de terugknop van een telefoon gaat een menu ook dicht als dat nog niet mag.
     this.dialog.addEventListener('close', () => {
       if (this.current && !this.dialog.open) this.dialog.showModal();
+    });
+    // Volledig scherm legt de pagina over een venster heen dat al open was.
+    document.addEventListener('fullscreenchange', () => {
+      if (!this.dialog.open) return;
+      this.dialog.close();
+      this.dialog.showModal();
     });
     // Toetsen in een menu mogen de duif niet besturen.
     keepAboveKeyboard(this.dialog);
@@ -298,6 +305,7 @@ export class Ui {
       case 'mode': return this.modePanel();
       case 'animal': return this.animalPanel();
       case 'settings': return this.settingsPanel();
+      case 'home': return this.homePanel();
       case 'over': return this.overPanel();
     }
   }
@@ -342,8 +350,16 @@ export class Ui {
     const lobbyOnly = [['Kamercode', 'sign'], ['Gamemode', 'mode'], ['Dier', 'animal']] as const;
     const go = (text: string, id: Exclude<PanelId, 'rules'>) => el('button', { type: 'button', onclick: () => this.open(id) }, text);
     const lobbyButtons = lobbyOnly.map(([text, id]) => go(text, id));
-    const fullScreen = el('button', { type: 'button', className: 'for-touch', hidden: !canFillScreen(), onclick: () => { this.close(); void toggleFullScreen(); } },
-      document.fullscreenElement ? 'Volledig scherm uit' : 'Volledig scherm');
+    const { screen } = this;
+    const fullScreen = el('button', {
+      type: 'button', className: 'for-touch', hidden: !screen.isPossible && !screen.needsHomeScreen,
+      onclick: () => {
+        if (screen.needsHomeScreen) return this.open('home');
+        // Eerst de keuze, want bij het sluiten zou het spel anders zelf het scherm vullen.
+        void screen.toggle();
+        this.close();
+      },
+    }, screen.isOn ? 'Volledig scherm uit' : 'Volledig scherm');
     const resume = el('button', { type: 'button', className: 'main', onclick: () => this.close() }, 'Verder spelen');
     resume.dataset.focus = '';
     const element = el('div', { className: 'menu' },
@@ -362,6 +378,25 @@ export class Ui {
         setText(stop, state.lobby.players.length === 1 ? 'Terug naar de tuin' : 'Stop de ronde voor iedereen');
         for (const button of [ready, ...lobbyButtons]) button.hidden = state.round !== null;
       },
+    };
+  }
+
+  /** Een iPhone of iPad laat de balken van de browser alleen weg als je het spel vanaf je beginscherm opent. */
+  private homePanel(): Panel {
+    const b = (text: string) => el('b', {}, text);
+    return {
+      element: el('div', { className: 'home' },
+        el('h2', {}, 'Speel op het hele scherm'),
+        el('p', {}, 'Op een iPhone of iPad kan dat vanaf je beginscherm:'),
+        el('ol', { className: 'steps' },
+          el('li', {}, 'Tik op de drie streepjes ', icon('lines'), ' naast het adres en kies ', b('Deel'), '. Of tik op ', icon('share'), ' als die er al staat.'),
+          el('li', {}, 'Tik op het pijltje omlaag ', icon('down'), ' en kies ', b('Zet op beginscherm'), '.'),
+          el('li', {}, 'Tik op ', b('Voeg toe'), ' en open het spel voortaan vanaf je beginscherm.'),
+        ),
+        el('p', { className: 'note' }, 'Je vindt deze uitleg terug in het menu, bij Volledig scherm.'),
+        el('button', { type: 'button', className: 'main', onclick: () => this.close() }, 'Nu eerst spelen'),
+      ),
+      update: () => {},
     };
   }
 
@@ -708,6 +743,24 @@ function hideResult(state: UiState, { seeker, found, caught, hidden, result }: H
       return playerRow(state, id, note, (id === seeker ? seekerWins : survives && hidersWin) ? 'ready' : '');
     }),
   };
+}
+
+/** De knoppen van Safari, zodat je ze herkent. */
+const ICONS = {
+  lines: 'M3 6h18M3 12h18M3 18h12',
+  share: 'M12 15V2M7 7l5-5 5 5M8 10H5v12h14V10h-3',
+  down: 'M4 8l8 8 8-8',
+};
+
+function icon(name: keyof typeof ICONS): SVGElement {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', ICONS[name]);
+  svg.append(path);
+  return svg;
 }
 
 function controlsList(): HTMLElement {

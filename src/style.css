@@ -87,6 +87,8 @@ kbd {
 }
 .panel h3 { margin: 0; font-size: 19px; }
 .rules { display: grid; gap: 6px; padding-left: 20px; list-style: disc; }
+.steps { display: grid; gap: 10px; margin: 0; padding-left: 24px; }
+.icon { width: 1.15em; height: 1.15em; vertical-align: -0.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 .toasts { position: absolute; top: 16px; right: 16px; width: min(340px, 45vw); display: grid; gap: 10px; }
 .toast { padding: 10px 14px; background: var(--paper); border-left: 8px solid var(--green); line-height: 1.4; overflow-wrap: anywhere; }
@@ -143,15 +145,24 @@ kbd {
 
 /* --- Touchscherm --- */
 html:not(.touch) :is(.for-touch, .touch-hud), .touch .for-mouse { display: none !important; }
-.touch { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+.touch { --top: env(safe-area-inset-top); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 .touch #game, .touch #ui { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .touch :is(.code, input) { -webkit-user-select: text; user-select: text; }
 /* Alles blijft binnen de inkeping en de thuisbalk, behalve wat het hele scherm vult. */
 .touch #ui {
   --edge: 10px;
-  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  inset: var(--top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 .touch :is(.labels, .shed, .stick) { position: fixed; }
+/* Staand vanaf het beginscherm telt een iPhone de statusbalk niet mee, en dan blijft er onderaan een strook over. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: fullscreen), (display-mode: standalone) {
+    html, body, #game, .touch :is(.labels, .shed) { height: 100lvh; }
+    /* Net onder de statusbalk maakt een iPhone het beeld wazig. */
+    .touch { --top: calc(env(safe-area-inset-top) + min(16px, env(safe-area-inset-top))); }
+    .touch #ui { bottom: auto; height: calc(100lvh - var(--top) - env(safe-area-inset-bottom)); }
+  }
+}
 
 .touch-menu { position: absolute; top: var(--edge); right: var(--edge); pointer-events: auto; touch-action: manipulation; background: var(--paper); }
 .stick { top: 0; left: 0; }
@@ -283,11 +294,18 @@ input[type="range"] { width: 100%; height: 28px; margin: 0; accent-color: var(--
 .fatal { position: absolute; inset: 0; margin: auto; width: min(420px, 90vw); height: fit-content; padding: 24px; background: var(--paper); border: 5px solid var(--wood); }
 
 /* Een liggende telefoon is breed en laag: dan liever twee kolommen. */
-.touch .panel { padding: 16px; outline: none; touch-action: manipulation; max-width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)); max-height: calc(100dvh - 20px); }
+.touch .panel { padding: 16px; outline: none; touch-action: manipulation; max-width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)); inset-block: var(--top) env(safe-area-inset-bottom); max-height: calc(100dvh - 20px - var(--top) - env(safe-area-inset-bottom)); }
 @media (orientation: landscape) and (max-height: 500px) {
   .touch .panel { width: 640px; }
   .touch .menu { grid-template-columns: 1fr 1fr; }
   .touch .menu > :is(h2, div) { grid-column: 1 / -1; }
+  /* Naast de titel blijft de knop in beeld, ook als de uitleg niet helemaal past. */
+  .touch .home { grid-template-columns: 1fr auto; }
+  .touch .home > .main { grid-area: 1 / 2; }
+  .touch .home > :not(h2, .main) { grid-column: 1 / -1; }
 }
-.touch .panel.typing { top: var(--typing-top); bottom: auto; margin-block: 4px; max-height: calc(var(--typing-height) - 8px); }
+.touch .panel.typing {
+  top: calc(var(--typing-top) + var(--top)); bottom: auto; margin-block: 4px;
+  max-height: calc(var(--typing-height) - var(--top) - 8px);
+}
 @media (max-width: 500px) { .touch .controls { grid-template-columns: 1fr; } }

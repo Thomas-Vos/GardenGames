@@ -21,7 +21,12 @@ Je hoeft niets te installeren, en je hebt geen account en geen uitnodiging nodig
 Tips voor op je telefoon:
 
 - Houd je telefoon liggend. Dan zie je meer van de tuin. Staand kan ook.
-- Wil je het hele scherm gebruiken? Kies op Android **Volledig scherm** in het menu. Op een iPhone zet je de website via de deelknop op je beginscherm en open je het spel daar.
+- Op Android vult het spel vanzelf het hele scherm zodra je begint. Wil je dat niet? Ga terug met de terugknop, of zet het uit met **Volledig scherm uit** in het menu.
+- Op een iPhone of iPad kan dat alleen vanaf je beginscherm. Zo zet je het spel daar neer in Safari:
+  1. Tik op de drie streepjes naast het adres en kies **Deel**. Staat de deelknop er al, een vierkantje met een pijl omhoog? Tik dan daarop.
+  2. Tik op het pijltje omlaag en kies **Zet op beginscherm**.
+  3. Tik op **Voeg toe** en open het spel voortaan vanaf je beginscherm. Je vult daar één keer opnieuw je naam in.
+- Is er een nieuwe versie van het spel? Sluit het spel op je beginscherm dan helemaal af en open het opnieuw.
 - Hoor je niets op een iPhone? Kijk of hij op stil staat.
 
 ## Samen spelen

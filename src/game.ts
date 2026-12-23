@@ -23,6 +23,7 @@ import { gardenVictim } from './sim/visitors';
 import { startTicker } from './ticker';
 import { fighterName, heartsText } from './ui/freeForAllHud';
 import { FrameRate } from './ui/frameRate';
+import { FullScreen } from './ui/fullScreen';
 import { problems } from './ui/messages';
 import { Ui, startBowlText, type Label, type UiState } from './ui/ui';
 
@@ -40,6 +41,7 @@ export class Game {
   private readonly gardenSounds = new GardenSounds(this.sounds);
   private readonly network = new Network();
   private readonly ui: Ui;
+  private readonly screen = new FullScreen();
   private readonly settings: Settings;
   private room: Room;
   private lastLobby: LobbyState;
@@ -82,9 +84,15 @@ export class Game {
       hearAnimal: (kind) => this.sounds.animals.sample(kind),
       panelChanged: (open) => {
         this.controls.setActive(!open);
-        if (!open) this.suggestTurning();
-        if (!open) this.controls.lock();
+        if (open) return;
+        this.screen.fill();
+        this.controls.lock();
+        this.giveTips();
       },
+    }, this.screen);
+    // Wie hier al vaker was, begint zonder menu. Dan telt de eerste aanraking van de tuin.
+    window.addEventListener('pointerup', (event) => {
+      if (event.pointerType !== 'mouse' && event.target === canvas && !this.ui.openPanel) this.screen.fill();
     });
 
     for (const [button, element] of this.ui.touch.buttons) this.controls.addButton(element, button);
@@ -107,7 +115,7 @@ export class Game {
     this.applySettings();
     this.refresh();
     if (isNew) this.ui.open('welcome');
-    else this.suggestTurning();
+    else this.giveTips();
   }
 
   start(): void {
@@ -123,8 +131,14 @@ export class Game {
     requestAnimationFrame(loop);
   }
 
-  /** Eén keer een tip, want liggend zie je veel meer van de tuin. */
-  private suggestTurning(): void {
+  /** Tips voor op een telefoon, allebei maar één keer. */
+  private giveTips(): void {
+    if (this.screen.shouldExplain && !this.room.round) {
+      this.screen.explained();
+      this.ui.open('home');
+      return;
+    }
+    // Liggend zie je veel meer van de tuin.
     if (this.suggestedTurning || !this.controls.usesTouch || innerWidth > innerHeight) return;
     this.suggestedTurning = true;
     this.ui.toast('Tip: draai je telefoon. Dan zie je meer van de tuin.');

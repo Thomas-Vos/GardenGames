@@ -40,20 +40,6 @@ function thumbButton(kind: TouchButton, text: string): HTMLButtonElement {
   return el('button', { type: 'button', className: `thumb ${kind}` }, text);
 }
 
-/** Op een telefoon verdwijnen zo de balken van de browser. Een iPhone kan dit niet. */
-export const canFillScreen = () => document.fullscreenEnabled === true;
-
-export async function toggleFullScreen(): Promise<void> {
-  try {
-    if (document.fullscreenElement) return await document.exitFullscreen();
-    await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-    // Niet elke browser kan dit, en TypeScript kent het daarom niet overal.
-    await (screen.orientation as ScreenOrientation & { lock?: (to: string) => Promise<void> }).lock?.('landscape');
-  } catch {
-    // Mag of kan niet: dan speel je gewoon verder zoals het was.
-  }
-}
-
 /** In een menu mag je inzoomen om te lezen. Terug in het spel zou je dan vastzitten, dus dat zet dit recht. */
 export function resetZoom(): void {
   const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
@@ -70,7 +56,8 @@ export function keepAboveKeyboard(dialog: HTMLElement): void {
   const place = () => {
     const typing = document.activeElement;
     // Zonder inzoomen is er alleen minder hoogte als er een toetsenbord staat.
-    const keyboard = typing instanceof HTMLInputElement && dialog.contains(typing) && screen.scale < 1.01 && innerHeight - screen.height > 100;
+    const keyboard = typing instanceof HTMLInputElement && dialog.contains(typing) && screen.scale < 1.01
+      && document.documentElement.clientHeight - screen.height > 100;
     dialog.classList.toggle('typing', keyboard);
     if (!keyboard) return;
     dialog.style.setProperty('--typing-top', `${screen.offsetTop}px`);
@@ -78,6 +65,8 @@ export function keepAboveKeyboard(dialog: HTMLElement): void {
     typing.scrollIntoView({ block: 'center' });
   };
   screen.addEventListener('resize', place);
-  dialog.addEventListener('focusin', place);
-  dialog.addEventListener('focusout', () => dialog.classList.remove('typing'));
+  // Een iPhone schuift de pagina soms pas daarna omhoog.
+  screen.addEventListener('scroll', place);
+  // Terug op zijn plek gaat het pas als het toetsenbord weg is. Anders verspringt een knop net als je erop tikt.
+  dialog.addEventListener('focusin', (event) => event.target instanceof HTMLInputElement && place());
 }
