@@ -50,9 +50,17 @@ De lobby is geen los menu: **de tuin is het menu**. Je loopt meteen als duif ron
 
 ### Bij elkaar komen
 1. Je start het spel en staat als duif in je eigen tuin.
-2. Op een houten bordje aan de schutting staat jouw kamercode.
-3. Een vriend loopt in de eigen tuin naar het bordje en vult jouw code in.
+2. Op een houten bordje aan de schutting staat jouw kamercode. Pik je daar, dan open je **Samen spelen**: alles om bij elkaar te komen zit daar.
+3. Een vriend opent jouw uitnodigingslink, kiest je in het lijstje **Vrienden**, of vult bij het bordje in de eigen tuin jouw code in.
 4. De vriend landt in jouw tuin. Jullie zien elkaar lopen, met namen boven de duiven.
+
+**Vaste code.** Elke browser onthoudt zijn eigen code. Na verversen is het dus nog steeds dezelfde. Een geheim dat alleen je browser en de PeerJS-server kennen, zorgt dat je hem meteen terugkrijgt. Is hij toch bezet, dan probeert het spel het anderhalve minuut en krijg je daarna een tijdelijke code. Een tweede tabblad krijgt altijd een tijdelijke code. Met **Nieuwe code** werkt de oude meteen niet meer.
+
+**Uitnodigingslink.** De code staat achter het `#`, zodat hij niet naar de website gaat. Het spel haalt hem meteen uit de adresbalk.
+
+**Even weg.** Ververst de host, dan lopen gasten zolang in hun eigen tuin met 'De host is even weg' in beeld en gaan ze vanzelf terug naar de lobby. Na 100 seconden geven ze het op. Een lopende ronde is dan weg, want alleen de host berekent die. Gaat de host zelf naar een andere tuin, dan is iedereen meteen thuis.
+
+**Vrienden.** Tuinen waar je geweest bent, alleen bewaard in je eigen browser. Of iemand online is, vraagt het spel alleen zolang het lijstje open is. Wie bij jou op bezoek was, staat er niet in: een gast belt met een willekeurige naam, zodat een host nooit de vaste code van zijn gasten te weten komt.
 
 ### De tuin
 Gebaseerd op een echte tuin, met gras in plaats van tegels.
@@ -88,7 +96,7 @@ Je loopt naar een voerbak en pikt erin om hem te gebruiken. De voerbakken staan 
 
 | Voorwerp | Wat het doet |
 |---|---|
-| **Bordje aan de schutting** | Toont je kamercode en laat je de code van een vriend invullen |
+| **Bordje aan de schutting** | Samen spelen: je kamercode en uitnodigingslink, naar een vriend gaan en een nieuwe code kiezen |
 | **Voerbak Impostor Finder**, **voerbak Petryk**, **voerbak Hide & seek** en **voerbak Free for All** | Elke gamemode heeft een eigen voerbak. De host kiest de gamemode door in die bak te pikken; op het bordje staat dan "gekozen!". Na een wijziging moet iedereen opnieuw klaar zijn. Is de gamemode al gekozen, of ben je gast, dan zie je de regels. Tijdens een ronde kun je niet wisselen. Een nieuwe gamemode krijgt er een bak bij |
 | **Voerbak Dier** | Elke speler kiest welk dier hij of zij is; standaard ben je een duif. Je verandert meteen op die plek, in een wolk van opwaaiende veren en stof. Iedereen in de tuin ziet dat, en dit dier ben je ook in het spel, behalve bij Impostor Finder |
 | **Voerbak Instellingen** | Naam, geluid, hoe snel je draait en over welke schouder je kijkt |

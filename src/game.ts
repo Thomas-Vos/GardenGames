@@ -5,9 +5,17 @@ import type { GameMap, InteractableId } from './maps/types';
 import { isBlind, isControlling, kindOf } from './net/room';
 import { parseCode } from './net/code';
 import { GuestRoom, JoinError, type JoinProblem } from './net/guestRoom';
-import { HostRoom, refuse } from './net/hostRoom';
-import { Network } from './net/network';
+import { Caller } from './net/caller';
+import { Door, refuse } from './net/door';
+import { FriendWatch, Friends } from './net/friends';
+import { askStatus } from './net/gardenStatus';
+import { HostRoom } from './net/hostRoom';
+import { readInvite } from './net/invite';
+import { Network, makePeer } from './net/network';
+import { OwnCode, browserHold, canHold, claimTabKey } from './net/ownCode';
+import { PROTOCOL_VERSION } from './net/protocol';
 import type { Pose, Room } from './net/room';
+import { Travel, type Trip } from './net/travel';
 import { animalPortraits } from './render/portraits';
 import { CHANGE_TIME, SceneView } from './render/scene';
 import { loadSettings, saveSettings, type Settings } from './settings';
@@ -15,17 +23,18 @@ import { ANIMALS } from './sim/animals';
 import { SAFE_TIME as HURT_TIME, type FighterInfo, type FreeForAllInfo } from './sim/freeForAll';
 import { nearestInteractable } from './sim/interact';
 import type { HideInfo } from './sim/hide';
-import { cleanName, type LobbyState } from './sim/lobby';
+import { MAX_PLAYERS, cleanName, type LobbyState } from './sim/lobby';
 import { MODES, isGameMode, modeName, type GameMode, type RoundInfo } from './sim/modes';
 import { CHILD_POINTS, type PetrykInfo } from './sim/petryk';
 import { STEP, wrapAngle } from './sim/pigeon';
 import { gardenVictim } from './sim/visitors';
+import { browserStore } from './storage';
 import { startTicker } from './ticker';
 import { fighterName, heartsText } from './ui/freeForAllHud';
 import { FrameRate } from './ui/frameRate';
 import { FullScreen } from './ui/fullScreen';
-import { problems } from './ui/messages';
-import { Ui, startBowlText, type Label, type UiState } from './ui/ui';
+import { BAD_INVITE, problems, tripProblem } from './ui/messages';
+import { Ui, hostName, startBowlText, type Label, type UiState } from './ui/ui';
 
 const STEP_MS = STEP * 1000;
 /** Zoveel stappen onthoudt het spel een sprong die je net vóór het landen indrukt. */
@@ -33,13 +42,31 @@ const JUMP_MEMORY = 4;
 /** Verder weg dan dit hoor je andere dieren niet. In een ronde is dat dichterbij. */
 const HEARING = { garden: 9, round: 4.5, hide: 3 };
 
+/** Een vriend die niet snel opneemt, tonen we als offline. */
+const ASK_TIMEOUT_MS = 6000;
+
 /** Verbindt de tuin, de besturing, het netwerk en de menu's met elkaar. */
 export class Game {
   private readonly controls: Controls;
   private readonly view: SceneView;
   private readonly sounds = new Sounds();
   private readonly gardenSounds = new GardenSounds(this.sounds);
-  private readonly network = new Network();
+  /** Wat dit tabblad onthoudt, ook na verversen. */
+  private readonly tab = browserStore('sessionStorage');
+  private readonly network: Network;
+  private readonly caller = new Caller(makePeer);
+  private readonly travel: Travel;
+  private readonly friends: Friends;
+  private readonly friendWatch: FriendWatch;
+  /** Voor wie aanklopt terwijl je zelf ergens anders bent. */
+  private readonly awayDoor = new Door(() => ({
+    v: PROTOCOL_VERSION, name: this.settings.name, players: 0, max: MAX_PLAYERS, mode: null, playing: false, away: true,
+  }));
+  /** Klaar zodra bekend is welke code en welk kenmerk dit tabblad heeft. */
+  private ready: Promise<unknown> = Promise.resolve();
+  private tabKey = '';
+  /** Waar je heen gaat zodra je je naam hebt ingevuld. */
+  private planned: Trip | null = null;
   private readonly ui: Ui;
   private readonly screen = new FullScreen();
   private readonly settings: Settings;
@@ -69,9 +96,31 @@ export class Game {
     this.room = new HostRoom(garden, settings.name, settings.animal);
     this.lastLobby = this.room.lobby;
 
+    const browser = browserStore('localStorage');
+    this.network = new Network(new OwnCode(browser, this.tab, browserHold, canHold()), makePeer);
+    this.friends = new Friends(browser);
+    this.friendWatch = new FriendWatch(this.friends, async (code) => askStatus(await this.caller.call(code, ASK_TIMEOUT_MS)), () => this.refresh());
+    this.travel = new Travel(this.tab, {
+      visit: (code, timeout) => this.visit(code, timeout),
+      arrive: (room, { code }) => this.arrive(room, code),
+      failed: (problem, trip) => this.ui.toast(tripProblem(problem, trip), true),
+      changed: () => this.refresh(),
+    });
+    const invite = this.takeInvite();
+    const { remembered } = this.travel;
+    if (invite) this.planned = { code: invite, host: null, kind: 'invite' };
+    else if (remembered) this.planned = { ...remembered, kind: 'return' };
+
     this.ui = new Ui(uiRoot, this.uiState(), {
       join: (code) => this.join(code),
       leaveGarden: () => this.goHome(),
+      isInvited: () => this.planned !== null,
+      renewCode: () => void this.renewCode(),
+      watchFriends: (open) => (open ? this.friendWatch.open() : this.friendWatch.close()),
+      forgetFriend: (code) => {
+        this.friends.remove(code);
+        this.refresh();
+      },
       backToGarden: () => this.room.backToGarden(),
       changeSettings: (change) => this.changeSettings(change),
       animalPortraits: () => {
@@ -83,6 +132,7 @@ export class Game {
       panelChanged: (open) => {
         this.controls.setActive(!open);
         if (open) return;
+        this.departPlanned();
         this.screen.fill();
         this.controls.lock();
         this.giveTips();
@@ -105,8 +155,9 @@ export class Game {
       if (!this.ui.openPanel && document.hasFocus()) this.ui.open('menu');
     };
     this.network.onVisitor = (channel) => {
-      if (this.room instanceof HostRoom) this.room.accept(channel);
-      else refuse(channel, 'host-away');
+      // Een tijdelijke code is morgen van niemand meer, dus die hoeft een gast niet te bewaren.
+      if (this.room instanceof HostRoom && !this.travel.trip) this.room.accept(channel, !this.network.own.temporary);
+      else this.awayDoor.knock(channel, () => refuse(channel, 'host-away'));
     };
     this.network.onChange = () => this.refresh();
 
@@ -114,13 +165,32 @@ export class Game {
     this.refresh();
     if (isNew) this.ui.open('welcome');
     else this.giveTips();
+    if (invite === null) this.ui.toast(BAD_INVITE, true);
   }
 
   start(): void {
     // Vóór het netwerk aanmelden: eerst afscheid nemen, dan pas de lijn sluiten.
-    window.addEventListener('pagehide', () => this.room.leave());
-    document.addEventListener('visibilitychange', () => this.frameRate.reset());
-    this.network.start();
+    window.addEventListener('pagehide', () => {
+      this.room.leave(true);
+      this.network.stop();
+      this.caller.close();
+    });
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted) location.reload();
+    });
+    window.addEventListener('online', () => this.network.wake());
+    document.addEventListener('visibilitychange', () => {
+      this.frameRate.reset();
+      if (!document.hidden) this.network.wake();
+    });
+    // Een uitnodiging openen in een tabblad waar het spel al draait, laadt de pagina niet opnieuw.
+    window.addEventListener('hashchange', () => {
+      const invite = this.takeInvite();
+      if (invite === null) this.ui.toast(BAD_INVITE, true);
+      if (invite) this.follow(invite);
+    });
+    this.ready = Promise.all([this.network.start(), claimTabKey(this.tab, browserHold).then((key) => (this.tabKey = key))]);
+    if (!this.ui.openPanel) this.departPlanned();
     startTicker(STEP_MS, () => this.tick());
     const loop = (now: number) => {
       this.frame(now);
@@ -155,6 +225,7 @@ export class Game {
       this.jumpMemory = Math.max(0, this.jumpMemory - 1);
       this.room.step(input, this.simulated / 1000);
     }
+    this.awayDoor.tick(now / 1000);
     if (this.room.round !== this.lastRound) this.roundChanged();
     if (this.room.lobby !== this.lastLobby) this.lobbyChanged();
   }
@@ -428,7 +499,8 @@ export class Game {
     const near = self ? this.nearby(self) : null;
     // Wie bij een voerbak iemand anders aanvalt, gebruikt de bak niet.
     if (self && near && this.attacks(self)) return;
-    if (near === 'start') this.toggleReady();
+    if (this.travel.trip && (near === 'start' || isGameMode(near))) this.ui.toast('Je bent onderweg naar een andere tuin.');
+    else if (near === 'start') this.toggleReady();
     else if (isGameMode(near)) this.useModeBowl(near);
     else if (near) this.ui.open(near);
   }
@@ -462,15 +534,9 @@ export class Game {
     if (!code) return problems['bad-code'];
     this.joining = true;
     try {
-      const channel = await this.network.connect(code);
-      const room = await GuestRoom.join(channel, this.garden, this.settings.name, this.settings.animal);
-      room.onEnd = (reason) => {
-        if (this.room === room) this.goHome(reason);
-      };
-      this.moveTo(room, code);
+      this.travel.stop();
+      this.arrive(await this.visit(code), code);
       this.ui.close();
-      const host = room.lobby.players.find((p) => p.id === room.lobby.hostId);
-      this.ui.toast(`Je landt in de tuin van ${host?.name ?? 'je vriend'}`);
       return null;
     } catch (error) {
       if (error instanceof JoinError) return problems[error.reason];
@@ -481,10 +547,63 @@ export class Game {
     }
   }
 
+  private async visit(code: string, timeout?: number): Promise<GuestRoom> {
+    await this.ready;
+    if (code === this.network.code) throw new JoinError('own-code');
+    const channel = await this.caller.call(code, timeout);
+    return GuestRoom.join(channel, this.garden, this.settings.name, this.settings.animal, this.tabKey);
+  }
+
+  private arrive(room: GuestRoom, code: string): void {
+    const host = room.lobby.players.find((p) => p.id === room.lobby.hostId)?.name ?? 'je vriend';
+    room.onEnd = (reason) => {
+      if (this.room !== room) return;
+      this.goHome(reason);
+      // De host ververst misschien alleen de pagina, of een van jullie had even geen internet.
+      if (reason === 'host-gone' || reason === 'lost') this.travel.depart({ code, host, kind: 'lost' });
+    };
+    if (room.keep && !this.network.own.isMine(code)) this.friends.add(code, host);
+    this.moveTo(room, code);
+    this.travel.remember(code, host);
+    this.ui.toast(`Je landt in de tuin van ${host}`);
+  }
+
   private goHome(problem?: JoinProblem): void {
-    this.moveTo(new HostRoom(this.garden, this.settings.name, this.settings.animal));
-    if (problem) this.ui.toast(problems[problem], true);
+    this.travel.stop();
+    if (!this.room.isHost) this.moveTo(new HostRoom(this.garden, this.settings.name, this.settings.animal));
+    if (problem && problem !== 'host-gone' && problem !== 'lost') this.ui.toast(problems[problem], true);
     this.ui.close();
+  }
+
+  /** De code uit een uitnodigingslink, null als die niet klopt, of undefined als er geen is. Het adres is daarna weer schoon. */
+  private takeInvite(): string | null | undefined {
+    const invite = readInvite(location.hash);
+    if (invite === null) return undefined;
+    history.replaceState(null, '', location.pathname + location.search);
+    if (invite === 'bad') return null;
+    // Zo raakt hij niet kwijt als je ververst voordat je er bent.
+    this.travel.remember(invite, null);
+    return invite;
+  }
+
+  private follow(code: string): void {
+    if (code === this.visitCode) return;
+    if (!this.room.isHost) this.goHome();
+    this.travel.depart({ code, host: null, kind: 'invite' });
+  }
+
+  private departPlanned(): void {
+    const trip = this.planned;
+    this.planned = null;
+    if (trip) this.travel.depart(trip);
+  }
+
+  /** Wie in je tuin is, moet eruit. Anders houdt die de oude code in beeld. */
+  private async renewCode(): Promise<void> {
+    if (!this.room.isHost) return;
+    if (this.room.lobby.players.length > 1) this.moveTo(new HostRoom(this.garden, this.settings.name, this.settings.animal));
+    await this.network.renew();
+    this.ui.toast('Je hebt een nieuwe kamercode. De oude werkt niet meer.');
   }
 
   private moveTo(room: Room, visitCode: string | null = null): void {
@@ -520,22 +639,24 @@ export class Game {
 
   private uiState(): UiState {
     const { lobby, selfId, isHost, round } = this.room;
-    const { status } = this.network;
-    const ownCode = status === 'online' ? this.network.code : null;
-    const code = isHost ? ownCode : this.visitCode;
-    return { lobby, selfId, isHost, round, code, status, settings: this.settings };
+    const { status, own } = this.network;
+    const { trip } = this.travel;
+    const ownCode = status === 'online' ? own.code : null;
+    return {
+      lobby, selfId, isHost: isHost && !trip, round, code: trip ? trip.code : isHost ? ownCode : this.visitCode, status,
+      temporary: own.temporary, trip, friends: this.friendWatch.rows, settings: this.settings,
+    };
   }
 
   private refresh(): void {
     const state = this.uiState();
     this.ui.update(state);
     const { sign, modeBowls, startBowl } = this.view.garden;
-    const host = state.lobby.players.find((p) => p.id === state.lobby.hostId)?.name ?? '';
     sign.write(
       [
         { text: 'KAMERCODE', size: 0.13 },
         { text: state.code ?? '…', size: 0.36 },
-        ...(state.isHost ? [] : [{ text: `Tuin van ${host}`, size: 0.11 }]),
+        ...(state.isHost ? [] : [{ text: `Tuin van ${hostName(state)}`, size: 0.11 }]),
       ],
     );
     for (const { mode, name } of MODES) {

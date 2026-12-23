@@ -53,11 +53,13 @@ export class GuestRoom implements Room {
     private readonly garden: GameMap,
     readonly selfId: number,
     public lobby: LobbyState,
+    /** Of je de code van deze tuin mag bewaren om later terug te komen. */
+    readonly keep: boolean,
     start: PigeonEntry,
   ) {
     this.previous = this.current = toState(start, null);
     channel.onMessage = (data) => this.receive(data);
-    channel.onClose = () => this.end('host-stopped');
+    channel.onClose = () => this.end('host-gone');
   }
 
   get map(): GameMap {
@@ -81,9 +83,10 @@ export class GuestRoom implements Room {
   }
 
   /** Vraagt of je erin mag en wacht op de eerste gegevens van de host. */
-  static join(channel: Channel, map: GameMap, name: string, animal: AnimalKind = DEFAULT_ANIMAL): Promise<GuestRoom> {
+  static join(channel: Channel, map: GameMap, name: string, animal: AnimalKind = DEFAULT_ANIMAL, key = ''): Promise<GuestRoom> {
     return new Promise((resolve, reject) => {
       let id: number | null = null;
+      let keep = false;
       let lobby: LobbyState | null = null;
       const fail = (reason: JoinProblem) => {
         clearTimeout(timer);
@@ -96,16 +99,16 @@ export class GuestRoom implements Room {
       channel.onMessage = (data) => {
         const message = parseHostMessage(data);
         if (message?.type === 'error') return fail(message.reason);
-        if (message?.type === 'welcome') id = message.id;
+        if (message?.type === 'welcome') ({ id, keep } = message);
         if (message?.type === 'lobby') lobby = message.lobby;
         if (message?.type === 'positions' && id !== null && lobby) {
           const self = message.pigeons.find((p) => p.id === id);
           if (!self) return;
           clearTimeout(timer);
-          resolve(new GuestRoom(channel, map, id, lobby, self));
+          resolve(new GuestRoom(channel, map, id, lobby, keep, self));
         }
       };
-      send(channel, { type: 'join', v: PROTOCOL_VERSION, name, animal });
+      send(channel, { type: 'join', v: PROTOCOL_VERSION, name, animal, key });
     });
   }
 

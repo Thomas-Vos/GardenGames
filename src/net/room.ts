@@ -60,8 +60,8 @@ export interface Room {
   setMode(mode: GameMode): void;
   /** Stopt de ronde en brengt iedereen terug naar de tuin. Alleen de host kan dat. */
   backToGarden(): void;
-  /** Sluit de tuin of verlaat hem. */
-  leave(): void;
+  /** Sluit de tuin of verlaat hem. `closing` is waar als de pagina dichtgaat of ververst. */
+  leave(closing?: boolean): void;
 }
 
 /** Een speler die zo lang niets stuurt, is weg. */

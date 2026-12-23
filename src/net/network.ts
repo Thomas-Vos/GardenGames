@@ -1,63 +1,23 @@
-import { Peer, type DataConnection } from 'peerjs';
-import { createCode } from './code';
-import { JoinError } from './guestRoom';
+import { Peer, type PeerOptions } from 'peerjs';
+import type { OwnCode } from './ownCode';
+import { PeerChannel } from './peerChannel';
 import type { Channel } from './room';
 
 /** Alle spellen op de gratis PeerJS-server delen één lijst met namen, dus een eigen voorvoegsel. */
-const PREFIX = 'garden-games-';
-const CONNECT_TIMEOUT_MS = 12_000;
+export const PREFIX = 'garden-games-';
 const RETRY_MS = [1000, 2000, 5000, 10_000];
+/** Zo lang proberen we je vaste code terug te krijgen. De server ruimt een dode verbinding na een minuut op. */
+export const OCCUPIED_LIMIT_MS = 90_000;
+const OCCUPIED_RETRY_MS = 3000;
 
-export type NetworkStatus = 'connecting' | 'online' | 'offline';
+/** `occupied`: de server denkt dat je code nog in gebruik is. */
+export type NetworkStatus = 'connecting' | 'online' | 'offline' | 'occupied';
+/** Tests geven hier een nagemaakte PeerJS-server aan. */
+export type MakePeer = (id: string, options?: PeerOptions) => Peer;
+export const makePeer: MakePeer = (id, options) => new Peer(id, options);
 
-class PeerChannel implements Channel {
-  onClose: (() => void) | null = null;
-  private listener: ((message: unknown) => void) | null = null;
-  private readonly early: unknown[] = [];
-  private closed = false;
-
-  constructor(private readonly connection: DataConnection) {
-    connection.on('data', (data) => {
-      if (this.closed) return;
-      if (this.listener) this.listener(data);
-      else if (this.early.length < 50) this.early.push(data);
-    });
-    connection.on('close', () => this.lost());
-    connection.on('error', () => this.lost());
-  }
-
-  get onMessage(): ((message: unknown) => void) | null {
-    return this.listener;
-  }
-
-  /** Wat er al binnen was voordat iemand luisterde, komt alsnog door. */
-  set onMessage(listener: ((message: unknown) => void) | null) {
-    this.listener = listener;
-    while (this.listener && this.early.length) this.listener(this.early.shift());
-  }
-
-  send(message: unknown): void {
-    if (!this.closed && this.connection.open) void this.connection.send(message);
-  }
-
-  close(): void {
-    if (this.closed) return;
-    this.closed = true;
-    // Even wachten, zodat een laatste bericht (zoals een reden) nog aankomt.
-    setTimeout(() => this.connection.close(), 300);
-  }
-
-  private lost(): void {
-    if (this.closed) return;
-    this.closed = true;
-    this.connection.close();
-    this.onClose?.();
-  }
-}
-
-/** Houdt je kamercode in de lucht en maakt verbindingen met anderen. */
+/** Houdt je kamercode in de lucht, zodat anderen naar je tuin kunnen komen. */
 export class Network {
-  code = createCode();
   status: NetworkStatus = 'connecting';
   /** De code of status is veranderd. */
   onChange: () => void = () => {};
@@ -66,57 +26,58 @@ export class Network {
 
   private peer: Peer | null = null;
   private attempts = 0;
+  private occupiedSince: number | null = null;
   private retry: ReturnType<typeof setTimeout> | undefined;
-  private failPending: ((error: JoinError) => void) | null = null;
+  private stopped = false;
 
-  start(): void {
-    this.open();
-    // Netjes afsluiten, zodat vrienden meteen zien dat je weg bent.
-    window.addEventListener('pagehide', () => this.peer?.destroy());
-    window.addEventListener('pageshow', (event) => {
-      if (event.persisted) location.reload();
-    });
-    window.addEventListener('online', () => {
-      this.attempts = 0;
-      if (this.status !== 'online') this.reopen(0);
-    });
+  constructor(readonly own: OwnCode, private readonly makePeer: MakePeer) {}
+
+  get code(): string {
+    return this.own.code;
   }
 
-  connect(code: string): Promise<Channel> {
-    return new Promise((resolve, reject) => {
-      if (code === this.code) return reject(new JoinError('own-code'));
-      if (!this.peer || this.status !== 'online') return reject(new JoinError('offline'));
+  async start(): Promise<void> {
+    await this.own.claim();
+    if (!this.stopped) this.open();
+  }
 
-      const connection = this.peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
-      if (!connection) return reject(new JoinError('offline'));
-      const finish = () => {
-        clearTimeout(timer);
-        this.failPending = null;
-      };
-      const fail = (error: JoinError) => {
-        finish();
-        connection.close();
-        reject(error);
-      };
-      const timer = setTimeout(() => fail(new JoinError('failed')), CONNECT_TIMEOUT_MS);
-      this.failPending = fail;
-      const channel = new PeerChannel(connection);
-      channel.onClose = () => fail(new JoinError('failed'));
-      connection.on('open', () => {
-        finish();
-        channel.onClose = null;
-        resolve(channel);
-      });
-    });
+  /** De oude code werkt meteen niet meer. Wie er al was, krijgt nog even de tijd voor een laatste bericht. */
+  async renew(): Promise<void> {
+    const old = this.peer;
+    this.peer = null;
+    clearTimeout(this.retry);
+    this.retry = undefined;
+    this.occupiedSince = null;
+    this.setStatus('connecting');
+    old?.disconnect();
+    setTimeout(() => old?.destroy(), 1000);
+    await this.own.renew();
+    if (!this.stopped) this.open();
+  }
+
+  /** Internet is terug of de telefoon is weer wakker: niet langer wachten. */
+  wake(): void {
+    this.attempts = 0;
+    if (this.peer && this.status !== 'online') this.reopen(0);
+  }
+
+  /** Netjes afsluiten, zodat vrienden meteen zien dat je weg bent en je code vrij is. */
+  stop(): void {
+    this.stopped = true;
+    clearTimeout(this.retry);
+    this.peer?.destroy();
   }
 
   private open(): void {
-    const peer = new Peer(PREFIX + this.code);
+    const { code, token } = this.own;
+    const peer = this.makePeer(PREFIX + code, { token });
     let wasOnline = false;
     this.peer = peer;
     peer.on('open', () => {
+      if (peer !== this.peer) return;
       wasOnline = true;
       this.attempts = 0;
+      this.occupiedSince = null;
       this.setStatus('online');
     });
     peer.on('connection', (connection) => {
@@ -130,17 +91,28 @@ export class Network {
     peer.on('error', (error) => {
       if (peer !== this.peer) return;
       // Deze twee gaan over één verbinding, niet over de server.
-      if (error.type === 'peer-unavailable') return this.failPending?.(new JoinError('not-found'));
-      if (error.type === 'webrtc') return this.failPending?.(new JoinError('failed'));
-      // Een ander heeft deze code al. Hadden we hem zelf al, dan is hij straks weer vrij.
-      if (error.type === 'unavailable-id' && !wasOnline) this.code = createCode();
+      if (error.type === 'peer-unavailable' || error.type === 'webrtc') return;
+      // Waren we al online, dan blijft de code van ons, want er kunnen gasten in de tuin zijn.
+      if (error.type === 'unavailable-id' && !wasOnline) return this.occupied();
       this.lostServer();
     });
   }
 
+  /** Meestal is dit je eigen vorige bezoek, dat niet netjes is afgesloten. Dat gaat vanzelf voorbij. */
+  private occupied(): void {
+    this.occupiedSince ??= Date.now();
+    this.setStatus('occupied');
+    if (Date.now() - this.occupiedSince < OCCUPIED_LIMIT_MS) return this.reopen(OCCUPIED_RETRY_MS);
+    this.occupiedSince = null;
+    this.peer = null;
+    void this.own.useSpare().then(() => {
+      if (!this.stopped && !this.peer) this.open();
+    });
+  }
+
   private lostServer(): void {
-    this.failPending?.(new JoinError('offline'));
-    this.setStatus('offline');
+    if (this.stopped) return;
+    if (this.status !== 'occupied') this.setStatus('offline');
     if (this.retry === undefined) this.reopen(RETRY_MS[Math.min(this.attempts++, RETRY_MS.length - 1)]!);
   }
 
@@ -148,6 +120,7 @@ export class Network {
     clearTimeout(this.retry);
     this.retry = setTimeout(() => {
       this.retry = undefined;
+      if (this.stopped) return;
       // Opnieuw aanmelden houdt bestaande verbindingen heel, een nieuwe Peer niet.
       if (!this.peer || this.peer.destroyed) this.open();
       else if (this.peer.disconnected) this.peer.reconnect();

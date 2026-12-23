@@ -31,19 +31,23 @@ Tips voor op je telefoon:
 
 ## Samen spelen
 
-Spreek af wie de **host** is. De anderen komen naar zijn of haar tuin. Je kunt met hooguit 8 spelers in één tuin zijn, de host meegeteld.
+Spreek af wie de **host** is. De anderen komen naar zijn of haar tuin. Je kunt met hooguit 8 spelers in één tuin zijn, de host meegeteld. Alles om samen te spelen vind je bij het houten bord aan de schutting: loop erheen en druk op **E**, of tik op **Pik**.
 
 **Ben je de host?**
 
 1. Open het spel en vul je naam in.
-2. Linksboven staat je kamercode van 5 tekens. Stuur die naar de anderen.
+2. Loop naar het bord en stuur je uitnodiging: **Stuur een uitnodiging** op een telefoon, of **Kopieer link** op een computer. Wie de link opent, vliegt meteen naar je tuin.
 3. Houd het tabblad open en zichtbaar en laat je computer niet in slaapstand gaan. Sluit je het spel, dan is de tuin weg voor iedereen. Host daarom liever op een computer: op een telefoon staat de tuin al stil als je even een andere app opent.
+
+Linksboven staat ook je kamercode van 5 tekens. Die is van jouw browser en blijft altijd hetzelfde, ook als je de pagina ververst of morgen weer speelt. Bellen jullie, dan kun je hem voorlezen. Wil je niet meer dat mensen met je oude code of link binnenkomen? Kies bij het bord **Nieuwe code**.
 
 **Ga je op bezoek?**
 
-1. Open het spel en vul je naam in.
-2. Loop naar het bordje aan de schutting en druk op **E** (of tik op **Pik**).
-3. Vul de code van de host in en kies **Vlieg erheen**.
+- **Met een link:** open hem. Speel je voor het eerst, dan vul je nog even je naam in.
+- **Met een code:** loop naar het bord, vul de code in en kies **Vlieg erheen**.
+- **Bij een vriend waar je al eens was:** kies bij het bord **Vrienden**. Je ziet wie er online is en gaat er met één tik heen. Dat lijstje staat alleen in jouw browser.
+
+**De pagina verversen mag.** Ververst de host, dan zien de anderen 'De host is even weg' en komen ze vanzelf terug in de tuin, meestal binnen een paar tellen. Een ronde die bezig was, is dan wel afgelopen. Ververs je als gast, dan kom je ook terug.
 
 Je kunt alleen samen spelen als iedereen dezelfde versie heeft. Ververs de pagina dus even voordat je begint.
 
@@ -54,6 +58,15 @@ Ververs allebei de pagina. Klein linksboven staat welke versie je hebt; dat numm
 
 **'Er is geen tuin met deze code'**
 Controleer de code en vraag of de host het spel nog open heeft. In een code staan nooit 0, O, 1, I of L.
+
+**'De tuin van deze uitnodiging is nu niet open'**
+De link klopt waarschijnlijk wel, maar je vriend heeft het spel niet open. Vraag of hij of zij het opent en klik dan nog eens op de link.
+
+**'Kamercode nog even bezet'**
+De server denkt dat je nog ergens anders speelt. Het spel probeert het vanzelf opnieuw, en dat duurt hooguit anderhalve minuut. Daarna krijg je een tijdelijke code, en de volgende keer weer je eigen.
+
+**Je hebt ineens een andere kamercode**
+Staat het spel in twee tabbladen open, dan krijgt het tweede een tijdelijke code. Ook een andere browser, een ander apparaat of een privévenster heeft een eigen code.
 
 **'Deze tuin is vol'**
 Er zijn al 8 spelers.
@@ -157,7 +170,7 @@ Klaar met spelen? Klik in dat venster en druk op Ctrl + C, ook op een Mac.
 
 > Sla `git pull` en `npm install` niet over. Je kunt alleen samen spelen als iedereen dezelfde versie heeft.
 
-Stuur elkaar de kamercode, niet het adres `localhost:5173`. Dat adres werkt alleen op je eigen computer. Met de kamercode kun je ook samen spelen met iemand die het spel op de website opent.
+Stuur elkaar de kamercode, niet het adres `localhost:5173` en ook niet de uitnodigingslink, want die begint dan met dat adres. Dat werkt alleen op je eigen computer. Met de kamercode kun je ook samen spelen met iemand die het spel op de website opent.
 
 ### Problemen bij zelf draaien
 

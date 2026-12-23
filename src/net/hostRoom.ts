@@ -4,12 +4,14 @@ import type { AnimalKind } from '../sim/animals';
 import { FreeForAllRound } from '../sim/freeForAll';
 import { HideRound } from '../sim/hide';
 import { ImpostorRound } from '../sim/impostor';
-import { Lobby, type LobbyState } from '../sim/lobby';
+import { Lobby, MAX_PLAYERS, type LobbyState } from '../sim/lobby';
 import type { GameMode, RoundGame, RoundInfo } from '../sim/modes';
 import { PetrykRound } from '../sim/petryk';
 import { STEP, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import { Visitors } from '../sim/visitors';
-import { FINE, PROTOCOL_VERSION, packPigeon, parseClientMessage, type ClientMessage, type Condition, type HostMessage, type HostReason } from './protocol';
+import { Door, refuse, type JoinMessage } from './door';
+import type { GardenStatus } from './gardenStatus';
+import { FINE, PROTOCOL_VERSION, packPigeon, parseClientMessage, type ClientMessage, type Condition, type HostMessage } from './protocol';
 import { PoseBuffer, SILENCE_LIMIT, STEPS_PER_UPDATE, blendPose, toPose, type Channel, type Pose, type Room } from './room';
 
 const HOST_ID = 0;
@@ -24,6 +26,8 @@ const MAX_CREDIT = 10;
 
 interface Guest {
   channel: Channel;
+  /** Hiermee herkennen we iemand die opnieuw binnenkomt. Leeg als hij niets meestuurde. */
+  key: string;
   queue: { seq: number; input: PigeonInput }[];
   ack: number;
   credit: number;
@@ -45,13 +49,14 @@ export class HostRoom implements Room {
   /** Iedereen in de lobbytuin, de host ook. */
   private readonly visitors: Visitors;
   private readonly guests = new Map<number, Guest>();
-  private readonly waiting = new Map<Channel, number>();
+  private readonly door = new Door(() => this.status);
   private readonly buffer = new PoseBuffer();
   private previous: PigeonState;
   private current: PigeonState;
   private nextId = HOST_ID + 1;
   private steps = 0;
-  private now = 0;
+  /** Null tot de eerste stap: pas dan is bekend hoe laat het is. */
+  private now: number | null = null;
   private open = true;
 
   constructor(private readonly garden: GameMap, name: string, animal?: AnimalKind) {
@@ -78,23 +83,40 @@ export class HostRoom implements Room {
     return this.game?.bodyOf(HOST_ID)?.id ?? HOST_ID;
   }
 
-  /** Iemand klopt aan. Die hoort pas bij de tuin na een geldig `join`-bericht. */
-  accept(channel: Channel): void {
-    if (!this.open) return refuse(channel, 'host-stopped');
-    this.waiting.set(channel, this.now);
-    channel.onClose = () => this.waiting.delete(channel);
-    channel.onMessage = (data) => {
-      const message = parseClientMessage(data);
-      if (message?.type !== 'join') return;
-      this.waiting.delete(channel);
-      if (message.v !== PROTOCOL_VERSION) return refuse(channel, 'version');
-      if (this.rules.isFull) return refuse(channel, 'full');
-      if (this.rules.hasStarted) return refuse(channel, 'started');
-      this.admit(channel, message.name, message.animal);
+  /** Wat iemand hoort die alleen vraagt hoe het gaat. */
+  get status(): GardenStatus {
+    const { players, hostId, mode, phase } = this.lobby;
+    return {
+      v: PROTOCOL_VERSION, name: players.find(({ id }) => id === hostId)!.name, players: players.length, max: MAX_PLAYERS,
+      mode, playing: phase === 'started', away: false,
     };
   }
 
+  /**
+   * Iemand klopt aan. Die hoort pas bij de tuin na een geldig `join`-bericht.
+   * `keep` zegt of de gast de code waarmee hij kwam mag bewaren.
+   */
+  accept(channel: Channel, keep = true): void {
+    if (!this.open) return refuse(channel, 'host-stopped');
+    this.door.knock(channel, (message) => this.enter(channel, message, keep));
+  }
+
+  private enter(channel: Channel, message: JoinMessage, keep: boolean): void {
+    if (message.v !== PROTOCOL_VERSION) return refuse(channel, 'version');
+    // Dezelfde speler komt terug na een haperende verbinding. De oude verbinding is dan dood of overbodig.
+    for (const [id, guest] of [...this.guests]) {
+      if (!message.key || guest.key !== message.key) continue;
+      refuse(guest.channel, 'replaced');
+      this.dismiss(id);
+    }
+    if (this.rules.isFull) return refuse(channel, 'full');
+    if (this.rules.hasStarted) return refuse(channel, 'started');
+    this.admit(channel, message, keep);
+  }
+
   step(input: PigeonInput, now: number): void {
+    // Wie al vóór de eerste stap binnenkwam, heeft pas vanaf nu iets van zich laten horen.
+    if (this.now === null) for (const guest of this.guests.values()) guest.lastHeard = now;
     this.now = now;
     this.previous = this.current;
     const animals = this.game ?? this.visitors;
@@ -115,11 +137,7 @@ export class HostRoom implements Room {
         guest.ack = next.seq;
       }
     }
-    for (const [channel, since] of [...this.waiting]) {
-      if (now - since <= SILENCE_LIMIT) continue;
-      this.waiting.delete(channel);
-      channel.close();
-    }
+    this.door.tick(now);
 
     if (this.game) {
       this.game.tick();
@@ -176,29 +194,28 @@ export class HostRoom implements Room {
     this.publishPositions();
   }
 
-  leave(): void {
+  leave(closing = false): void {
+    const reason = closing ? 'host-gone' : 'host-stopped';
     this.open = false;
-    for (const channel of [...this.waiting.keys(), ...[...this.guests.values()].map((g) => g.channel)]) {
-      refuse(channel, 'host-stopped');
-    }
-    this.waiting.clear();
+    this.door.close(reason);
+    for (const { channel } of this.guests.values()) refuse(channel, reason);
     this.guests.clear();
   }
 
-  private admit(channel: Channel, name: string, animal: AnimalKind): void {
+  private admit(channel: Channel, { name, animal, key }: JoinMessage, keep: boolean): void {
     const id = this.nextId++;
-    const guest: Guest = { channel, queue: [], ack: 0, credit: 0, lastHeard: this.now };
+    const guest: Guest = { channel, key, queue: [], ack: 0, credit: 0, lastHeard: this.now ?? 0 };
     this.guests.set(id, guest);
     this.visitors.add(id);
     channel.onClose = () => this.dismiss(id);
     channel.onMessage = (data) => {
       const message = parseClientMessage(data);
       if (!message) return;
-      guest.lastHeard = this.now;
+      guest.lastHeard = this.now ?? 0;
       this.handle(id, guest, message);
     };
     this.rules.add(id, name, animal);
-    send(channel, { type: 'welcome', id });
+    send(channel, { type: 'welcome', id, keep });
     this.publishLobby();
     this.publishPositions();
   }
@@ -222,6 +239,7 @@ export class HostRoom implements Room {
         this.rules.setAnimal(id, message.animal);
         return this.publishLobby();
       case 'join':
+      case 'ask':
         return;
     }
   }
@@ -278,7 +296,7 @@ export class HostRoom implements Room {
       ?? this.visitors.all.map(({ id, state, attacks }) => ({ ...FINE, id, state, attacks }));
     // Ook de host krijgt alleen te zien wat hij als speler mag weten.
     const own = game?.visibleTo?.(HOST_ID) ?? everyone;
-    this.buffer.push(this.now, own.filter(({ id }) => id !== this.bodyId).map((animal) => toPose(animal.id, animal.state, animal)));
+    this.buffer.push(this.now ?? 0, own.filter(({ id }) => id !== this.bodyId).map((animal) => toPose(animal.id, animal.state, animal)));
     const pigeons = everyone.map((animal) => packPigeon(animal.id, animal.state, animal));
     for (const [id, { channel, ack }] of this.guests) {
       const visible = game?.visibleTo?.(id).map((animal) => animal.id);
@@ -292,11 +310,5 @@ export class HostRoom implements Room {
 
 function send(channel: Channel, message: HostMessage): void {
   channel.send(message);
-}
-
-export function refuse(channel: Channel, reason: HostReason): void {
-  channel.onMessage = channel.onClose = null;
-  send(channel, { type: 'error', reason });
-  channel.close();
 }
 

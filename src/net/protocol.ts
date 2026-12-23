@@ -10,21 +10,28 @@ import type { RoundBasics, RoundPhase } from '../sim/round';
 import { FULL, type Stamina } from '../sim/stamina';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 22;
+export const PROTOCOL_VERSION = 23;
 
-/** Redenen die de host kan geven om je niet (meer) toe te laten. */
-export const HOST_REASONS = ['version', 'full', 'started', 'host-away', 'host-stopped'] as const;
+/**
+ * Redenen die de host kan geven om je niet (meer) toe te laten. Bij `host-gone` sluit of ververst hij de
+ * pagina en kan hij zo terug zijn, bij `host-stopped` gaat hij zelf naar een andere tuin.
+ */
+export const HOST_REASONS = ['version', 'full', 'started', 'host-away', 'host-gone', 'host-stopped', 'replaced'] as const;
 export type HostReason = (typeof HOST_REASONS)[number];
 
 export type ClientMessage =
-  | { type: 'join'; v: number; name: string; animal: AnimalKind }
+  /** Vraagt alleen hoe het gaat, zie `GardenStatus`. Dit blijft in elke versie hetzelfde. */
+  | { type: 'ask' }
+  /** `key` is een willekeurig kenmerk van het tabblad, om iemand te herkennen die terugkomt. */
+  | { type: 'join'; v: number; name: string; animal: AnimalKind; key: string }
   | { type: 'input'; seq: number; input: PigeonInput }
   | { type: 'ready'; ready: boolean }
   | { type: 'name'; name: string }
   | { type: 'animal'; animal: AnimalKind };
 
 export type HostMessage =
-  | { type: 'welcome'; id: number }
+  /** `keep` zegt of de code van deze tuin ook de volgende keer nog werkt. */
+  | { type: 'welcome'; id: number; keep: boolean }
   | { type: 'lobby'; lobby: LobbyState }
   /** Persoonlijk: elke speler hoort alleen welk dier hij zelf is. */
   | { type: 'round'; round: RoundInfo }
@@ -61,10 +68,15 @@ const isOneOf = <T extends string>(options: readonly T[], value: unknown): value
 export function parseClientMessage(data: unknown): ClientMessage | null {
   if (!isObject(data)) return null;
   switch (data.type) {
+    case 'ask':
+      return { type: 'ask' };
     case 'join':
       if (!isNumber(data.v) || !isShortText(data.name)) return null;
       // Een andere versie kent misschien andere dieren. Die krijgt gewoon te horen dat de versie niet klopt.
-      return { type: 'join', v: data.v, name: data.name, animal: isAnimalKind(data.animal) ? data.animal : DEFAULT_ANIMAL };
+      return {
+        type: 'join', v: data.v, name: data.name, animal: isAnimalKind(data.animal) ? data.animal : DEFAULT_ANIMAL,
+        key: isShortText(data.key) ? data.key : '',
+      };
     case 'input': {
       const { seq, input } = data;
       if (!isCount(seq) || !isObject(input)) return null;
@@ -89,7 +101,7 @@ export function parseHostMessage(data: unknown): HostMessage | null {
   if (!isObject(data)) return null;
   switch (data.type) {
     case 'welcome':
-      return isCount(data.id) ? { type: 'welcome', id: data.id } : null;
+      return isCount(data.id) ? { type: 'welcome', id: data.id, keep: data.keep === true } : null;
     case 'lobby': {
       const lobby = parseLobby(data.lobby);
       return lobby && { type: 'lobby', lobby };
