@@ -1,4 +1,5 @@
 import { DEFAULT_ANIMAL, isAnimalKind, type AnimalKind } from '../sim/animals';
+import { isEmote } from '../sim/emotes';
 import { HEARTS, type FreeForAllInfo } from '../sim/freeForAll';
 import type { HideInfo, HideResult } from '../sim/hide';
 import type { ImpostorInfo } from '../sim/impostor';
@@ -10,7 +11,7 @@ import type { RoundBasics, RoundPhase } from '../sim/round';
 import { FULL, type Stamina } from '../sim/stamina';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 27;
+export const PROTOCOL_VERSION = 28;
 
 /**
  * Redenen die de host kan geven om je niet (meer) toe te laten. Bij `host-gone` sluit of ververst hij de
@@ -83,11 +84,12 @@ export function parseClientMessage(data: unknown): ClientMessage | null {
     case 'input': {
       const { seq, input } = data;
       if (!isCount(seq) || !isObject(input)) return null;
-      const { moveX, moveZ, yaw, peck, jump, sprint } = input;
+      const { moveX, moveZ, yaw, peck, jump, sprint, emote } = input;
       if (!isNumber(moveX) || !isNumber(moveZ) || !isNumber(yaw)) return null;
       if (typeof peck !== 'boolean' || typeof jump !== 'boolean' || typeof sprint !== 'boolean') return null;
       if (Math.abs(moveX) > 1 || Math.abs(moveZ) > 1) return null;
-      return { type: 'input', seq, input: { moveX, moveZ, yaw, peck, jump, sprint } };
+      if (emote !== undefined && !isEmote(emote)) return null;
+      return { type: 'input', seq, input: { moveX, moveZ, yaw, peck, jump, sprint, ...(emote && { emote }) } };
     }
     case 'ready':
       return typeof data.ready === 'boolean' ? { type: 'ready', ready: data.ready } : null;
@@ -217,14 +219,15 @@ function parseHide({ seeker, timeLeft, found, caught, hidden, outside, placed, n
 
 function parsePigeon(data: unknown): PigeonEntry | null {
   if (!isObject(data)) return null;
-  const { id, x, z, y, yaw, head, vx, vz, vy, peckLeft, pecks, slowLeft, life, carries, attacks, angry, dead } = data;
+  const { id, x, z, y, yaw, head, vx, vz, vy, peckLeft, pecks, slowLeft, life, carries, attacks, angry, dead, emotes, emote, emoteTime } = data;
   if (!isCount(id) || !isCount(pecks) || !isCount(life)) return null;
   if (!isNumber(y) || !isNumber(vy) || !isNumber(slowLeft) || !isCount(attacks)) return null;
   if (typeof angry !== 'boolean' || typeof dead !== 'boolean' || typeof carries !== 'boolean') return null;
   if (!isNumber(x) || !isNumber(z) || !isNumber(yaw) || !isNumber(vx) || !isNumber(vz) || !isNumber(peckLeft)) return null;
+  if (!isCount(emotes) || (emote !== 0 && !isEmote(emote)) || !isNumber(emoteTime) || emoteTime < 0) return null;
   // Verder draait geen enkel dier zijn kop.
   if (!isNumber(head) || Math.abs(head) > HEAD_LIMIT) return null;
-  return { id, x, z, y, yaw, head, vx, vz, vy, peckLeft, pecks, slowLeft, life, carries, attacks, angry, dead };
+  return { id, x, z, y, yaw, head, vx, vz, vy, peckLeft, pecks, slowLeft, life, carries, attacks, angry, dead, emotes, emote, emoteTime };
 }
 
 /** Kortere getallen op de lijn. Een tiende millimeter is nauwkeurig genoeg. */
@@ -248,5 +251,8 @@ export function packPigeon(id: number, state: PigeonState, { attacks, angry, dea
     attacks,
     angry,
     dead,
+    emotes: state.emotes,
+    emote: state.emote,
+    emoteTime: round(state.emoteTime),
   };
 }

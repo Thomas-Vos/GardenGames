@@ -147,6 +147,8 @@ export class GuestRoom implements Room {
     self.z += this.offsetZ;
     self.y = Math.max(this.map.terrain(self.x, self.z), self.y + this.offsetY);
     self.pecks = this.current.pecks;
+    self.emotes = this.current.emotes;
+    self.emote = self.dead ? 0 : this.current.emote;
     return [self, ...others.filter((pose) => pose.id !== bodyId)];
   }
 

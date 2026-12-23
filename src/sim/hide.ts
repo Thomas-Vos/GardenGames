@@ -1,5 +1,6 @@
 import type { GameMap, HideMap, HidingSpot } from '../maps/types';
 import { ANIMALS, type AnimalKind } from './animals';
+import { NO_EMOTE } from './emotes';
 import { PIGEON_HEIGHT, STEP, idle, lookOf, stepPigeon, type PigeonInput, type PigeonState } from './pigeon';
 import { FIRST_BODY, NO_BODY, findVictim, shuffled, type Body, type Place, type RoundBasics, type RoundPhase } from './round';
 import { isOver } from './shape';
@@ -104,7 +105,7 @@ export class HideRound {
       body: {
         id: ids.pop()!, kind, attacks: 0, angry: false, dead: false,
         state: {
-          ...place, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0,
+          ...place, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0, ...NO_EMOTE,
           stamina: freshStamina(player === this.seeker ? SEEKER_RUN_TIME : HIDER_RUN_TIME),
         },
       },
@@ -262,7 +263,7 @@ export class HideRound {
     const { x, y, z } = shuffled(this.map.hide.spots, this.random).find(isFree) ?? this.map.hide.spots[0]!;
     const { state } = actor.body;
     // Een ander levensgetal: iedereen ziet het dier meteen daar staan, zonder dat het erheen schuift.
-    const placed: PigeonState = { ...state, x, y, z, vx: 0, vz: 0, vy: 0, life: state.life + 1 };
+    const placed: PigeonState = { ...state, x, y, z, vx: 0, vz: 0, vy: 0, life: state.life + 1, emote: 0 };
     actor.body.state = placed;
     actor.placed = true;
   }

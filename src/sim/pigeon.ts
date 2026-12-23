@@ -1,4 +1,5 @@
 import type { Collider, GameMap } from '../maps/types';
+import { NO_EMOTE, stepEmote, type Emote, type EmoteState } from './emotes';
 import { isOver, toLocal, toWorld } from './shape';
 import { canRun, stepStamina, type Stamina } from './stamina';
 
@@ -49,9 +50,11 @@ export interface PigeonInput {
   jump: boolean;
   /** Rennen in plaats van lopen. */
   sprint: boolean;
+  /** De emote die je nu kiest. Meestal staat hier niets. */
+  emote?: Emote;
 }
 
-export interface PigeonState {
+export interface PigeonState extends EmoteState {
   x: number;
   z: number;
   /** Hoogte van de poten, gemeten vanaf nul en dus met de heuvel erbij. */
@@ -153,6 +156,8 @@ export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap)
     vz *= maxSpeed / speed;
   }
 
+  const { emotes, emote, emoteTime } = stepEmote(state, input.emote, grounded && !jumps && !moves && peckLeft === 0, STEP);
+
   // De grond kan ook de bovenkant van een voorwerp zijn waar je op springt.
   const ground = groundHeight(x, z, y, map);
   const ceiling = ceilingHeight(x, z, y, map);
@@ -167,7 +172,7 @@ export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap)
     vy = 0;
   }
 
-  return { x, z, y, yaw, head, vx, vz, vy, peckLeft, pecks, slowLeft, carries: state.carries, life: state.life, stamina };
+  return { x, z, y, yaw, head, vx, vz, vy, peckLeft, pecks, slowLeft, carries: state.carries, life: state.life, stamina, emotes, emote, emoteTime };
 }
 
 export function spawnPigeon(map: GameMap, index: number): PigeonState {
@@ -190,6 +195,7 @@ export function spawnPigeon(map: GameMap, index: number): PigeonState {
     carries: false,
     life: 0,
     stamina: null,
+    ...NO_EMOTE,
   };
 }
 

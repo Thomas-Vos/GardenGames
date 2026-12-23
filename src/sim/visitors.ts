@@ -76,8 +76,8 @@ export class Visitors {
   }
 
   private restart(victim: Visitor, attacker: Visitor): void {
-    const { pecks, life } = victim.state;
-    victim.state = { ...this.freeSpot(victim, attacker), pecks, life: life + 1 };
+    const { pecks, life, emotes } = victim.state;
+    victim.state = { ...this.freeSpot(victim, attacker), pecks, emotes, life: life + 1 };
     victim.safeLeft = SAFE_TIME;
   }
 

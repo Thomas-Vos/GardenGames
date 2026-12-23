@@ -96,7 +96,7 @@ export class ImpostorRound extends Round {
     if (body.state.pecks === pecks) return;
     rage.pause = BITE_PAUSE;
     body.attacks++;
-    target.body.state = { ...target.body.state, slowLeft: SLOW_TIME };
+    target.body.state = { ...target.body.state, slowLeft: SLOW_TIME, emote: 0 };
   }
 
   /** Pikken vlak bij een ander dier is een aanval. Anders was het gewoon een kruimel. */

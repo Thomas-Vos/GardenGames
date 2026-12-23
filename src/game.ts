@@ -25,6 +25,7 @@ import { animalPortraits } from './render/portraits';
 import { CHANGE_TIME, SceneView } from './render/scene';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { ANIMALS } from './sim/animals';
+import type { Emote } from './sim/emotes';
 import { SAFE_TIME as HURT_TIME, type FighterInfo, type FreeForAllInfo } from './sim/freeForAll';
 import { nearestInteractable } from './sim/interact';
 import type { HideInfo } from './sim/hide';
@@ -44,6 +45,8 @@ import { Ui, hostName, startBowlText, type Label, type UiState } from './ui/ui';
 const STEP_MS = STEP * 1000;
 /** Zoveel stappen onthoudt het spel een sprong die je net vóór het landen indrukt. */
 const JUMP_MEMORY = 4;
+/** Zoveel stappen wacht een gekozen emote tot je stilstaat op de grond. */
+const EMOTE_MEMORY = 30;
 /** Verder weg dan dit hoor je andere dieren niet. In een ronde is dat dichterbij. */
 const HEARING = { garden: 9, round: 4.5, hide: 3 };
 
@@ -105,6 +108,8 @@ export class Game {
   private suggestedTurning = false;
   private peck = false;
   private jumpMemory = 0;
+  /** De emote die je koos maar die nog niet begonnen is, met het aantal emotes tot dan toe. */
+  private emote: { emote: Emote; before: number; left: number } | null = null;
   private simulated = performance.now();
   private lastFrame = performance.now();
   private readonly frameRate = new FrameRate();
@@ -161,6 +166,7 @@ export class Game {
         return animalPortraits();
       },
       hearAnimal: (kind) => this.sounds.animals.sample(kind),
+      playEmote: (emote) => (this.emote = { emote, before: this.selfPose()?.emotes ?? 0, left: EMOTE_MEMORY }),
       panelChanged: (open) => {
         this.controls.setActive(!open);
         if (open) return;
@@ -181,6 +187,10 @@ export class Game {
     this.ui.setTouch(this.controls.usesTouch);
     this.controls.onPeck = () => this.usePeck();
     this.controls.onJump = () => (this.jumpMemory = JUMP_MEMORY);
+    this.controls.wheel = this.ui.emotes;
+    this.controls.onEmote = () => {
+      if (this.mayEmote) this.ui.openEmotes(kindOf(this.room, this.room.bodyId));
+    };
     this.controls.onSwitchShoulder = () => this.changeSettings({ shoulder: this.settings.shoulder === 'left' ? 'right' : 'left' });
     this.controls.onMenu = () => this.ui.open('menu');
     this.controls.onUnlock = () => {
@@ -259,16 +269,33 @@ export class Game {
     if (now - this.simulated > 500) this.simulated = now - 500;
     while (now - this.simulated >= STEP_MS) {
       this.simulated += STEP_MS;
-      const input = { ...this.controls.movement(), yaw: this.controls.look.steer(this.room.heading), peck: this.peck, jump: this.jumpMemory > 0 };
+      const input = { ...this.controls.movement(), yaw: this.controls.look.steer(this.room.heading), peck: this.peck, jump: this.jumpMemory > 0, ...(this.emote && { emote: this.emote.emote }) };
       this.peck = false;
       this.jumpMemory = Math.max(0, this.jumpMemory - 1);
       this.room.step(input, this.simulated / 1000);
+      this.emoteStepped(input.peck || input.jump);
     }
     this.awayDoor.tick(now / 1000);
     this.announcer.tick(now / 1000);
     this.lookForCompany(now);
     if (this.room.round !== this.lastRound) this.roundChanged();
     if (this.room.lobby !== this.lastLobby) this.lobbyChanged();
+  }
+
+  /** Alleen wie zelf zijn dier bestuurt, kan een emote kiezen. */
+  private get mayEmote(): boolean {
+    return !this.ui.openPanel && isControlling(this.room.round, this.room.selfId);
+  }
+
+  /** Vergeet de gekozen emote zodra die begonnen is, of als je iets anders gaat doen. */
+  private emoteStepped(acted: boolean): void {
+    const { emote } = this;
+    if (!emote) return;
+    if (acted || !isControlling(this.room.round, this.room.selfId) || this.selfPose()?.emotes !== emote.before) this.emote = null;
+    else if (--emote.left <= 0) {
+      this.emote = null;
+      this.ui.toast('Sta even stil voor een emote.');
+    }
   }
 
   private lobbyChanged(): void {
@@ -468,6 +495,7 @@ export class Game {
     if (round?.mode === 'petryk') this.guidePetryk(round, self, poses);
     if (round?.mode === 'ffa') this.guideFreeForAll(round, self, poses);
 
+    if (this.ui.emotes.isOpen && !this.mayEmote) this.ui.emotes.close();
     this.ui.setPrompt(this.nearby(self));
     this.ui.setStamina(round && isControlling(round, selfId) ? this.room.stamina : null);
     this.ui.touch.showStick(this.controls.pad.stick);
@@ -770,6 +798,7 @@ export class Game {
     this.room.leave();
     this.sounds.stopChildCall();
     this.room = room;
+    this.emote = null;
     this.visitCode = visitCode;
     this.lastLobby = room.lobby;
     this.lastRound = null;

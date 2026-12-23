@@ -28,6 +28,8 @@ export interface Bather {
   attacks?: number;
   life?: number;
   dead?: boolean;
+  /** Een emote gaat voor. */
+  emote?: number;
 }
 
 /** Konijnen graven in het zand, waar kippen erin baden. */
@@ -48,7 +50,7 @@ export function inSand(x: number, z: number): boolean {
  */
 export function restInSand(rest: number, kind: AnimalKind, before: Bather, now: Bather, floor: number, map: GameMap, dt: number): number {
   const still = Math.abs(now.speed) < STILL && now.y - floor < 0.03
-    && now.pecks === before.pecks && now.attacks === before.attacks && now.life === before.life && !now.dead;
+    && now.pecks === before.pecks && now.attacks === before.attacks && now.life === before.life && !now.dead && !now.emote;
   return map.id === 'garden' && likesSand(kind) && still && inSand(now.x, now.z) ? rest + dt : 0;
 }
 

@@ -7,15 +7,27 @@ const LEFT = ['KeyA', 'ArrowLeft'];
 const RIGHT = ['KeyD', 'ArrowRight'];
 const SPRINT = ['ShiftLeft', 'ShiftRight'];
 const MOVEMENT = new Set([...FORWARD, ...BACK, ...LEFT, ...RIGHT, ...SPRINT]);
-const PLAY_KEYS = new Set([...MOVEMENT, 'KeyE', 'KeyQ', 'Space', 'Escape']);
+const PLAY_KEYS = new Set([...MOVEMENT, 'KeyE', 'KeyQ', 'KeyF', 'Space', 'Escape']);
 
 const LEFT_BUTTON = 0;
+/** Eén druk op Esc komt soms twee keer aan: als toets en als losgelaten muis. Zoveel milliseconden hoort dat bij elkaar. */
+const ESCAPE_ECHO = 300;
 const BASE_SENSITIVITY = 0.0024;
 /** Vegen draait sneller dan de muis, want je duim komt minder ver. Een half scherm is ongeveer een halve draai. */
 const TOUCH_SENSITIVITY = 0.0065;
 
 /** De knoppen op een touchscherm. */
-export type TouchButton = 'peck' | 'jump';
+export type TouchButton = 'peck' | 'jump' | 'emote';
+
+/** Een rond menu dat over het spel heen ligt terwijl je dier door kan lopen. */
+export interface WheelMenu {
+  readonly isOpen: boolean;
+  move(dx: number, dy: number): void;
+  confirm(): void;
+  /** Kiest een taartpunt met zijn nummer, vanaf 1. */
+  pick(slice: number): void;
+  close(): void;
+}
 
 /**
  * Toetsenbord, muis en touchscherm. De muis draait de camera, en je dier kijkt mee. Op een
@@ -27,6 +39,9 @@ export class Controls {
   sensitivity = 1;
   onPeck: () => void = () => {};
   onJump: () => void = () => {};
+  /** De speler wil het menu met emotes openen. Is het open, dan gaan muis, klikken en cijfers daarheen. */
+  onEmote: () => void = () => {};
+  wheel: WheelMenu | null = null;
   onSwitchShoulder: () => void = () => {};
   onMenu: () => void = () => {};
   /** De speler drukte op Esc terwijl de muis vastzat. */
@@ -38,6 +53,8 @@ export class Controls {
   private active = true;
   private dragging = false;
   private releasing = false;
+  /** Wanneer Esc het ronde menu sloot. Het gewone menu blijft dan dicht. */
+  private wheelEscaped = -Infinity;
   /** Een telefoon of tablet begint met aanraken. Verder beslist wat je het laatst gebruikte. */
   private touching = matchMedia('(pointer: coarse)').matches;
 
@@ -49,6 +66,12 @@ export class Controls {
     canvas.addEventListener('mousedown', (event) => {
       // Alleen de linkermuisknop doet iets. Op een Mac is Ctrl met een klik hetzelfde als de rechter.
       if (!this.active || this.touching || event.button !== LEFT_BUTTON || event.ctrlKey) return;
+      if (this.wheel?.isOpen) {
+        // Met een losse muis klik je op een taartpunt zelf. Ernaast klikken sluit het menu.
+        if (this.locked) this.wheel.confirm();
+        else this.wheel.close();
+        return;
+      }
       this.dragging = true;
       // De eerste klik pakt alleen de muis vast.
       if (!this.locked) this.lock();
@@ -58,6 +81,10 @@ export class Controls {
       if (event.button === LEFT_BUTTON) this.dragging = false;
     });
     window.addEventListener('mousemove', (event) => {
+      if (this.wheel?.isOpen) {
+        if (this.locked) this.wheel.move(event.movementX, event.movementY);
+        return;
+      }
       if (!this.active || !(this.locked || this.dragging)) return;
       const scale = BASE_SENSITIVITY * this.sensitivity;
       this.look.turn(-event.movementX * scale, event.movementY * scale);
@@ -65,7 +92,9 @@ export class Controls {
     document.addEventListener('pointerlockchange', () => {
       if (this.locked) return;
       this.dragging = false;
-      if (!this.releasing) this.onUnlock();
+      // Esc laat van de browser altijd de muis los. Met het ronde menu open sluit dat alleen dat menu.
+      if (this.wheel?.isOpen) this.escapeWheel(this.wheel);
+      else if (!this.releasing && !this.escapedWheel) this.onUnlock();
       this.releasing = false;
     });
     this.listenToTouch();
@@ -83,8 +112,10 @@ export class Controls {
       if (!this.active) return;
       this.setTouching(event.pointerType !== 'mouse');
       this.pad.press(event.pointerId, event.clientX, event.clientY, 'steer', event.timeStamp / 1000);
-      if (button === 'peck') this.onPeck();
-      else this.onJump();
+      if (button === 'peck') this.tap();
+      else if (button === 'jump') this.onJump();
+      else if (this.wheel?.isOpen) this.wheel.close();
+      else this.onEmote();
     });
     keepTouch(element);
   }
@@ -107,16 +138,22 @@ export class Controls {
       }
       const swipe = pad.move(event.pointerId, event.clientX, event.clientY);
       const scale = TOUCH_SENSITIVITY * this.sensitivity;
-      if (swipe) this.look.turn(-swipe.dx * scale, swipe.dy * scale);
+      if (swipe && !this.wheel?.isOpen) this.look.turn(-swipe.dx * scale, swipe.dy * scale);
     });
     window.addEventListener('pointerup', (event) => {
-      if (pad.lift(event.pointerId, event.timeStamp / 1000)) this.onPeck();
+      if (pad.lift(event.pointerId, event.timeStamp / 1000)) this.tap();
     });
     window.addEventListener('pointercancel', (event) => pad.drop(event.pointerId));
     // Een andere app of een vergrendeld scherm meldt niet altijd dat je vingers weg zijn.
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.release();
     });
+  }
+
+  /** Pikken op een touchscherm. Ligt het ronde menu open, dan sluit een tik ernaast alleen dat menu. */
+  private tap(): void {
+    if (this.wheel?.isOpen) this.wheel.close();
+    else this.onPeck();
   }
 
   private setTouching(touching: boolean): void {
@@ -189,6 +226,11 @@ export class Controls {
       event.preventDefault();
     } else if (event.repeat) {
       return;
+    } else if (this.wheel?.isOpen && this.wheelKey(this.wheel, event.code)) {
+      event.preventDefault();
+    } else if (event.code === 'KeyF') {
+      event.preventDefault();
+      this.onEmote();
     } else if (event.code === 'KeyE') {
       event.preventDefault();
       this.onPeck();
@@ -200,8 +242,28 @@ export class Controls {
       this.onSwitchShoulder();
     } else if (event.code === 'Escape') {
       event.preventDefault();
-      this.onMenu();
+      if (!this.escapedWheel) this.onMenu();
     }
+  }
+
+  private escapeWheel(wheel: WheelMenu): void {
+    this.wheelEscaped = performance.now();
+    wheel.close();
+  }
+
+  private get escapedWheel(): boolean {
+    return performance.now() - this.wheelEscaped < ESCAPE_ECHO;
+  }
+
+  /** Geeft terug of het ronde menu deze toets gebruikt. Springen kan gewoon door. */
+  private wheelKey(wheel: WheelMenu, code: string): boolean {
+    const digit = /^(?:Digit|Numpad)([1-5])$/.exec(code)?.[1];
+    if (digit) wheel.pick(Number(digit));
+    else if (code === 'KeyF') wheel.confirm();
+    else if (code === 'Escape') this.escapeWheel(wheel);
+    // Pikken wacht tot het menu dicht is.
+    else return code === 'KeyE';
+    return true;
   }
 }
 
