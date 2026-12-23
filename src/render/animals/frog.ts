@@ -130,10 +130,13 @@ export class FrogModel extends AnimalModel {
     return { parent: this.head, at: [0, 0.082 - NECK.y, -0.14 - NECK.z] as const };
   }
 
-  protected animate({ air, jump, peck, attack, look, walking, distance }: Readonly<Motion>): void {
-    // Een aanval: de tong schiet naar voren.
-    this.tongue.visible = attack > 0.02;
-    this.tongue.scale.z = Math.max(0.01, attack * 0.32);
+  protected animate(motion: Readonly<Motion>): void {
+    const { air, jump, peck, attack, look, walking, distance, dance, beat, trick, trickTime } = motion;
+    // Een aanval: de tong schiet naar voren. Bij zijn emote steekt hij hem uit, en wiebelt ermee.
+    const out = trick * (0.11 + Math.sin(trickTime * 9) * 0.025);
+    this.tongue.visible = attack > 0.02 || trick > 0.02;
+    this.tongue.scale.z = Math.max(0.01, attack * 0.32, out);
+    this.tongue.rotation.set(-0.3 * trick, Math.sin(trickTime * 6) * 0.3 * trick, 0);
     // Sprongen met gestrekte achterpoten.
     const hop = hopPhase(distance, 1.5);
     const lift = Math.sin(hop * Math.PI) * walking;
@@ -142,8 +145,13 @@ export class FrogModel extends AnimalModel {
     // Schuin staan duwt de poten omlaag, dus dan gaat het lijf iets omhoog.
     this.body.position.y = lift * 0.15 + Math.abs(lean) * 0.045 - peck * 0.012;
     this.body.rotation.x = lean * 0.35 - peck * 0.3 + stretch * 0.3;
+    this.body.rotation.z = this.head.rotation.x = 0;
     this.lookAside(look, TWIST, this.head, this.body, this.stand);
     for (const leg of this.hind) leg.rotation.x = lift * 1.25 - lean * 0.3 + stretch * 1.1 + peck * 0.25;
     for (const leg of this.front) leg.rotation.x = lift * 0.7 - lean * 0.3 + stretch * 0.5 + peck * 0.25;
+    this.sway(motion, 0.05, 0.4, this.head, this.body, this.stand);
+    const step = Math.sin(beat * Math.PI) * dance;
+    this.front[0]!.rotation.x += Math.max(0, step);
+    this.front[1]!.rotation.x += Math.max(0, -step);
   }
 }

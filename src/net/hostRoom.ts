@@ -186,6 +186,8 @@ export class HostRoom implements Room {
     const condition = this.game?.bodyOf(HOST_ID) ?? { ...FINE, attacks: this.visitors.get(HOST_ID).attacks };
     const self = blendPose(toPose(bodyId, this.previous, condition), toPose(bodyId, this.current, condition), alpha);
     self.pecks = this.current.pecks;
+    self.emotes = this.current.emotes;
+    self.emote = self.dead ? 0 : this.current.emote;
     return [self, ...this.buffer.sample(now)];
   }
 

@@ -10,6 +10,7 @@ import { buildYard } from '../render/yard';
 import { ANIMALS, type AnimalKind } from '../sim/animals';
 import { Bot } from '../sim/bot';
 import { NO_INPUT, STEP, stepPigeon, type PigeonState } from '../sim/pigeon';
+import { NO_EMOTE } from '../sim/emotes';
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = element<HTMLCanvasElement>('game');
@@ -30,7 +31,7 @@ scene.traverse((object) => {
 interface Walker { state: PigeonState; bot: Bot }
 
 const standing = (x: number, z: number, yaw = 0): PigeonState => ({
-  x, z, y: yard.terrain(x, z), yaw, head: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0, stamina: null,
+  x, z, y: yard.terrain(x, z), yaw, head: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0, stamina: null, ...NO_EMOTE,
 });
 
 /** Plekken om naartoe te springen. */

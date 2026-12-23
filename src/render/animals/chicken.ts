@@ -154,7 +154,8 @@ export class ChickenModel extends AnimalModel {
     return { parent: this.head, at: [0, 0.124, -0.1] as const };
   }
 
-  protected animate({ air, jump, flying, time, peck, look, walking, distance, bath, shake }: Readonly<Motion>): void {
+  protected animate(motion: Readonly<Motion>): void {
+    const { air, jump, flying, time, peck, look, walking, distance, bath, shake, dance, beat, trick, trickTime } = motion;
     const stride = distance * 9;
     const swing = Math.sin(stride) * walking * (1 - bath);
     this.legs[0]!.rotation.x = flying * 0.8 + swing * 0.6 - bath * 1.5;
@@ -162,7 +163,7 @@ export class ChickenModel extends AnimalModel {
     for (const leg of this.legs) leg.position.y = HIP.y - bath * LEG_SINK;
 
     this.body.position.y = PIVOT + Math.abs(Math.cos(stride)) * 0.01 * walking * (1 - bath) - peck * 0.03 - bath * SINK + shake * Math.sin(time * 31) * 0.006;
-    this.body.rotation.x = -peck * 0.6 + air * 0.3 + jump * 0.15;
+    this.body.rotation.x = -peck * 0.6 + air * 0.3 + jump * 0.15 + trick * 0.2;
     this.body.rotation.z = swing * 0.05 + shake * Math.sin(time * 27) * 0.2;
     this.lookAside(look, TWIST + (PECK_TWIST - TWIST) * Math.max(peck, bath * 0.5), this.head, this.body);
     this.body.rotation.y += shake * Math.sin(time * 13) * 0.12;
@@ -173,8 +174,17 @@ export class ChickenModel extends AnimalModel {
     this.head.rotation.x = -peck * 1.45 - air * 0.15 - shake * 0.35;
     this.head.rotation.z = shake * Math.sin(time * 27 + 1) * 0.3;
 
-    const flap = flying * (1.1 + Math.sin(time * 48) * 0.7) + bath * 0.12 + shake * (0.5 + Math.sin(time * 34) * 0.45);
+    this.sway(motion, -0.02, 1, this.head, this.body);
+    // Om de beurt een poot optillen.
+    const step = Math.sin(beat * Math.PI) * dance * 0.7;
+    this.legs[0]!.rotation.x += Math.max(0, step);
+    this.legs[1]!.rotation.x += Math.max(0, -step);
+
+    const flap = flying * (1.1 + Math.sin(time * 48) * 0.7) + bath * 0.12 + shake * (0.5 + Math.sin(time * 34) * 0.45)
+      + (1 - flying) * (trick * (1.35 + Math.sin(trickTime * 26) * 0.75) + dance * (0.45 + Math.sin(beat * Math.PI * 2) * 0.35));
     this.wings[0]!.rotation.z = -flap;
     this.wings[1]!.rotation.z = flap;
+    // Uitgeslagen vleugels zijn langer dan gevouwen vleugels, anders zie je het fladderen bijna niet.
+    for (const wing of this.wings) wing.scale.y = 1 + trick * 1.1 + dance * 0.5;
   }
 }

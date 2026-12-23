@@ -270,6 +270,7 @@ export class SceneView {
       // Wie liever weinig beweging ziet, krijgt een kip die alleen rustig gaat liggen.
       const shake = this.calm.matches ? 0 : shakeAt(animal.rest);
       animal.model.bathe(isBathing(animal.rest), shake);
+      animal.model.calm = this.calm.matches;
       if (shake > 0) this.spray.throw(pose.x, floor, pose.z, shake, dt, digs(kind) ? pose.yaw : undefined);
       animal.model.update(pose, floor, dt, this.slope(pose.x, pose.z, floor));
       animal.pose = pose;

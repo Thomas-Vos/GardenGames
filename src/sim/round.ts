@@ -1,6 +1,7 @@
 import type { RoundMap } from '../maps/types';
 import type { AnimalKind } from './animals';
 import { Bot, isClear, type Spot } from './bot';
+import { NO_EMOTE } from './emotes';
 import { PIGEON_HEIGHT, STEP, idle, lookOf, stepPigeon, wrapAngle, type PigeonInput, type PigeonState } from './pigeon';
 import { FULL, freshStamina } from './stamina';
 
@@ -134,7 +135,7 @@ export abstract class Round {
       const bot = new Bot(random);
       bot.follow([...map.start.exit, spots[i]!]);
       const state: PigeonState = {
-        x, z, y: map.terrain(x, z), yaw: map.start.yaw, head: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0, stamina: freshStamina(runTime, refillPace),
+        x, z, y: map.terrain(x, z), yaw: map.start.yaw, head: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0, stamina: freshStamina(runTime, refillPace), ...NO_EMOTE,
       };
       return { body: { id: FIRST_BODY + i, kind, state, attacks: 0, angry: false, dead: false }, player, bot, delay: 0 };
     });

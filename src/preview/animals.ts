@@ -7,6 +7,7 @@ import { garden } from '../maps/garden';
 import { toPose } from '../net/room';
 import { SceneView } from '../render/scene';
 import { ANIMALS } from '../sim/animals';
+import { EMOTES, NO_EMOTE, type Emote } from '../sim/emotes';
 import { NO_INPUT, STEP, stepPigeon, type PigeonInput, type PigeonState } from '../sim/pigeon';
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -27,7 +28,7 @@ const walkers = ANIMALS.map((_, i): Walker => {
   const x = -3.2 + (i % 6) * 1.25;
   const z = 1.4 + Math.floor(i / 6) * 1.4;
   return {
-    state: { x, z, y: garden.terrain(x, z), yaw: Math.PI / 2, head: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0, stamina: null },
+    state: { x, z, y: garden.terrain(x, z), yaw: Math.PI / 2, head: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0, stamina: null, ...NO_EMOTE },
     input: { ...NO_INPUT, yaw: Math.PI / 2 },
     wait: 1 + Math.random() * 2,
   };
@@ -36,6 +37,7 @@ const walkers = ANIMALS.map((_, i): Walker => {
 let selected = 0;
 let paused = false;
 let jump = false;
+let emote: Emote | undefined;
 let yaw = 0.5;
 let pitch = 0.22;
 
@@ -73,6 +75,8 @@ element('pause').addEventListener('click', () => {
   element('pause').textContent = paused ? 'Laat lopen' : 'Stilstaan';
 });
 element('jump').addEventListener('click', () => (jump = true));
+// Een emote begint alleen bij dieren die stilstaan.
+for (const number of EMOTES) element(`emote-${number}`).addEventListener('click', () => (emote = number));
 for (const [id, moment] of Object.entries(SOUND_BUTTONS)) {
   element(id).addEventListener('click', () => sounds.animals.sample(ANIMALS[selected]!.kind, moment));
 }
@@ -92,10 +96,11 @@ function frame(now: number): void {
   for (behind += dt; behind >= STEP; behind -= STEP) {
     for (const walker of walkers) {
       think(walker);
-      const input = jump ? { ...walker.input, jump } : walker.input;
+      const input = { ...walker.input, ...(jump && { jump }), ...(emote && { emote }) };
       walker.state = stepPigeon(walker.state, input, garden);
     }
     jump = false;
+    emote = undefined;
   }
   view.updateAnimals(
     walkers.map(({ state }, id) => ({

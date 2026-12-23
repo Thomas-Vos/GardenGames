@@ -31,6 +31,9 @@ const SHOULDER = { x: 0.042, y: 0.12, z: -0.1 };
 /** Zoveel van het opzij kijken doet een konijn met zijn lijf. */
 const TWIST = 0.15;
 const NECK = { y: 0.18, z: -0.125 };
+/** Hier zit een oor aan de kop vast: aan de binnenkant bij een hangoor. */
+const EAR = { x: 0.024, y: 0.06, z: 0.008 };
+const LOP_EAR = { x: 0.04, y: 0.076, z: 0 };
 
 function bodyShape(coat: Coat): THREE.BufferGeometry {
   const { rump, shoulders, belly } = coat;
@@ -48,7 +51,9 @@ function bodyShape(coat: Coat): THREE.BufferGeometry {
   return merge(loft(rings, 12, 3, 4), painted(lumpy(0.036, 1, 0.08).translate(0, 0.155, 0.215), belly));
 }
 
+/** Een oor, met het draaipunt op nul. */
 function earShape(coat: Coat, side: number): THREE.BufferGeometry {
+  const { x, y, z } = coat.lop ? LOP_EAR : EAR;
   const rings: Ring[] = coat.lop
     ? [
         { x: side * 0.03, y: 0.078, z: 0, w: 0.012, h: 0.014, color: INNER_EAR, under: coat.ear },
@@ -65,7 +70,7 @@ function earShape(coat: Coat, side: number): THREE.BufferGeometry {
         { x: side * 0.039, y: 0.19, z: 0.046, w: 0.018, h: 0.006, color: coat.ear, under: INNER_EAR },
         { x: side * 0.041, y: 0.215, z: 0.055, w: 0.004, h: 0.003, color: coat.ear },
       ];
-  return loft(rings, 6, 1, 2);
+  return loft(rings, 6, 1, 2).translate(-side * x, -y, -z);
 }
 
 function headShape(coat: Coat): THREE.BufferGeometry {
@@ -80,8 +85,6 @@ function headShape(coat: Coat): THREE.BufferGeometry {
   ];
   const parts = [
     loft(rings, 10, 2, 2),
-    earShape(coat, -1),
-    earShape(coat, 1),
     painted(new THREE.OctahedronGeometry(0.009, 0).scale(1.2, 0.8, 0.7).translate(0, 0.013, -0.111), '#a8736c'),
   ];
   for (const side of [-1, 1]) {
@@ -101,6 +104,7 @@ function createParts(coat: Coat) {
   return {
     body: bodyShape(coat),
     head: headShape(coat),
+    ears: [earShape(coat, -1), earShape(coat, 1)] as const,
     hind: merge(painted(thigh, coat.rump), painted(foot, coat.feet)),
     front: merge(painted(arm, coat.shoulders), painted(paw, coat.feet)),
   };
@@ -114,6 +118,9 @@ export class RabbitModel extends AnimalModel {
   /** De poten: die blijven staan als het lijf een beetje meedraait. */
   private readonly stand = new THREE.Group();
   private readonly head: THREE.Group;
+  private readonly ears: THREE.Group[];
+  /** Hangoren zwaaien naar buiten, rechtopstaande oren wiebelen. */
+  private readonly lop: boolean;
   private readonly hind: THREE.Group[] = [];
   private readonly front: THREE.Group[] = [];
 
@@ -126,6 +133,9 @@ export class RabbitModel extends AnimalModel {
     this.root.add(this.body);
     this.part(this.body, parts.body, material);
     this.head = this.joint(this.body, 0, NECK.y, NECK.z, parts.head, material);
+    this.lop = coatName === 'lop';
+    const { x, y, z } = this.lop ? LOP_EAR : EAR;
+    this.ears = parts.ears.map((ear, i) => this.joint(this.head, (i ? x : -x), y, z, ear, material));
     this.body.add(this.stand);
     for (const side of [-1, 1]) {
       this.hind.push(this.joint(this.stand, side * HIP.x, HIP.y, HIP.z, parts.hind, material));
@@ -137,7 +147,8 @@ export class RabbitModel extends AnimalModel {
     return { parent: this.head, at: [0, -0.008, -0.104] as const };
   }
 
-  protected animate({ air, jump, time, peck, look, walking, distance, bath, shake }: Readonly<Motion>): void {
+  protected animate(motion: Readonly<Motion>): void {
+    const { air, jump, time, peck, look, walking, distance, bath, shake, dance, beat, trick, trickTime } = motion;
     // Een konijn huppelt: afzetten, zweven en op de voorpoten landen.
     const hop = hopPhase(distance, 1.9);
     const lift = Math.sin(hop * Math.PI) * walking;
@@ -156,5 +167,16 @@ export class RabbitModel extends AnimalModel {
     this.lookAside(look, TWIST, this.head, this.body, this.stand);
     this.hind.forEach((leg) => (leg.rotation.x = lift * 0.95 - lean * 0.2 + stretch * 0.8 + peck * 0.1 + dip));
     this.front.forEach((leg, i) => (leg.rotation.x = -lift * 0.7 - lean * 0.2 + (i ? 0.12 : 0) * lift - stretch * 0.6 + peck * 0.1 + dip + shake * 0.3 + (i ? scratch : -scratch) * 0.75));
+    this.sway(motion, 0.045, 0.8, this.head, this.body, this.stand);
+    const step = Math.sin(beat * Math.PI) * dance;
+    this.front[0]!.rotation.x += Math.max(0, step);
+    this.front[1]!.rotation.x += Math.max(0, -step);
+    // Alleen naar buiten, want naar binnen gaan de oren door elkaar of door de kop.
+    this.ears.forEach((ear, i) => {
+      const side = i ? 1 : -1;
+      const swing = trick * (0.5 + Math.sin(trickTime * 15 + i * Math.PI) * 0.5) + dance * (0.25 - Math.cos(beat * Math.PI * 2) * 0.25);
+      ear.rotation.z = side * swing * (this.lop ? 1.1 : -0.55);
+      ear.rotation.x = this.lop ? 0 : Math.sin(trickTime * 15 + i * Math.PI) * trick * 0.2;
+    });
   }
 }

@@ -165,6 +165,22 @@ Een bord heeft houten palen, een gekleurde rand en een plaat van perkament. Alle
 
 `Esc` opent een klein menu met alleen wat niet in de tuin staat: verder spelen, stoppen of terug naar je eigen tuin, de besturing en de versie. Op een telefoon doet de knop **Menu** dat, en daar staat ook **Volledig scherm**. Tijdens een ronde kun je niet bij de voerbakken, dus dan staat **Instellingen** er ook in.
 
+## Emotes
+Met een emote laat je zien wat je vindt, zonder chat. Met `F` opent een rond menu met vijf even grote taartpunten; op een telefoon doet de knop **Emote** dat.
+
+| Punt | Emote |
+|---|---|
+| 1 | Drie keer schudden met de kop |
+| 2 | Dansen, een paar seconden lang |
+| 3 | Iets wat bij het dier past: duiven, kippen en de haan fladderen, konijnen wiebelen met hun oren, een kikker steekt zijn tong uit en een egel snuffelt met zijn neus omhoog |
+| 4 | Een rondje draaien |
+| 5 | Het menu sluiten |
+
+- **Kiezen:** er is in het spel geen cursor. Je beweegt de muis een kant op, de punt aan die kant licht op, en met klikken of nog een keer `F` kies je hem. De toetsen 1 tot en met 5 werken ook, en `Esc` sluit alleen dit menu. Op een telefoon tik je een punt aan. Ondertussen kun je gewoon lopen, maar niet pikken, en de camera staat stil.
+- **Alleen beeld:** een emote verandert niets aan snelheid, botsen, stamina of spelregels. Bij het rondje draait alleen het dier, niet waar je kijkt.
+- **Wanneer:** in de lobbytuin en in elke gamemode, zolang je zelf je dier bestuurt en stilstaat op de grond. Hij stopt meteen als je loopt, springt, pikt, geraakt wordt of omvalt. Een emote gaat voor het zandbad en het graven.
+- **Samen:** iedereen ziet elkaars emotes. AI-dieren doen ze niet, dus bij Impostor Finder verraad je jezelf ermee.
+
 ## Gamemodes
 
 ### Begin van elke ronde
