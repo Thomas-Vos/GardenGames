@@ -10,20 +10,23 @@ import type { RoundBasics, RoundPhase } from '../sim/round';
 import { FULL, type Stamina } from '../sim/stamina';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 24;
+export const PROTOCOL_VERSION = 25;
 
 /**
  * Redenen die de host kan geven om je niet (meer) toe te laten. Bij `host-gone` sluit of ververst hij de
  * pagina en kan hij zo terug zijn, bij `host-stopped` gaat hij zelf naar een andere tuin.
  */
-export const HOST_REASONS = ['version', 'full', 'started', 'host-away', 'host-gone', 'host-stopped', 'replaced'] as const;
+export const HOST_REASONS = ['version', 'full', 'started', 'host-away', 'host-gone', 'host-stopped', 'replaced', 'removed', 'not-open'] as const;
 export type HostReason = (typeof HOST_REASONS)[number];
 
 export type ClientMessage =
   /** Vraagt alleen hoe het gaat, zie `GardenStatus`. Dit blijft in elke versie hetzelfde. */
   | { type: 'ask' }
-  /** `key` is een willekeurig kenmerk van het tabblad, om iemand te herkennen die terugkomt. */
-  | { type: 'join'; v: number; name: string; animal: AnimalKind; key: string }
+  /**
+   * `key` is een willekeurig kenmerk van het tabblad, om iemand te herkennen die terugkomt. `open` zegt dat je
+   * de tuin van de lijst met open tuinen hebt. Zette iemand er een besloten tuin op, dan kom je er zo niet in.
+   */
+  | { type: 'join'; v: number; name: string; animal: AnimalKind; key: string; open: boolean }
   | { type: 'input'; seq: number; input: PigeonInput }
   | { type: 'ready'; ready: boolean }
   | { type: 'name'; name: string }
@@ -75,7 +78,7 @@ export function parseClientMessage(data: unknown): ClientMessage | null {
       // Een andere versie kent misschien andere dieren. Die krijgt gewoon te horen dat de versie niet klopt.
       return {
         type: 'join', v: data.v, name: data.name, animal: isAnimalKind(data.animal) ? data.animal : DEFAULT_ANIMAL,
-        key: isShortText(data.key) ? data.key : '',
+        key: isShortText(data.key) ? data.key : '', open: data.open === true,
       };
     case 'input': {
       const { seq, input } = data;

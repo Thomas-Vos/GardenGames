@@ -1,5 +1,4 @@
 import { Peer, type PeerOptions } from 'peerjs';
-import type { OwnCode } from './ownCode';
 import { PeerChannel } from './peerChannel';
 import type { Channel } from './room';
 
@@ -16,8 +15,18 @@ export type NetworkStatus = 'connecting' | 'online' | 'offline' | 'occupied';
 export type MakePeer = (id: string, options?: PeerOptions) => Peer;
 export const makePeer: MakePeer = (id, options) => new Peer(id, options);
 
+/** Waar de code vandaan komt, zie `OwnCode` en `OpenCode`. */
+export interface CodeSource {
+  readonly code: string;
+  readonly token: string;
+  claim(): Promise<void>;
+  /** De code is te lang bezet, dus kies een andere. */
+  useSpare(): Promise<void>;
+  renew(): Promise<void>;
+}
+
 /** Houdt je kamercode in de lucht, zodat anderen naar je tuin kunnen komen. */
-export class Network {
+export class Network<Source extends CodeSource = CodeSource> {
   status: NetworkStatus = 'connecting';
   /** De code of status is veranderd. */
   onChange: () => void = () => {};
@@ -30,7 +39,7 @@ export class Network {
   private retry: ReturnType<typeof setTimeout> | undefined;
   private stopped = false;
 
-  constructor(readonly own: OwnCode, private readonly makePeer: MakePeer) {}
+  constructor(readonly own: Source, private readonly makePeer: MakePeer) {}
 
   get code(): string {
     return this.own.code;
@@ -59,6 +68,13 @@ export class Network {
   wake(): void {
     this.attempts = 0;
     if (this.peer && this.status !== 'online') this.reopen(0);
+  }
+
+  /** Niemand kan er meer bij, maar wie al binnen is mag blijven. */
+  retire(): void {
+    this.stopped = true;
+    clearTimeout(this.retry);
+    this.peer?.disconnect();
   }
 
   /** Netjes afsluiten, zodat vrienden meteen zien dat je weg bent en je code vrij is. */

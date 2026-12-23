@@ -13,6 +13,8 @@ export interface Trip {
   /** De naam van de host, als je die al kent. */
   host: string | null;
   kind: TripKind;
+  /** Deze code hoort bij een open tuin. Die is weg zodra de host ververst. */
+  open: boolean;
 }
 
 /**
@@ -20,6 +22,8 @@ export interface Trip {
  * als de server zijn code nog bezet houdt, duurt het langer dan een minuut.
  */
 export const TRIP_LIMIT_MS: Record<TripKind, number> = { invite: 20_000, return: 30_000, lost: 100_000 };
+/** Een open tuin is na verversen weer dicht. Lang wachten heeft dan geen zin. */
+const OPEN_LIMIT_MS = 20_000;
 const RETRY_MS = [700, 1500, 2500, 3000];
 /**
  * Vlak nadat een host wegging, antwoordt de PeerJS-server soms helemaal niet. Daarom hangen we eerst snel
@@ -34,7 +38,7 @@ const PATIENT: readonly JoinProblem[] = ['not-found', 'offline', 'failed', 'lost
 
 export interface TravelActions {
   /** Eén poging om binnen te komen. Mislukt dat, dan is de fout een `JoinError`. */
-  visit(code: string, timeout: number): Promise<GuestRoom>;
+  visit(trip: Trip, timeout: number): Promise<GuestRoom>;
   arrive(room: GuestRoom, trip: Trip): void;
   /** Het lukte niet, of het heeft lang genoeg geduurd. Je staat al in je eigen tuin. */
   failed(problem: JoinProblem, trip: Trip): void;
@@ -53,25 +57,25 @@ export class Travel {
   constructor(private readonly tab: Store, private readonly actions: TravelActions) {}
 
   /** Waar je was voordat de pagina ververste. */
-  get remembered(): { code: string; host: string | null } | null {
+  get remembered(): Omit<Trip, 'kind'> | null {
     const saved = this.tab.read(VISIT_KEY);
     if (typeof saved !== 'object' || saved === null) return null;
-    const { code, host } = saved as Record<string, unknown>;
+    const { code, host, open } = saved as Record<string, unknown>;
     const valid = typeof code === 'string' ? parseCode(code) : null;
-    return valid === null ? null : { code: valid, host: typeof host === 'string' ? cleanName(host) : null };
+    return valid === null ? null : { code: valid, host: typeof host === 'string' ? cleanName(host) : null, open: open === true };
   }
 
   /** Je bent aangekomen. */
-  remember(code: string, host: string | null): void {
-    this.tab.write(VISIT_KEY, { code, host });
+  remember({ code, host, open }: Omit<Trip, 'kind'>): void {
+    this.tab.write(VISIT_KEY, { code, host, open });
   }
 
   depart(trip: Trip): void {
     this.end();
     this.trip = trip;
-    this.remember(trip.code, trip.host);
+    this.remember(trip);
     this.actions.changed();
-    void this.attempt(trip, Date.now() + TRIP_LIMIT_MS[trip.kind], 0);
+    void this.attempt(trip, Date.now() + (trip.open ? OPEN_LIMIT_MS : TRIP_LIMIT_MS[trip.kind]), 0);
   }
 
   /** Je blijft waar je bent en gaat ook na verversen niet meer terug. */
@@ -89,7 +93,7 @@ export class Travel {
 
   private async attempt(trip: Trip, deadline: number, tries: number): Promise<void> {
     try {
-      const room = await this.actions.visit(trip.code, PATIENCE_MS[tries % PATIENCE_MS.length]!);
+      const room = await this.actions.visit(trip, PATIENCE_MS[tries % PATIENCE_MS.length]!);
       // Ondertussen toch niet meer, of ergens anders heen.
       if (this.trip !== trip) return room.leave();
       this.end();

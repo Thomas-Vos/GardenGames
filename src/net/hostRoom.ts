@@ -24,6 +24,18 @@ const MAX_QUEUE = 30;
 const CREDIT_PER_STEP = 1.05;
 const MAX_CREDIT = 10;
 
+/** Langs welke weg iemand binnenkomt. */
+export interface Entrance {
+  /** De gast mag de code waarmee hij kwam bewaren. */
+  keep: boolean;
+  /** Dit is de ingang voor iedereen, van een tuin die open staat. */
+  open: boolean;
+}
+
+/** Zoveel keer achter elkaar mag een gast zijn naam, dier of klaar veranderen, en daarna nog zoveel per seconde. */
+const MAX_CHANGES = 10;
+const CHANGES_PER_SECOND = 2;
+
 interface Guest {
   channel: Channel;
   /** Hiermee herkennen we iemand die opnieuw binnenkomt. Leeg als hij niets meestuurde. */
@@ -31,6 +43,7 @@ interface Guest {
   queue: { seq: number; input: PigeonInput }[];
   ack: number;
   credit: number;
+  changes: number;
   lastHeard: number;
 }
 
@@ -49,6 +62,8 @@ export class HostRoom implements Room {
   /** Iedereen in de lobbytuin, de host ook. */
   private readonly visitors: Visitors;
   private readonly guests = new Map<number, Guest>();
+  /** Wie eruit gezet is, komt er in deze tuin niet meer in. */
+  private readonly removed = new Set<string>();
   private readonly door = new Door(() => this.status);
   private readonly buffer = new PoseBuffer();
   private previous: PigeonState;
@@ -94,15 +109,25 @@ export class HostRoom implements Room {
 
   /**
    * Iemand klopt aan. Die hoort pas bij de tuin na een geldig `join`-bericht.
-   * `keep` zegt of de gast de code waarmee hij kwam mag bewaren.
    */
-  accept(channel: Channel, keep = true): void {
+  accept(channel: Channel, entrance: Entrance = { keep: true, open: false }): void {
     if (!this.open) return refuse(channel, 'host-stopped');
-    this.door.knock(channel, (message) => this.enter(channel, message, keep));
+    this.door.knock(channel, (message) => this.enter(channel, message, entrance));
   }
 
-  private enter(channel: Channel, message: JoinMessage, keep: boolean): void {
+  /** Zet iemand uit de tuin. Die kan niet zomaar terugkomen. */
+  remove(id: number): void {
+    const guest = this.guests.get(id);
+    if (!guest) return;
+    if (guest.key) this.removed.add(guest.key);
+    refuse(guest.channel, 'removed');
+    this.dismiss(id);
+  }
+
+  private enter(channel: Channel, message: JoinMessage, { keep, open }: Entrance): void {
     if (message.v !== PROTOCOL_VERSION) return refuse(channel, 'version');
+    if (this.removed.has(message.key)) return refuse(channel, 'removed');
+    if (message.open && !open) return refuse(channel, 'not-open');
     // Dezelfde speler komt terug na een haperende verbinding. De oude verbinding is dan dood of overbodig.
     for (const [id, guest] of [...this.guests]) {
       if (!message.key || guest.key !== message.key) continue;
@@ -129,6 +154,7 @@ export class HostRoom implements Room {
         continue;
       }
       guest.credit = Math.min(MAX_CREDIT, guest.credit + CREDIT_PER_STEP);
+      guest.changes = Math.min(MAX_CHANGES, guest.changes + CHANGES_PER_SECOND * STEP);
       while (guest.credit >= 1) {
         const next = guest.queue.shift();
         if (!next) break;
@@ -204,7 +230,7 @@ export class HostRoom implements Room {
 
   private admit(channel: Channel, { name, animal, key }: JoinMessage, keep: boolean): void {
     const id = this.nextId++;
-    const guest: Guest = { channel, key, queue: [], ack: 0, credit: 0, lastHeard: this.now ?? 0 };
+    const guest: Guest = { channel, key, queue: [], ack: 0, credit: 0, changes: MAX_CHANGES, lastHeard: this.now ?? 0 };
     this.guests.set(id, guest);
     this.visitors.add(id);
     channel.onClose = () => this.dismiss(id);
@@ -221,6 +247,8 @@ export class HostRoom implements Room {
   }
 
   private handle(id: number, guest: Guest, message: ClientMessage): void {
+    // Elke verandering gaat naar iedereen. Zo kan één gast de tuin niet overspoelen.
+    if (message.type !== 'input' && --guest.changes < 0) return void (guest.changes = 0);
     switch (message.type) {
       case 'input': {
         const newest = guest.queue.at(-1)?.seq ?? guest.ack;

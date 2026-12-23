@@ -17,7 +17,7 @@ import type { AnimalKind } from '../src/sim/animals';
 import { MAX_PLAYERS } from '../src/sim/lobby';
 import { NO_INPUT } from '../src/sim/pigeon';
 import type { Store } from '../src/storage';
-import { presenceText } from '../src/ui/friendsPanel';
+import { presenceText } from '../src/ui/rows';
 import { tripProblem, tripText } from '../src/ui/messages';
 import { FakeServer, fakeLocks, memoryStore } from './fakePeers';
 
@@ -33,7 +33,7 @@ afterEach(() => vi.useRealTimers());
 /** Alles wat één tabblad van het spel doet, zonder beeld. */
 class Player {
   room: HostRoom | GuestRoom;
-  readonly network: Network;
+  readonly network: Network<OwnCode>;
   readonly caller = new Caller(server.make);
   readonly travel: Travel;
   readonly problems: JoinProblem[] = [];
@@ -52,11 +52,11 @@ class Player {
     this.room = new HostRoom(garden, name, animal);
     this.network = new Network(new OwnCode(browser.store, tab, this.held.hold), server.make);
     this.network.onVisitor = (channel) => {
-      if (this.room instanceof HostRoom) this.room.accept(channel, !this.network.own.temporary);
+      if (this.room instanceof HostRoom) this.room.accept(channel, { keep: !this.network.own.temporary, open: false });
       else refuse(channel, 'host-away');
     };
     this.travel = new Travel(tab, {
-      visit: (code) => this.visit(code),
+      visit: ({ code }) => this.visit(code),
       arrive: (room, { code }) => this.arrive(room, code),
       failed: (problem) => this.problems.push(problem),
       changed: () => {},
@@ -81,11 +81,11 @@ class Player {
     const host = room.lobby.players[0]!.name;
     this.room.leave();
     this.room = room;
-    this.travel.remember(code, host);
+    this.travel.remember({ code, host, open: false });
     room.onEnd = (reason) => {
       this.room = new HostRoom(garden, this.name, this.animal);
       this.problems.push(reason);
-      if (reason === 'host-gone' || reason === 'lost') this.travel.depart({ code, host, kind: 'lost' });
+      if (reason === 'host-gone' || reason === 'lost') this.travel.depart({ code, host, kind: 'lost', open: false });
       else this.travel.stop();
     };
   }
@@ -369,7 +369,7 @@ describe('vragen hoe het gaat', () => {
     expect(Array.from({ length: 50 }, ask).filter(Boolean)).toHaveLength(MAX_ANSWERS);
     const [hostSide, guestSide] = line();
     host.accept(hostSide);
-    guestSide.send({ type: 'join', v: PROTOCOL_VERSION, name: 'Gast', animal: 'pigeon', key: '' });
+    guestSide.send({ type: 'join', v: PROTOCOL_VERSION, name: 'Gast', animal: 'pigeon', key: '', open: false });
     expect(host.lobby.players).toHaveLength(2);
     host.step(NO_INPUT, 3);
     host.step(NO_INPUT, 4.5);
@@ -380,7 +380,7 @@ describe('vragen hoe het gaat', () => {
     const host = new HostRoom(garden, 'Host');
     const [hostSide, guestSide] = line();
     host.accept(hostSide);
-    guestSide.send({ type: 'join', v: PROTOCOL_VERSION, name: 'Gast', animal: 'pigeon', key: '' });
+    guestSide.send({ type: 'join', v: PROTOCOL_VERSION, name: 'Gast', animal: 'pigeon', key: '', open: false });
     host.step(NO_INPUT, 500);
     host.step(NO_INPUT, 501);
     expect(host.lobby.players).toHaveLength(2);
@@ -563,7 +563,7 @@ describe('onderweg', () => {
     const host = new Player('Host');
     const guest = new Player('Gast');
     await pass(1);
-    guest.travel.depart({ code: host.code, host: null, kind: 'invite' });
+    guest.travel.depart({ code: host.code, host: null, kind: 'invite', open: false });
     await vi.advanceTimersByTimeAsync(21);
     expect(server.visits).toHaveLength(1);
     guest.travel.stop();
@@ -578,7 +578,7 @@ describe('onderweg', () => {
     const travel = new Travel(tab, { visit, arrive: () => {}, failed, changed: () => {} });
     return { travel, failed, tab };
   };
-  const trip: Trip = { code: 'ABCDE', host: null, kind: 'invite' };
+  const trip: Trip = { code: 'ABCDE', host: null, kind: 'invite', open: false };
 
   it.each(['full', 'host-away', 'own-code', 'started'] as const)('probeert het niet eindeloos bij %s', async (reason) => {
     const visit = vi.fn(() => Promise.reject(new JoinError(reason)));
@@ -612,7 +612,7 @@ describe('onderweg', () => {
   });
 
   it('legt in gewone taal uit wat er gebeurt', () => {
-    expect(tripText({ code: 'ABCDE', host: 'Sander', kind: 'lost' }).title).toBe('De host is even weg');
+    expect(tripText({ code: 'ABCDE', host: 'Sander', kind: 'lost', open: false }).title).toBe('De host is even weg');
     expect(tripProblem('not-found', trip)).toContain('nu niet open');
     expect(tripProblem('not-found', { ...trip, kind: 'lost', host: 'Sander' })).toContain('Sander is niet teruggekomen');
     expect(tripProblem('full', trip)).toBe('Deze tuin is vol.');

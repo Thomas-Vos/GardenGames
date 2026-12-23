@@ -296,13 +296,21 @@ input[type="range"] { width: 100%; height: 28px; margin: 0; accent-color: var(--
 button.danger { color: #fff; background: var(--red); border-color: #7a2415; }
 button.danger:hover:not(:disabled) { background: #9c3120; }
 
-/* Vrienden: naam met status, en rechts de knoppen. */
+/* Vrienden, open tuinen en gasten: naam met toelichting, en rechts de knoppen. */
 .people { display: grid; gap: 10px; }
 .people li { display: flex; align-items: center; gap: 8px; }
 .people span { flex: 1; min-width: 0; display: grid; line-height: 1.3; overflow-wrap: anywhere; }
 .people small { color: var(--ink-soft); }
 .people .online { color: var(--green); font-weight: bold; }
 .people button { flex: none; padding: 8px 12px; }
+
+/* Staat bij je kamercode zolang onbekenden binnen kunnen komen. */
+.open-badge {
+  pointer-events: auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; width: 100%; min-height: 0; margin-top: 6px; padding: 5px 8px;
+  font-size: 0.9em; text-align: left; color: #fff; background: var(--green); border-color: #26501f; touch-action: manipulation;
+}
+.open-badge:hover:not(:disabled) { background: #2f6126; }
+.open-badge span { font-weight: normal; text-decoration: underline; }
 
 /* Onderweg naar een andere tuin. */
 .trip { max-width: min(440px, calc(100vw - 32px)); line-height: 1.35; }

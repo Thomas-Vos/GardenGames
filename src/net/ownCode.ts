@@ -1,5 +1,6 @@
 import type { Store } from '../storage';
 import { createCode, parseCode } from './code';
+import type { CodeSource } from './network';
 
 const CODE_KEY = 'garden-games-code';
 const SPARE_KEY = 'garden-games-spare-code';
@@ -41,7 +42,7 @@ interface Saved {
  * De kamercode van deze browser. Die blijft altijd hetzelfde, tot je zelf een nieuwe kiest.
  * Een tweede tabblad krijgt een tijdelijke code, anders zouden ze om dezelfde vechten.
  */
-export class OwnCode {
+export class OwnCode implements CodeSource {
   code = '';
   /**
    * Laat de PeerJS-server weten dat jij het weer bent. Na een refresh hoef je dan niet te wachten tot
@@ -108,6 +109,24 @@ function parseSaved(data: unknown): Saved | null {
 
 export const randomText = (): string =>
   Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+
+/** De code van een open tuin: elke keer een andere. Zo komen onbekenden je vaste code niet te weten. */
+export class OpenCode implements CodeSource {
+  code = '';
+  token = '';
+
+  async claim(): Promise<void> {
+    ({ code: this.code, token: this.token } = create());
+  }
+
+  useSpare(): Promise<void> {
+    return this.claim();
+  }
+
+  renew(): Promise<void> {
+    return this.claim();
+  }
+}
 
 /**
  * Een willekeurig kenmerk van dit tabblad. Komt iemand terug na een haperende verbinding, dan weet

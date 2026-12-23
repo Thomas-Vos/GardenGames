@@ -104,6 +104,13 @@ class FakePeer extends Emitter {
     this.register();
   }
 
+  /** De computer valt uit: niemand hoort nog iets, en niemand krijgt bericht. */
+  die(): void {
+    this.server.registered.delete(this.id);
+    this.disconnected = this.destroyed = true;
+    for (const connection of this.connections) connection.open = false;
+  }
+
   destroy(): void {
     if (this.destroyed) return;
     this.disconnect();

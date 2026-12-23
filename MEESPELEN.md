@@ -48,7 +48,16 @@ Linksboven staat ook je kamercode van 5 tekens. Die is van jouw browser en blijf
 - **Met een code:** loop naar het bord, vul de code in en kies **Vlieg erheen**.
 - **Bij een vriend waar je al eens was:** kies bij het bord **Vrienden**. Je ziet wie er online is en gaat er met één tik heen. Dat lijstje staat alleen in jouw browser.
 
-**De pagina verversen mag.** Ververst de host, dan zien de anderen 'De host is even weg' en komen ze vanzelf terug in de tuin, meestal binnen een paar tellen. Een ronde die bezig was, is dan wel afgelopen. Ververs je als gast, dan kom je ook terug.
+**Geen vrienden online?**
+
+Kies **Snel spelen**, op het welkomstscherm of bij het bord. Je vliegt dan naar de open tuin met de meeste spelers. Is er geen, dan gaat jouw eigen tuin open en wacht je daar op iemand. Bij **Open tuinen** kun je er zelf een uitkiezen.
+
+- In een open tuin kun je **onbekenden** tegenkomen, en iedereen op de lijst ziet de naam die je hebt ingevuld. Gebruik dus liever niet je volledige naam.
+- Jouw tuin is dicht, tot je op Snel spelen tikt of bij het bord **Zet mijn tuin open** kiest. Zolang hij open is, staat linksboven **Open voor iedereen**. Tik daarop om hem te sluiten. Wie er al is, mag dan blijven. Na verversen is je tuin ook weer dicht.
+- Onbekenden krijgen een aparte, tijdelijke code. Je vaste code krijgen ze niet.
+- Doet iemand vervelend? De host kiest bij het bord **Spelers in je tuin** en dan **Zet eruit**. Tijdens een ronde staat dat in het menu.
+
+**De pagina verversen mag.** Ververst de host, dan zien de anderen 'De host is even weg' en komen ze vanzelf terug in de tuin, meestal binnen een paar tellen. Een ronde die bezig was, is dan wel afgelopen. Ververs je als gast, dan kom je ook terug. Alleen een open tuin is na verversen van de host weer dicht: wie er via Snel spelen was, gaat dan naar huis.
 
 Je kunt alleen samen spelen als iedereen dezelfde versie heeft. Ververs de pagina dus even voordat je begint.
 
@@ -68,6 +77,12 @@ De server denkt dat je nog ergens anders speelt. Het spel probeert het vanzelf o
 
 **Je hebt ineens een andere kamercode**
 Staat het spel in twee tabbladen open, dan krijgt het tweede een tijdelijke code. Ook een andere browser, een ander apparaat of een privévenster heeft een eigen code.
+
+**Bij 'Open tuinen' staat niemand, of 'De lijst antwoordt nu niet'**
+Meestal heeft dan niemand zijn tuin open. De spelers houden de lijst zelf bij. Gaat degene weg die dat deed, dan is de lijst heel even leeg en komt hij vanzelf terug.
+
+**'De host heeft je uit de tuin gezet'**
+Je kunt dan niet terug naar die tuin. Kies een andere.
 
 **'Deze tuin is vol'**
 Er zijn al 8 spelers.

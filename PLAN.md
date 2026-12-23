@@ -64,6 +64,15 @@ De lobby is geen los menu: **de tuin is het menu**. Je loopt meteen als duif ron
 
 **Vrienden.** Tuinen waar je geweest bent, alleen bewaard in je eigen browser. Of iemand online is, vraagt het spel alleen zolang het lijstje open is. Wie bij jou op bezoek was, staat er niet in: een gast belt met een willekeurige naam, zodat een host nooit de vaste code van zijn gasten te weten komt.
 
+**Open tuinen en Snel spelen.** Een tuin is dicht: je komt er alleen met de code of de link. De host kan hem openzetten voor iedereen. Hij krijgt daar een tweede, tijdelijke code voor, zodat onbekenden de vaste code nooit zien. Snel spelen kiest de volste open tuin met plek die nog in de lobby is. Is die er niet, dan gaat je eigen tuin open. Sta je daar alleen, dan kijkt het spel elke 15 tot 22 seconden of er ergens anders iemand is; van twee wachtenden vliegt alleen degene met de hoogste code naar de ander.
+
+**De lijst.** Er is geen eigen server, dus houden de spelers de lijst bij (`src/net/announcer.ts` en `gardenList.ts`). Eén speler met een open tuin heeft op de PeerJS-server het vaste adres `lijst-1`. Dat kan er altijd maar één zijn. De anderen melden zich daar elke 10 seconden, en wie 30 seconden niets zegt valt eraf. Valt de lijst-houder weg, dan neemt een ander het na 0,5 tot 3,5 seconde over; valt die computer ineens uit, dan merken de anderen dat na zo'n 25 seconden. Op de lijst staan alleen de tijdelijke code, de naam van de host, de gamemode, het aantal spelers, of er een ronde bezig is en de versie. Andere versies zie je wel, maar je kunt ze niet kiezen. Verandert de vorm van de lijst zelf, verhoog dan het nummer in het adres.
+
+Zwakke plekken, die horen bij een lijst zonder server:
+- Iemand met verstand van zaken kan het vaste adres bezetten en een lege of valse lijst geven. Dan werkt Snel spelen niet goed, maar het spel zelf, codes, links en vrienden wel. Een valse tuin op de lijst geeft hooguit een mislukte verbinding.
+- De lijst-houder en iedereen die de lijst leest, maakt rechtstreeks verbinding met anderen. Net als bij elk bezoek aan een tuin kunnen hun computers elkaars IP-adres dan zien.
+- **Zet eruit** herkent een tabblad. Wie een nieuw tabblad opent, kan terugkomen zolang de tuin open staat. Sluiten helpt dan wel.
+
 ### De tuin
 Gebaseerd op een echte tuin, met gras in plaats van tegels.
 
@@ -98,7 +107,7 @@ Je loopt naar een voerbak en pikt erin om hem te gebruiken. De voerbakken staan 
 
 | Voorwerp | Wat het doet |
 |---|---|
-| **Bordje aan de schutting** | Samen spelen: je kamercode en uitnodigingslink, naar een vriend gaan en een nieuwe code kiezen |
+| **Bordje aan de schutting** | Samen spelen: Snel spelen, vrienden en open tuinen, je kamercode en uitnodigingslink, je tuin openzetten, iemand eruit zetten en een nieuwe code kiezen |
 | **Voerbak Impostor Finder**, **voerbak Petryk**, **voerbak Hide & seek** en **voerbak Free for All** | Elke gamemode heeft een eigen voerbak. De host kiest de gamemode door in die bak te pikken; op het bordje staat dan "gekozen!". Na een wijziging moet iedereen opnieuw klaar zijn. Is de gamemode al gekozen, of ben je gast, dan zie je de regels. Tijdens een ronde kun je niet wisselen. Een nieuwe gamemode krijgt er een bak bij |
 | **Voerbak Dier** | Elke speler kiest welk dier hij of zij is; standaard ben je een duif. Je verandert meteen op die plek, in een wolk van opwaaiende veren en stof. Iedereen in de tuin ziet dat, en dit dier ben je ook in het spel, behalve bij Impostor Finder |
 | **Voerbak Instellingen** | Naam, geluid, hoe snel je draait en over welke schouder je kijkt |

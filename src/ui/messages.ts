@@ -16,6 +16,8 @@ export const problems: Record<JoinProblem, string> = {
   'host-away': 'Deze speler is op bezoek in een andere tuin. Vraag de code van die tuin.',
   'host-gone': 'De host is weg. Je bent terug in je eigen tuin.',
   'host-stopped': 'De host heeft zijn tuin gesloten. Je bent terug in je eigen tuin.',
+  removed: 'De host heeft je uit de tuin gezet.',
+  'not-open': 'Deze tuin staat niet meer open. Kies een andere.',
   replaced: 'Je bent opnieuw binnengekomen in deze tuin.',
 };
 
@@ -29,6 +31,8 @@ export function tripProblem(problem: JoinProblem, { kind, host }: Trip): string 
   if (kind !== 'invite' && ['not-found', 'failed', 'lost', 'host-gone'].includes(problem)) return `${host ?? 'De host'} is niet teruggekomen. Je bent in je eigen tuin.`;
   return problems[problem];
 }
+
+export const SEARCHING = { title: 'Op zoek naar een open tuin…', note: 'Je vliegt er zo vanzelf heen.' };
 
 /** Wat er in beeld staat zolang je onderweg bent. */
 export function tripText({ kind, host }: Trip): { title: string; note: string } {

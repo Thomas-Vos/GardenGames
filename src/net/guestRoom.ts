@@ -83,7 +83,7 @@ export class GuestRoom implements Room {
   }
 
   /** Vraagt of je erin mag en wacht op de eerste gegevens van de host. */
-  static join(channel: Channel, map: GameMap, name: string, animal: AnimalKind = DEFAULT_ANIMAL, key = ''): Promise<GuestRoom> {
+  static join(channel: Channel, map: GameMap, name: string, animal: AnimalKind = DEFAULT_ANIMAL, key = '', open = false): Promise<GuestRoom> {
     return new Promise((resolve, reject) => {
       let id: number | null = null;
       let keep = false;
@@ -108,7 +108,7 @@ export class GuestRoom implements Room {
           resolve(new GuestRoom(channel, map, id, lobby, keep, self));
         }
       };
-      send(channel, { type: 'join', v: PROTOCOL_VERSION, name, animal, key });
+      send(channel, { type: 'join', v: PROTOCOL_VERSION, name, animal, key, open });
     });
   }
 

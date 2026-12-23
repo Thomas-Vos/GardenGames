@@ -11,24 +11,25 @@ import type { PetrykInfo } from '../sim/petryk';
 import { SENSITIVITY, type Settings } from '../settings';
 import { CODE_LENGTH } from '../net/code';
 import type { FriendRow } from '../net/friends';
+import type { GardensFound } from '../net/gardenWatch';
 import { inviteLink } from '../net/invite';
 import type { Trip } from '../net/travel';
 import { isBlind, isControlling } from '../net/room';
 import { confirmButton, copyButton } from './buttons';
 import { el, setText } from './dom';
-import { FriendList } from './friendsPanel';
 import { FreeForAllHud, fighterName, heartsText } from './freeForAllHud';
 import type { FullScreen } from './fullScreen';
 import { HideHud } from './hideHud';
-import { tripText } from './messages';
+import { SEARCHING, tripText } from './messages';
 import { PetrykHud, ranking, type Directions } from './petrykHud';
+import { RowList, gardenText, presenceText, type RowButton } from './rows';
 import { rules } from './rules';
 import { StaminaBar } from './staminaBar';
 import type { Stamina } from '../sim/stamina';
 import { pageVersion } from '../version';
 import { TouchHud, keepAboveKeyboard, resetZoom } from './touchHud';
 
-export type PanelId = 'welcome' | 'menu' | 'sign' | 'friends' | 'rules' | 'animal' | 'settings' | 'home' | 'over';
+export type PanelId = 'welcome' | 'menu' | 'sign' | 'friends' | 'gardens' | 'guests' | 'rules' | 'animal' | 'settings' | 'home' | 'over';
 
 export interface UiState {
   lobby: LobbyState;
@@ -44,6 +45,13 @@ export interface UiState {
   /** Je bent onderweg naar een andere tuin en loopt zolang in je eigen tuin. */
   trip: Trip | null;
   friends: FriendRow[];
+  gardens: GardensFound;
+  /** Of iedereen je tuin kan vinden. */
+  open: 'closed' | 'opening' | 'open';
+  /** De code van je open tuin, die alleen nu geldt. */
+  openCode: string | null;
+  /** Snel spelen zoekt nog een tuin. */
+  searching: boolean;
   settings: Settings;
 }
 
@@ -58,6 +66,14 @@ export interface UiActions {
   /** Of je via een uitnodiging komt en nog moet vertrekken. */
   isInvited(): boolean;
   forgetFriend(code: string): void;
+  /** Haal de lijst met open tuinen op, zolang iemand ernaar kijkt. */
+  watchGardens(open: boolean): void;
+  /** Zoals `join`, maar dan naar een tuin van die lijst. */
+  visitOpenGarden(code: string): Promise<string | null>;
+  quickPlay(): void;
+  openGarden(): void;
+  closeGarden(): void;
+  removePlayer(id: number): void;
   backToGarden(): void;
   changeSettings(change: Partial<Settings>): void;
   /** Bewegende plaatjes van alle dieren. */
@@ -106,6 +122,8 @@ const nameOf = (state: UiState, id: number) => state.lobby.players.find((p) => p
 /** Alles wat als HTML over de tuin heen ligt. */
 export class Ui {
   private readonly dialog = el('dialog', { className: 'panel' });
+  /** Blijft altijd in beeld zolang onbekenden kunnen binnenkomen. Een tik sluit de tuin. */
+  private readonly openBadge = el('button', { type: 'button', className: 'open-badge', hidden: true, onclick: () => this.actions.closeGarden() }, el('b', {}, 'Open voor iedereen'), el('span', {}, 'Sluit'));
   private readonly players = el('ul', { className: 'players' });
   private readonly codeLine = el('p', { className: 'code-line' });
   private readonly ownerLine = el('p', { className: 'note' });
@@ -147,7 +165,7 @@ export class Ui {
     this.prompt.append(el('kbd', { className: 'for-mouse' }, 'E'), el('kbd', { className: 'for-touch' }, 'Pik'), this.promptText);
     root.append(
       this.labelLayer,
-      el('section', { className: 'corner' }, this.codeLine, this.ownerLine, this.players, this.status),
+      el('section', { className: 'corner' }, this.codeLine, this.ownerLine, this.openBadge, this.players, this.status),
       this.prompt, this.hint, this.stamina.root, this.slow, this.petryk.root, this.hide.root, this.ffa.root, this.trip, this.rush, this.countdown, this.shed, this.touch.root, this.toasts, this.dialog,
     );
     this.dialog.addEventListener('cancel', (event) => {
@@ -226,9 +244,10 @@ export class Ui {
     );
     this.ownerLine.hidden = state.isHost;
     setText(this.ownerLine, `${state.trip ? 'Op weg naar de tuin' : 'Tuin'} van ${hostName(state)}`);
-    this.trip.hidden = state.trip === null;
-    if (state.trip) {
-      const { title, note } = tripText(state.trip);
+    this.openBadge.hidden = state.open === 'closed';
+    this.trip.hidden = state.trip === null && !state.searching;
+    if (state.trip || state.searching) {
+      const { title, note } = state.trip ? tripText(state.trip) : SEARCHING;
       setText(this.tripTitle, title);
       setText(this.tripNote, `${note} Toch niet? Kies dan ${this.usesTouch ? 'Menu' : 'Esc'}.`);
     }
@@ -333,6 +352,8 @@ export class Ui {
       case 'menu': return this.menuPanel();
       case 'sign': return this.signPanel();
       case 'friends': return this.friendsPanel();
+      case 'gardens': return this.gardensPanel();
+      case 'guests': return this.guestsPanel();
       case 'animal': return this.animalPanel();
       case 'settings': return this.settingsPanel();
       case 'home': return this.homePanel();
@@ -373,7 +394,11 @@ export class Ui {
       el('label', { htmlFor: 'name' }, 'Hoe heet je?'),
       name,
       el('button', { type: 'submit' }, isInvited ? 'Vlieg erheen' : 'Naar mijn tuin'),
-      !isInvited && el('button', { type: 'button', onclick: () => start(() => this.open('sign')) }, 'Samen spelen'),
+      !isInvited && el('div', { className: 'pair' },
+        el('button', { type: 'button', onclick: () => start(() => { this.close(); this.actions.quickPlay(); }) }, 'Snel spelen'),
+        el('button', { type: 'button', onclick: () => start(() => this.open('sign')) }, 'Met vrienden'),
+      ),
+      !isInvited && el('p', { className: 'note' }, 'Bij Snel spelen speel je met iedereen die er nu is, ook onbekenden. Zij zien je naam.'),
       controlsList(),
     );
     return { element: form, update: () => {} };
@@ -384,7 +409,9 @@ export class Ui {
     const stop = el('button', { type: 'button', onclick: () => { this.close(); this.actions.backToGarden(); } }, 'Stop de ronde voor iedereen');
     // In de tuin staat hier een voerbak voor, maar tijdens een ronde kun je daar niet bij.
     const settings = el('button', { type: 'button', onclick: () => this.open('settings') }, 'Instellingen');
-    const where = el('p', { className: 'note' }, 'Kamercode, gamemode, dier, instellingen en Start vind je bij het bord en de voerbakken in de tuin.');
+    const guests = el('button', { type: 'button', onclick: () => this.open('guests') }, 'Spelers in je tuin');
+    const shut = el('button', { type: 'button', onclick: () => this.actions.closeGarden() }, 'Sluit mijn tuin voor onbekenden');
+    const where = el('p', { className: 'note' }, 'Samen spelen, gamemode, dier, instellingen en Start vind je bij het bord en de voerbakken in de tuin.');
     const { screen } = this;
     const fullScreen = el('button', {
       type: 'button', className: 'for-touch', hidden: !screen.isPossible && !screen.needsHomeScreen,
@@ -399,14 +426,16 @@ export class Ui {
     resume.dataset.focus = '';
     const element = el('div', { className: 'menu' },
       el('h2', {}, 'Menu'),
-      resume, settings, stop, leave, fullScreen, where, controlsList(),
+      resume, settings, guests, shut, stop, leave, fullScreen, where, controlsList(),
       el('p', { className: 'note' }, `Garden Games ${version.text}${version.commit && `, commit ${version.commit}`}`),
     );
     return {
       element,
       update: (state) => {
-        leave.hidden = state.isHost;
-        setText(leave, state.trip ? 'Blijf in mijn eigen tuin' : 'Terug naar mijn eigen tuin');
+        leave.hidden = state.isHost && !state.searching;
+        shut.hidden = state.open === 'closed';
+        guests.hidden = !state.isHost || !state.round || state.lobby.players.length === 1;
+        setText(leave, state.trip || state.searching ? 'Blijf in mijn eigen tuin' : 'Terug naar mijn eigen tuin');
         stop.hidden = !state.isHost || !state.round;
         setText(stop, state.lobby.players.length === 1 ? 'Terug naar de tuin' : 'Stop de ronde voor iedereen');
         settings.hidden = !state.round;
@@ -477,7 +506,11 @@ export class Ui {
       },
     }, el('label', { htmlFor: 'code' }, 'Heb je een code van een vriend?'), input, submit, problem);
 
-    const friends = el('button', { type: 'button', onclick: () => this.open('friends') }, 'Vrienden');
+    const go = (text: string, id: Exclude<PanelId, 'rules'>) => el('button', { type: 'button', onclick: () => this.open(id) }, text);
+    const together = el('section', {}, this.quickButton(), el('div', { className: 'pair' }, go('Vrienden', 'friends'), go('Open tuinen', 'gardens')));
+    const guests = go('Spelers in je tuin', 'guests');
+    const open = confirmButton('Zet mijn tuin open', 'Iedereen kan dan binnenkomen, ook onbekenden, en ziet je naam. Je tuin gaat weer dicht als je hem sluit of de pagina ververst.', 'Ja, zet open', () => this.actions.openGarden());
+    const shut = el('button', { type: 'button', onclick: () => this.actions.closeGarden() }, 'Sluit mijn tuin');
     const visiting = el('section', {},
       el('p', {}, 'Wil je naar een andere tuin? Ga dan eerst terug naar je eigen tuin.'),
       el('button', { type: 'button', onclick: () => this.actions.leaveGarden() }, 'Terug naar mijn eigen tuin'),
@@ -490,9 +523,12 @@ export class Ui {
       occupied: 'Je code is nog bezet door je vorige bezoek. Het spel probeert het vanzelf opnieuw. Dit kan een minuut duren.',
     };
     return {
-      element: el('div', {}, el('h2', {}, 'Samen spelen'), friends, form, visiting, invite, renew.root, this.closeButton('Sluiten')),
+      element: el('div', {}, el('h2', {}, 'Samen spelen'), together, form, visiting, invite, guests, open.root, shut, renew.root, this.closeButton('Sluiten')),
       update: (state) => {
-        form.hidden = friends.hidden = renew.root.hidden = !state.isHost;
+        form.hidden = together.hidden = renew.root.hidden = !state.isHost;
+        open.root.hidden = !state.isHost || state.open !== 'closed';
+        shut.hidden = !state.isHost || state.open === 'closed';
+        guests.hidden = !state.isHost || state.lobby.players.length === 1;
         visiting.hidden = state.isHost;
         setText(title, state.isHost ? 'Jouw kamercode' : `Tuin van ${hostName(state)}`);
         setText(code, state.code ?? '·····');
@@ -506,37 +542,110 @@ export class Ui {
     };
   }
 
+  /** De knop om ergens heen te vliegen, in een lijst met tuinen. Een fout staat onder de lijst. */
+  private goButton(problem: HTMLElement, join: (code: string) => Promise<string | null>, busyChanged: (busy: boolean) => void): RowButton {
+    return {
+      text: 'Ga erheen', className: 'main',
+      onClick: async ({ key }, button) => {
+        busyChanged(true);
+        setText(button, 'Onderweg…');
+        setText(problem, '');
+        const message = await join(key);
+        setText(button, 'Ga erheen');
+        setText(problem, message ?? '');
+        busyChanged(false);
+      },
+    };
+  }
+
   private friendsPanel(): Panel {
     const problem = el('p', { className: 'problem' });
     problem.setAttribute('role', 'alert');
     let busy = false;
-    const list = new FriendList({
-      forget: ({ code }) => this.actions.forgetFriend(code),
-      go: async ({ code }, button) => {
-        busy = true;
-        list.update(this.state.friends, busy);
-        setText(button, 'Onderweg…');
-        setText(problem, '');
-        const message = await this.actions.join(code);
-        busy = false;
-        setText(button, 'Ga erheen');
-        setText(problem, message ?? '');
-        list.update(this.state.friends, busy);
-      },
-    });
+    const update = ({ friends }: UiState) => {
+      empty.hidden = friends.length > 0;
+      list.update(friends.map(({ code, name, presence }) => {
+        const { text, canJoin } = presenceText(presence);
+        return { key: code, name, note: text, isGood: canJoin, isDisabled: !canJoin || busy };
+      }));
+    };
+    const list = new RowList([
+      this.goButton(problem, (code) => this.actions.join(code), (now) => { busy = now; update(this.state); }),
+      { text: '✕', label: ({ name }) => `Haal ${name} uit de lijst`, className: 'quiet', always: true, onClick: ({ key }) => this.actions.forgetFriend(key) },
+    ]);
     const empty = el('p', {}, 'Nog niemand. Bezoek de tuin van een vriend met een code of een link, dan staat die vriend hier de volgende keer.');
-    const back = el('button', { type: 'button', className: 'quiet', onclick: () => this.open('sign') }, 'Terug');
-    back.dataset.focus = '';
     this.actions.watchFriends(true);
     return {
       element: el('div', {}, el('h2', {}, 'Vrienden'), empty, list.root, problem,
-        el('p', { className: 'note' }, 'Hier staan tuinen waar je geweest bent. Dit lijstje staat alleen in deze browser.'), back),
+        el('p', { className: 'note' }, 'Hier staan tuinen waar je geweest bent. Dit lijstje staat alleen in deze browser.'), this.backButton('sign')),
       closed: () => this.actions.watchFriends(false),
-      update: ({ friends }) => {
-        empty.hidden = friends.length > 0;
-        list.update(friends, busy);
+      update,
+    };
+  }
+
+  /** Tuinen van iedereen die hem heeft opengezet. */
+  private gardensPanel(): Panel {
+    const problem = el('p', { className: 'problem' });
+    problem.setAttribute('role', 'alert');
+    const note = el('p');
+    note.setAttribute('role', 'status');
+    let busy = false;
+    const update = ({ gardens, openCode }: UiState) => {
+      const others = typeof gardens === 'object' ? gardens.filter(({ code }) => code !== openCode) : [];
+      note.hidden = others.length > 0;
+      setText(note, gardens === 'checking' ? 'Even kijken…' : gardens === 'failed' ? 'De lijst antwoordt nu niet. Het spel probeert het zo opnieuw.'
+        : 'Er staat nu geen andere tuin open. Met Snel spelen zet je die van jou open, dan kan een ander bij jou komen.');
+      list.update(others.map((garden) => {
+        const { text, canJoin } = gardenText(garden);
+        return { key: garden.code, name: garden.name, note: text, isGood: canJoin, isDisabled: !canJoin || busy };
+      }));
+    };
+    const list = new RowList([this.goButton(problem, (code) => this.actions.visitOpenGarden(code), (now) => { busy = now; update(this.state); })]);
+    this.actions.watchGardens(true);
+    return {
+      element: el('div', {}, el('h2', {}, 'Open tuinen'), note, list.root, problem, this.quickButton(),
+        el('p', { className: 'note' }, 'Hier kun je onbekenden tegenkomen. Zij zien de naam die jij hebt ingevuld.'), this.backButton('sign')),
+      closed: () => this.actions.watchGardens(false),
+      update,
+    };
+  }
+
+  /** Wie er bij jou is, met een knop om iemand weg te sturen. */
+  private guestsPanel(): Panel {
+    const nobody = el('p', {}, 'Er is nu niemand anders in je tuin.');
+    const close = this.closeButton('Sluiten');
+    close.dataset.focus = '';
+    const list = new RowList([{
+      text: 'Zet eruit', label: ({ name }) => `Zet ${name} uit de tuin`, className: 'quiet',
+      onClick: ({ key }, button) => {
+        if (button.className === 'danger') return this.actions.removePlayer(Number(key));
+        button.className = 'danger';
+        setText(button, 'Zeker weten?');
+        setTimeout(() => {
+          button.className = 'quiet';
+          setText(button, 'Zet eruit');
+        }, 4000);
+      },
+    }]);
+    return {
+      element: el('div', {}, el('h2', {}, 'Spelers in je tuin'), nobody, list.root,
+        el('p', { className: 'note' }, 'Wie je eruit zet, kan met hetzelfde tabblad niet terugkomen. Wil je helemaal geen onbekenden, sluit dan je tuin bij het bord.'), close),
+      update: ({ lobby }) => {
+        const guests = lobby.players.filter(({ id }) => id !== lobby.hostId);
+        nobody.hidden = guests.length > 0;
+        list.update(guests.map(({ id, name }) => ({ key: String(id), name, note: '' })));
       },
     };
+  }
+
+  private quickButton(): HTMLButtonElement {
+    return el('button', { type: 'button', className: 'main', onclick: () => { this.close(); this.actions.quickPlay(); } }, 'Snel spelen');
+  }
+
+  private backButton(id: Exclude<PanelId, 'rules'>): HTMLButtonElement {
+    const back = el('button', { type: 'button', className: 'quiet', onclick: () => this.open(id) }, 'Terug');
+    back.dataset.focus = '';
+    return back;
   }
 
   private rulesPanel(mode: GameMode): Panel {
