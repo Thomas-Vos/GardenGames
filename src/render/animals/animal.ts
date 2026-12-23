@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GRAVITY, PECK_TIME, RUN_SPEED, WALK_SPEED, wrapAngle } from '../../sim/pigeon';
 import { createLeaf } from '../leaf';
-import { contactShadow } from '../textures';
+import { ABOVE_SHADOW, groundShadow, groundShadowMaterial } from '../groundShadow';
 
 export interface AnimalPose {
   x: number;
@@ -133,7 +133,7 @@ let shadowParts: { plane: THREE.PlaneGeometry; material: THREE.MeshBasicMaterial
 function shadow() {
   return (shadowParts ??= {
     plane: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-    material: new THREE.MeshBasicMaterial({ map: contactShadow(), transparent: true, opacity: 0.45, depthWrite: false }),
+    material: groundShadowMaterial(0.45),
   });
 }
 
@@ -164,7 +164,7 @@ export abstract class AnimalModel {
 
   constructor(private readonly shadowWidth: number, private readonly shadowLength: number) {
     const { plane, material } = shadow();
-    this.shadow = new THREE.Mesh(plane, material);
+    this.shadow = groundShadow(plane, material);
     // Eerst draaien en dan pas kantelen, zodat het dier in zijn eigen looprichting meehelt.
     this.root.rotation.order = 'YXZ';
     this.root.add(this.shadow);
@@ -178,6 +178,7 @@ export abstract class AnimalModel {
   protected part(parent: THREE.Object3D, geometry: THREE.BufferGeometry, material: THREE.Material): void {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.castShadow = mesh.receiveShadow = true;
+    mesh.renderOrder = ABOVE_SHADOW;
     parent.add(mesh);
   }
 

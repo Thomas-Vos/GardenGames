@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { loft, lumpy, merge, painted } from './shapes';
-import { contactShadow } from './textures';
+import { ABOVE_SHADOW, groundShadow, groundShadowMaterial } from './groundShadow';
 
 const SKIN = '#d9a98a';
 const HAIR = '#5a3f2b';
@@ -79,13 +79,11 @@ export function createChild(): ChildView {
     mesh.name = 'kindje';
     mesh.position.set(x, y, z);
     mesh.castShadow = mesh.receiveShadow = true;
+    mesh.renderOrder = ABOVE_SHADOW;
     parent.add(mesh);
     return mesh;
   };
-  const shadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.75, 0.75).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ map: contactShadow(), transparent: true, opacity: 0.5, depthWrite: false }),
-  );
+  const shadow = groundShadow(new THREE.PlaneGeometry(0.75, 0.75).rotateX(-Math.PI / 2), groundShadowMaterial(0.5));
   shadow.position.y = 0.012;
   const body = new THREE.Group();
   root.add(shadow, body);
