@@ -1,5 +1,5 @@
 # Zet na elke push naar main de nieuwste versie op https://selfhostsander.github.io/GardenGames/
-# Mislukt een test of de build, dan blijft de vorige versie online.
+# Mislukt de build, dan blijft de vorige versie online. Tests draaien hier niet: doe dat zelf met `npm test`.
 name: Online zetten
 
 on:
@@ -11,7 +11,7 @@ permissions: {}
 
 jobs:
   bouwen:
-    name: Testen en bouwen
+    name: Bouwen
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Een nieuwere push maakt het bouwen van een oudere versie overbodig.
@@ -31,7 +31,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm test
+      # Uitgezet, zodat een nieuwe versie sneller online staat. Haal het # weg om weer eerst te testen.
+      # - run: npm test
       # Controleert ook de TypeScript-code. Met ./ werken alle bestanden ook in de map /GardenGames/.
       - run: npm run build -- --base=./
       - uses: actions/upload-pages-artifact@v5

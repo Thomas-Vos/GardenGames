@@ -4,7 +4,7 @@ Een online 3D-spel in de browser waarin je als geheim agent vermomd bent als dui
 
 **Speel het op <https://selfhostsander.github.io/GardenGames/>.** Dat kan op een computer en op een telefoon. Hoe je bestuurt en samen speelt, staat in [MEESPELEN.md](MEESPELEN.md).
 
-Daar staat altijd de nieuwste versie van `main`: na elke push test en bouwt GitHub het spel, en zet het online als alles slaagt. Hoe dat gaat, staat in [.github/workflows/online.yml](.github/workflows/online.yml).
+Daar staat altijd de nieuwste versie van `main`: na elke push bouwt GitHub het spel en zet het online. De tests draaien daar niet, dus doe voor een push zelf `npm test`. Hoe dat gaat, staat in [.github/workflows/online.yml](.github/workflows/online.yml).
 
 ## Zelf draaien
 
