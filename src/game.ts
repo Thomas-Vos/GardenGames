@@ -22,6 +22,7 @@ import { STEP, wrapAngle } from './sim/pigeon';
 import { gardenVictim } from './sim/visitors';
 import { startTicker } from './ticker';
 import { fighterName, heartsText } from './ui/freeForAllHud';
+import { FrameRate } from './ui/frameRate';
 import { problems } from './ui/messages';
 import { Ui, startBowlText, type Label, type UiState } from './ui/ui';
 
@@ -55,6 +56,7 @@ export class Game {
   private jumpMemory = 0;
   private simulated = performance.now();
   private lastFrame = performance.now();
+  private readonly frameRate = new FrameRate();
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, private readonly garden: GameMap) {
     const { settings, isNew } = loadSettings();
@@ -111,6 +113,7 @@ export class Game {
   start(): void {
     // Vóór het netwerk aanmelden: eerst afscheid nemen, dan pas de lijn sluiten.
     window.addEventListener('pagehide', () => this.room.leave());
+    document.addEventListener('visibilitychange', () => this.frameRate.reset());
     this.network.start();
     startTicker(STEP_MS, () => this.tick());
     const loop = (now: number) => {
@@ -319,6 +322,8 @@ export class Game {
     this.view.updateCamera(self.x, self.y, self.z, look.cameraYaw, look.cameraPitch, this.settings.shoulder === 'left' ? -1 : 1, dt);
     this.view.updateFieldOfView(self.speed, dt);
     this.view.render(dt);
+    const fps = this.frameRate.frame(now);
+    if (fps !== null) this.ui.setFrameRate(fps);
 
     this.ui.updateLabels(this.labels(self));
     if (round?.mode === 'petryk') this.guidePetryk(round, self, poses);

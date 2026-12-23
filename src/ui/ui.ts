@@ -18,6 +18,7 @@ import { PetrykHud, ranking, type Directions } from './petrykHud';
 import { rules } from './rules';
 import { StaminaBar } from './staminaBar';
 import type { Stamina } from '../sim/stamina';
+import { pageVersion } from '../version';
 import { TouchHud, canFillScreen, keepAboveKeyboard, resetZoom, toggleFullScreen } from './touchHud';
 
 export type PanelId = 'welcome' | 'menu' | 'sign' | 'mode' | 'rules' | 'animal' | 'settings' | 'over';
@@ -50,6 +51,8 @@ export interface UiActions {
 
 /** Zoveel seconden na het einde komt, behalve bij Impostor Finder, de knop terug naar de tuin pas in beeld. */
 const BACK_DELAY = 5;
+
+const version = pageVersion();
 
 /** Een tekst die boven iets in de tuin hangt. */
 export interface Label {
@@ -87,6 +90,8 @@ export class Ui {
   private readonly players = el('ul', { className: 'players' });
   private readonly codeLine = el('p', { className: 'code-line' });
   private readonly ownerLine = el('p', { className: 'note' });
+  /** Klein onder de spelers: hoe vloeiend het spel loopt en welke versie je hebt. */
+  private readonly status = el('p', { className: 'status' }, version.text);
   /** Op een touchscherm kun je hier ook op tikken. */
   readonly prompt = el('div', { className: 'prompt', hidden: true });
   private readonly promptText = el('span');
@@ -118,7 +123,7 @@ export class Ui {
     this.prompt.append(el('kbd', { className: 'for-mouse' }, 'E'), el('kbd', { className: 'for-touch' }, 'Pik'), this.promptText);
     root.append(
       this.labelLayer,
-      el('section', { className: 'corner' }, this.codeLine, this.ownerLine, this.players),
+      el('section', { className: 'corner' }, this.codeLine, this.ownerLine, this.players, this.status),
       this.prompt, this.hint, this.stamina.root, this.slow, this.petryk.root, this.hide.root, this.ffa.root, this.rush, this.countdown, this.shed, this.touch.root, this.toasts, this.dialog,
     );
     this.dialog.addEventListener('cancel', (event) => {
@@ -237,6 +242,10 @@ export class Ui {
     this.stamina.update(stamina);
   }
 
+  setFrameRate(fps: number): void {
+    setText(this.status, `${fps} fps · ${version.text}`);
+  }
+
   setSlow(slow: boolean): void {
     this.slow.hidden = !slow;
   }
@@ -342,6 +351,7 @@ export class Ui {
       resume, ready,
       ...lobbyButtons, go('Instellingen', 'settings'),
       stop, leave, fullScreen, controlsList(),
+      el('p', { className: 'note' }, `Garden Games ${version.text}${version.commit && `, commit ${version.commit}`}`),
     );
     return {
       element,

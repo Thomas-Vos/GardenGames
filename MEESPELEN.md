@@ -45,7 +45,7 @@ Je kunt alleen samen spelen als iedereen dezelfde versie heeft. Ververs de pagin
 ## Problemen en oplossingen
 
 **'Jullie hebben een andere versie van het spel'**
-Ververs allebei de pagina. Draait een van jullie het spel zelf, stop het dan met Ctrl + C, doe `git pull` en `npm install`, en start het opnieuw. Is er net iets nieuws gemaakt, dan duurt het een paar minuten voordat het op de website staat.
+Ververs allebei de pagina. Klein linksboven staat welke versie je hebt; dat nummer moet bij iedereen gelijk zijn. Draait een van jullie het spel zelf, stop het dan met Ctrl + C, doe `git pull` en `npm install`, en start het opnieuw. Is er net iets nieuws gemaakt, dan duurt het een paar minuten voordat het op de website staat.
 
 **'Er is geen tuin met deze code'**
 Controleer de code en vraag of de host het spel nog open heeft. In een code staan nooit 0, O, 1, I of L.
