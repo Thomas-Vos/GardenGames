@@ -39,6 +39,10 @@ export interface Motion {
   walking: number;
   /** Afgelegde meters, bij rennen minder omdat de passen dan groter zijn. Loopt terug bij achteruit lopen en kan dus onder nul komen. */
   distance: number;
+  /** 1 als een kip in het zand ligt. */
+  bath: number;
+  /** Hoe hard ze daar nu schudt, van 0 tot 1. */
+  shake: number;
 }
 
 /** Hoeveel de grond stijgt per meter naar rechts (x) en naar voren op de map (z). */
@@ -136,7 +140,9 @@ export const hopPhase = (distance: number, hopsPerMetre: number) => THREE.MathUt
 export abstract class AnimalModel {
   readonly root = new THREE.Group();
   private readonly shadow: THREE.Mesh;
-  private readonly motion: Motion = { air: 0, jump: 0, flying: 0, time: 0, peck: 0, attack: 0, walking: 0, distance: 0 };
+  private readonly motion: Motion = { air: 0, jump: 0, flying: 0, time: 0, peck: 0, attack: 0, walking: 0, distance: 0, bath: 0, shake: 0 };
+  private bathing = false;
+  private shaking = 0;
   private landing = LANDING_TIME;
   private pace = 0;
   private lastYaw: number | null = null;
@@ -203,6 +209,12 @@ export abstract class AnimalModel {
     this.root.rotation.copy(previous.root.rotation);
   }
 
+  /** Ligt in het zand, en schudt met deze kracht van 0 tot 1. Wat een dier daarmee doet, bepaalt het zelf. */
+  bathe(bathing: boolean, shaking: number): void {
+    this.bathing = bathing;
+    this.shaking = shaking;
+  }
+
   /** `floor` is de hoogte van wat er onder het dier zit, `slope` hoe scheef dat is. */
   update(pose: AnimalPose, floor: number, dt: number, slope = FLAT): void {
     const { motion } = this;
@@ -248,6 +260,9 @@ export abstract class AnimalModel {
     this.pace += (pace - this.pace) * Math.min(1, dt * 12);
     motion.walking = this.pace * (1 - motion.flying);
     motion.distance += (pose.speed / stride + (Math.abs(pose.speed) < 0.2 ? Math.min(1, turned * 0.25) : 0)) * dt;
+    // Rustig gaan liggen, maar meteen weer op de poten.
+    motion.bath += (Number(this.bathing) - motion.bath) * Math.min(1, dt * (this.bathing ? 4.5 : 20));
+    motion.shake = this.bathing ? this.shaking * motion.bath : 0;
     this.animate(motion);
   }
 
@@ -259,7 +274,7 @@ export abstract class AnimalModel {
     if (this.fallTime === 0) this.fallsFrom = Math.max(0, root.position.y - floor);
     this.fallTime = Math.min(FALL_TIME, this.fallTime + dt);
     shadow.visible = false;
-    Object.assign(motion, { air: 0, jump: 0, flying: 0, peck: 0, attack: 0, walking: 0 });
+    Object.assign(motion, { air: 0, jump: 0, flying: 0, peck: 0, attack: 0, walking: 0, bath: 0, shake: 0 });
     this.animate(motion);
     const share = this.fallTime / FALL_TIME;
     // Langzaam omvallen, dan snel, met een klein stuitertje.

@@ -3,8 +3,9 @@ import { GardenSounds, type Creature } from '../src/audio/gardenSounds';
 import type { Ear, Heard } from '../src/audio/hearing';
 import { Sounds } from '../src/audio/sounds';
 import { MOMENTS, type Moment, type Recording } from '../src/audio/voices/recording';
-import { garden } from '../src/maps/garden';
+import { garden, layout } from '../src/maps/garden';
 import { orchard } from '../src/maps/orchard';
+import type { GameMap } from '../src/maps/types';
 import { HostRoom } from '../src/net/hostRoom';
 import { PROTOCOL_VERSION } from '../src/net/protocol';
 import { kindOf, toPose, type Channel } from '../src/net/room';
@@ -273,6 +274,22 @@ describe('wat je hoort', () => {
     }
     expect(log.filter(({ moment }) => moment === 'startle')).toHaveLength(1);
     expect(log.filter(({ moment }) => moment === 'jump')).toHaveLength(5);
+  });
+
+  it('een kip die een zandbad neemt, ritselt nu en dan, en alleen in de lobbytuin', () => {
+    const { sandbox } = layout;
+    const rustles = (kind: AnimalKind, map: GameMap, change: Partial<Creature> = {}) => {
+      const { sounds, heard } = listener();
+      const sand = vi.spyOn(sounds, 'sand');
+      const bather = creature(1, kind, sandbox.x, sandbox.z, { y: 0.018, ...change });
+      for (let i = 0; i < 10 / STEP; i++) heard.update([bather], SELF, earAt(sandbox.x, sandbox.z + 1), map, STEP);
+      return sand.mock.calls.length;
+    };
+    expect(rustles('chicken-black', garden)).toBeGreaterThanOrEqual(2);
+    expect(rustles('chicken-black', garden)).toBeLessThanOrEqual(4);
+    expect(rustles('frog', garden)).toBe(0);
+    expect(rustles('rooster', orchard)).toBe(0);
+    expect(rustles('rooster', garden, { speed: 1 })).toBe(0);
   });
 
   it('snel dieren aanklikken stapelt niet op', () => {

@@ -4,7 +4,7 @@ import { block, bush, round, shell, type Part, type Thing } from './thing';
 /** Namen van de materialen. In src/render/garden.ts staat hoe ze eruitzien. */
 export type GardenLook =
   | 'wood' | 'darkWood' | 'signWood' | 'metal' | 'frame' | 'glass' | 'glow' | 'leaf' | 'terracotta'
-  | 'planter' | 'wicker' | 'cushion' | 'seeds' | 'teal' | 'green' | 'ochre' | 'red' | 'purple' | 'blue' | 'pink' | 'roof';
+  | 'planter' | 'wicker' | 'cushion' | 'seeds' | 'teal' | 'green' | 'ochre' | 'red' | 'purple' | 'blue' | 'pink' | 'roof' | 'sand';
 
 type GardenPart = Part<GardenLook>;
 
@@ -121,6 +121,26 @@ const bench: Thing<GardenLook> = {
   ],
 };
 
+/** Zo dik ligt het zand. Laag genoeg om er vanaf het gras zo op te stappen. */
+export const SAND_HEIGHT = 0.018;
+/** De rand van de zandbak. Aan de open voorkant ligt alleen een plank, gelijk met het zand. */
+const RIM = { height: 0.1, thickness: 0.05 };
+
+const { width: sandWidth, depth: sandDepth, ...sandPlace } = layout.sandbox;
+const [rimX, rimZ] = [(sandWidth + RIM.thickness) / 2, (sandDepth + RIM.thickness) / 2];
+
+const sandbox: Thing<GardenLook> = {
+  name: 'zandbak',
+  ...sandPlace,
+  parts: [
+    block('sand', [sandWidth, SAND_HEIGHT, sandDepth], [0, 0, 0]),
+    block('wood', [sandWidth, RIM.height, RIM.thickness], [0, 0, -rimZ]),
+    ...twice.map((side) => block('wood', [RIM.thickness, RIM.height, sandDepth], [side * rimX, 0, 0])),
+    block('wood', [sandWidth, SAND_HEIGHT, RIM.thickness], [0, 0, rimZ]),
+    ...twice.flatMap((a) => twice.map((b) => block('darkWood', [0.085, RIM.height + 0.025, 0.085], [a * rimX, 0, b * rimZ]))),
+  ],
+};
+
 /** Van voor naar achter: tekst, bord, palen. Ze raken elkaar, maar zitten niet in elkaar. */
 export const bowlBoard = { front: -0.305, depth: 0.035 };
 
@@ -217,6 +237,7 @@ export const gardenThings: readonly Thing<GardenLook>[] = [
   ...layout.lanterns.map(({ x, z }) => lantern(x, z, { shadow: [0.55, 0.55] })),
   flowerPot,
   bench,
+  sandbox,
   ...bowls,
   ...fencePosts,
   sign,

@@ -20,7 +20,7 @@ interface Bit {
 const between = (from: number, to: number) => from + Math.random() * (to - from);
 
 /** Een smalle veer met een knik in het midden, plat op de grond. */
-function featherShape(): THREE.BufferGeometry {
+export function featherShape(): THREE.BufferGeometry {
   const points = [
     [0, 0, -0.05], [0.013, 0.004, -0.012], [0.01, 0.003, 0.03], [0, 0, 0.055],
     [-0.01, 0.003, 0.03], [-0.013, 0.004, -0.012],

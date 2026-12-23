@@ -3,6 +3,7 @@ import type { Pose } from '../net/room';
 import { strideScale } from '../render/animals/animal';
 import type { AnimalKind } from '../sim/animals';
 import { groundHeight } from '../sim/pigeon';
+import { restInSand, shakeCount } from '../sim/sandBath';
 import { CENTER, heardFrom, type Ear, type Heard } from './hearing';
 import type { Sounds } from './sounds';
 
@@ -19,6 +20,8 @@ interface Trail {
   /** Meters sinds de vorige hoorbare pas. */
   walked: number;
   heard: Heard;
+  /** Seconden stil in het zand, zie src/sim/sandBath.ts. */
+  rest: number;
 }
 
 /**
@@ -38,7 +41,7 @@ export class GardenSounds {
     const { animals } = this.sounds;
     const audible = creatures.map((creature) => ({ ...creature, heard: creature.id === selfId ? CENTER : heardFrom(ear, creature) }));
     animals.update(audible.filter(({ dead }) => !dead), selfId, dt);
-    for (const { heard, ...pose } of audible) this.follow(pose, heard, map);
+    for (const { heard, ...pose } of audible) this.follow(pose, heard, map, dt);
   }
 
   /** Een dier komt de tuin binnen. */
@@ -65,15 +68,16 @@ export class GardenSounds {
     this.sounds.animals.clear();
   }
 
-  private follow(pose: Pose, heard: Heard, map: GameMap): void {
+  private follow(pose: Creature, heard: Heard, map: GameMap, dt: number): void {
     const { sounds } = this;
     const { id } = pose;
-    const flying = pose.y - groundHeight(pose.x, pose.z, pose.y, map) > 0.03;
-    let before = this.trails.get(id) ?? { pose, flying, walked: 0, heard };
+    const floor = groundHeight(pose.x, pose.z, pose.y, map);
+    const flying = pose.y - floor > 0.03;
+    let before = this.trails.get(id) ?? { pose, flying, walked: 0, heard, rest: 0 };
     if (pose.life !== before.pose.life) {
       // Omgevallen waar hij net nog was. Het nieuwe dier begint zonder iets van daarvoor.
       if (before.heard.gain > 0) sounds.fall(before.heard);
-      before = { pose, flying, walked: 0, heard };
+      before = { pose, flying, walked: 0, heard, rest: 0 };
     }
     if (pose.dead && !before.pose.dead) sounds.animals.forget(id);
     if (heard.gain > 0) {
@@ -89,6 +93,8 @@ export class GardenSounds {
       walked = 0;
       sounds.animals.play(id, 'step');
     }
-    this.trails.set(id, { pose, flying, walked, heard });
+    const rest = restInSand(before.rest, pose.kind, before.pose, pose, floor, map, dt);
+    if (heard.gain > 0 && shakeCount(rest) > shakeCount(before.rest)) sounds.sand(heard);
+    this.trails.set(id, { pose, flying, walked, heard, rest });
   }
 }

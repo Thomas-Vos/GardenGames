@@ -147,6 +147,24 @@ describe('alles is solide', () => {
     expect(findGaps(root).join('\n')).toBe('');
   });
 
+  it('groeit er geen gras door de voerbakken en de zandbak', () => {
+    const { bowls, sandbox } = layout;
+    const boxes = [...Object.values(bowls).map(({ x, z }) => ({ x, z, r: 0.3 })), { ...sandbox, r: sandbox.depth / 2 }];
+    let blades = 0;
+    root.traverse((object) => {
+      if (!(object instanceof THREE.InstancedMesh) || object.userData.loose !== 'grass') return;
+      const place = new THREE.Matrix4();
+      for (let i = 0; i < object.count; i++) {
+        object.getMatrixAt(i, place);
+        const { x, y, z } = new THREE.Vector3().setFromMatrixPosition(place);
+        if (y < 0) continue;
+        blades++;
+        for (const box of boxes) expect(Math.hypot(x - box.x, z - box.z)).toBeGreaterThan(box.r);
+      }
+    });
+    expect(blades).toBeGreaterThan(2000);
+  });
+
   it('ook in de boomgaard kun je nergens doorheen', () => {
     expect(findGaps(orchardRoot, orchard).join('\n')).toBe('');
   });
@@ -245,7 +263,7 @@ describe('alles is solide', () => {
   it('het vangnet merkt elk voorwerp op waarvan de botsvorm ontbreekt', () => {
     const bare = { ...garden, colliders: garden.colliders.filter((c) => c.height >= layout.house.eaves) };
     const missing = findGaps(root, bare).join('\n');
-    for (const name of ['hangmat', 'plant', 'rieten stoel', 'statafel', 'lantaarn', 'bloempot', 'bankje', 'voerbak', 'bordje', 'bord met de kamercode', 'rek aan de muur', 'pan', 'fruitschaal', 'plank met kopjes', 'vensterbank']) {
+    for (const name of ['hangmat', 'plant', 'rieten stoel', 'statafel', 'lantaarn', 'bloempot', 'bankje', 'zandbak', 'voerbak', 'bordje', 'bord met de kamercode', 'rek aan de muur', 'pan', 'fruitschaal', 'plank met kopjes', 'vensterbank']) {
       expect(missing, name).toContain(name);
     }
   });

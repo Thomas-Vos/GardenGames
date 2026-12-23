@@ -349,6 +349,39 @@ export const seeds = () =>
     }
   });
 
+/** Korrelig zand met kuiltjes waar een kip lag, en krassen van haar poten. */
+export const sand = () =>
+  pixelTexture(256, 83, (ctx, random, size) => {
+    ctx.fillStyle = '#cdb07c';
+    ctx.fillRect(0, 0, size, size);
+    // Een kuiltje is donker aan de kant van de zon en heeft aan de andere kant een lichte rand.
+    for (const [x, y, r] of [[70, 96, 36], [168, 150, 42], [196, 58, 26], [96, 196, 28]] as const) {
+      for (const [dx, dy, size2, color] of [[-3, -3, 1.16, '236,214,168'], [0, 0, 1, '96,70,38'], [5, 6, 0.72, '205,176,124']] as const) {
+        const fade = ctx.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r * size2);
+        fade.addColorStop(0, `rgba(${color},0.55)`);
+        fade.addColorStop(0.65, `rgba(${color},0.42)`);
+        fade.addColorStop(1, `rgba(${color},0)`);
+        ctx.fillStyle = fade;
+        ctx.fillRect(0, 0, size, size);
+      }
+    }
+    // Steeds drie krassen naast elkaar: de tenen van een poot.
+    for (let i = 0; i < 26; i++) {
+      const [x, y, angle, length] = [random() * size, random() * size, random() * Math.PI, 9 + random() * 12];
+      for (const toe of [-4, 0, 4]) {
+        for (const [shift, color] of [[0, 'rgba(98,72,40,0.5)'], [1.5, 'rgba(240,221,180,0.45)']] as const) {
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(x - Math.sin(angle) * toe + shift, y + Math.cos(angle) * toe + shift);
+          ctx.lineTo(x - Math.sin(angle) * toe * 1.5 + Math.cos(angle) * length + shift, y + Math.cos(angle) * toe * 1.5 + Math.sin(angle) * length + shift);
+          ctx.stroke();
+        }
+      }
+    }
+    weather(ctx, random, size, [[6, 0.07], [40, 0.06], [size, 0.13]]);
+  });
+
 /** Zachte schaduw waar iets de grond raakt. */
 export function contactShadow(): THREE.CanvasTexture {
   const { canvas, ctx } = createCanvas(64, 64);

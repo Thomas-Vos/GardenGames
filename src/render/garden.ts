@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { garden, layout } from '../maps/garden';
-import { bowlBoard, cloth, gardenThings, signBoard, type GardenLook } from '../maps/gardenThings';
+import { SAND_HEIGHT, bowlBoard, cloth, gardenThings, signBoard, type GardenLook } from '../maps/gardenThings';
 import { MODES, type GameMode } from '../sim/modes';
 import { isOver } from '../sim/shape';
 import { buildHedge } from './hedge';
 import { buildHouse } from './house';
 import { CLOSED_DOOR } from './kitchen';
 import { buildPlant } from './plants';
+import { featherShape } from './puff';
 import { lumpy } from './shapes';
 import * as tex from './textures';
 import { buildThing, markLoose, type Looks } from './things';
@@ -104,6 +105,7 @@ export function buildGarden(): GardenView {
     pink: lambert('#a55f78'),
     red: lambert('#9c4a3b'),
     roof: lambert('#3a4046'),
+    sand: lambert('#ffffff', tex.sand()),
   };
 
   // Donkere randen waar iets de grond raakt; die geven voorwerpen gewicht.
@@ -269,6 +271,15 @@ export function buildGarden(): GardenView {
     root.add(buildThing(thing, looks, garden.terrain(thing.x, thing.z)));
     if (thing.shadow) spot(thing.x, thing.z, thing.shadow[0] * (thing.size ?? 1), thing.shadow[1] * (thing.size ?? 1));
   }
+
+  // Wat veren die de kippen in het zand lieten liggen, plat genoeg om overheen te lopen.
+  const { sandbox } = layout;
+  const pit = group(sandbox.x, sandbox.z, sandbox.turn);
+  const plume = featherShape();
+  const plumes = ['#f0ede6', '#9a603c', '#3b3b42'].map((color) => new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
+  [[-0.58, 0.3, 0.6], [-0.3, -0.38, 2.4], [0.18, 0.36, 4], [0.62, -0.14, 1.2], [0.4, -0.42, 5.2]].forEach(([x, z, angle], i) => {
+    add(plume, plumes[i % plumes.length]!, x!, SAND_HEIGHT + 0.003, z!, pit).rotation.y = angle!;
+  });
 
   // Het doek van de hangmat, met dezelfde ronding als de stukken waar je op staat.
   const { hammock } = layout;

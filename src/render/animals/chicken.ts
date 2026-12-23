@@ -27,6 +27,9 @@ const LEG = '#c39a45';
 /** Het lijf kantelt om dit punt bij het pikken. */
 const PIVOT = 0.23;
 const HIP = { x: 0.048, y: 0.15, z: 0.012 };
+/** Zo ver zakt ze in het zand: haar buik ligt er net in. De gevouwen poten gaan er helemaal onder. */
+const SINK = 0.125;
+const LEG_SINK = 0.16;
 
 function bodyShape(plumage: Plumage): THREE.BufferGeometry {
   const { back, belly, tail, neck } = plumage;
@@ -145,20 +148,25 @@ export class ChickenModel extends AnimalModel {
     return { parent: this.head, at: [0, 0.124, -0.1] as const };
   }
 
-  protected animate({ air, jump, flying, time, peck, walking, distance }: Readonly<Motion>): void {
+  protected animate({ air, jump, flying, time, peck, walking, distance, bath, shake }: Readonly<Motion>): void {
     const stride = distance * 9;
-    const swing = Math.sin(stride) * walking;
-    this.legs[0]!.rotation.x = flying * 0.8 + swing * 0.6;
-    this.legs[1]!.rotation.x = flying * 0.8 - swing * 0.6;
+    const swing = Math.sin(stride) * walking * (1 - bath);
+    this.legs[0]!.rotation.x = flying * 0.8 + swing * 0.6 - bath * 1.5;
+    this.legs[1]!.rotation.x = flying * 0.8 - swing * 0.6 - bath * 1.5;
+    for (const leg of this.legs) leg.position.y = HIP.y - bath * LEG_SINK;
 
-    this.body.position.y = PIVOT + Math.abs(Math.cos(stride)) * 0.01 * walking - peck * 0.03;
+    this.body.position.y = PIVOT + Math.abs(Math.cos(stride)) * 0.01 * walking * (1 - bath) - peck * 0.03 - bath * SINK + shake * Math.sin(time * 31) * 0.006;
     this.body.rotation.x = -peck * 0.6 + air * 0.3 + jump * 0.15;
-    this.body.rotation.z = swing * 0.05;
+    this.body.rotation.z = swing * 0.05 + shake * Math.sin(time * 27) * 0.2;
+    this.body.rotation.y = shake * Math.sin(time * 13) * 0.12;
+    // Met opgezette veren komt het zand overal bij.
+    this.body.scale.set(1 + bath * 0.06 + shake * 0.05, 1 - bath * 0.05, 1 + bath * 0.03);
     // De kop schokt naar voren bij elke stap.
     this.head.position.z = -0.1 - Math.sin(stride * 2) * walking * 0.02;
-    this.head.rotation.x = -peck * 1.45 - air * 0.15;
+    this.head.rotation.x = -peck * 1.45 - air * 0.15 - shake * 0.35;
+    this.head.rotation.z = shake * Math.sin(time * 27 + 1) * 0.3;
 
-    const flap = flying * (1.1 + Math.sin(time * 48) * 0.7);
+    const flap = flying * (1.1 + Math.sin(time * 48) * 0.7) + bath * 0.12 + shake * (0.5 + Math.sin(time * 34) * 0.45);
     this.wings[0]!.rotation.z = -flap;
     this.wings[1]!.rotation.z = flap;
   }

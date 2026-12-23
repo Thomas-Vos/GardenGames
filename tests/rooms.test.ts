@@ -328,7 +328,8 @@ describe('samen in een tuin', () => {
     const host = new HostRoom(garden, 'Thomas');
     const { guest } = await visit(host, 'Sander');
     FakeChannel.delay = 0.15;
-    const directions: [number, number][] = [[1, 0], [0, -1], [-1, 0], [-0.7, 0.7]];
+    // Onderweg schuift hij langs de rand van de zandbak.
+    const directions: [number, number][] = [[1, 0], [0, -1], [-1, 0], [-0.9, 0.4]];
     for (const [moveX, moveZ] of directions) run(1.2, [[host, NO_INPUT], [guest, { moveX, moveZ, yaw: 0, peck: false, jump: false, sprint }]]);
     run(1.5, [[host, NO_INPUT], [guest, NO_INPUT]]);
     const onGuest = guest.poses(FakeChannel.time, 1).find((p) => p.id === 1)!;

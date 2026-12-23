@@ -140,6 +140,12 @@ export class Sounds {
     this.noise(0.05, 420, 0.2, this.place(heard));
   }
 
+  /** Een kip schudt zich uit in het zand: zacht geritsel. */
+  sand(heard: Heard): void {
+    const output = this.place(heard);
+    for (let i = 0; i < 9; i++) this.noise(0.1, 2300 + Math.random() * 1800, 0.05 + Math.random() * 0.04, output, i * 0.14 + Math.random() * 0.05);
+  }
+
   ready(on: boolean): void {
     this.tone(on ? 520 : 440, on ? 780 : 300, 0.14, 0.14, 'triangle');
   }

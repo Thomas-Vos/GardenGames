@@ -38,6 +38,8 @@ export const layout = {
     start: { x: 0.45, z: -0.01, turn: -0.09, size: 1.25, reach: 1 },
     animal: { x: 2.72, z: -0.23, turn: -0.43, reach: 0.65 },
   },
+  /** Voor de kippen. De open kant wijst naar het kleed; tussen kleed en Dier loop je er vrij langs. */
+  sandbox: { x: 2.9, z: 1.6, turn: -0.58, width: 1.6, depth: 1.15 },
   rug: { x: 0, z: 3.1, width: 3.2, depth: 2 },
   /** Langs de rechterkant, met de keuken erin. */
   house,

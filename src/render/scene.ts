@@ -4,6 +4,7 @@ import type { AnimalKind } from '../sim/animals';
 import type { LeafSpot } from '../sim/petryk';
 import { CameraRig } from '../sim/cameraRig';
 import { groundHeight } from '../sim/pigeon';
+import { isBathing, restInSand, shakeAt } from '../sim/sandBath';
 import { createAnimal } from './animals';
 import { runShare, type AnimalModel, type AnimalPose, type Slope } from './animals/animal';
 import { createChild, type ChildView } from './child';
@@ -14,6 +15,7 @@ import { buildHideHouse } from './hideHouse';
 import { buildOrchard } from './orchard';
 import { createLeaf } from './leaf';
 import { Puff } from './puff';
+import { SandSpray } from './sandSpray';
 import { Sharpness } from './sharpness';
 import { SKY_HORIZON, sky } from './textures';
 import { buildYard } from './yard';
@@ -50,6 +52,8 @@ interface Animal {
   swapped: boolean;
   /** Hoe het dier er bij het vorige beeld bij stond. */
   pose: AnimalView;
+  /** Seconden dat een kip al stilstaat in de zandbak. */
+  rest: number;
 }
 
 /** Hoe ver de zon rond het midden van een map schaduw geeft. */
@@ -99,6 +103,7 @@ export class SceneView {
   private leafSpot: LeafSpot | null = null;
   private time = 0;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly spray: SandSpray;
   private puffs: Puff[] = [];
   private fallen: Fallen[] = [];
   /** Dieren die knipperen, en tot welk moment. */
@@ -133,6 +138,8 @@ export class SceneView {
     Object.assign(sun.shadow.camera, SHADOW_AREA.garden);
     this.scene.add(sun);
 
+    this.spray = new SandSpray(this.sharpness !== null);
+    this.scene.add(this.spray.root);
     this.garden = buildGarden();
     this.scene.add(this.garden.root);
     this.resize();
@@ -242,7 +249,7 @@ export class SceneView {
         animal = undefined;
       }
       if (!animal) {
-        animal = { kind, model: createAnimal(kind), changing: null, swapped: false, pose };
+        animal = { kind, model: createAnimal(kind), changing: null, swapped: false, pose, rest: 0 };
         this.animals.set(pose.id, animal);
         // In een ronde landt niemand: iedereen staat er al.
         if (!inLobby) animal.model.settle();
@@ -254,9 +261,15 @@ export class SceneView {
       }
       if (animal.changing !== null) this.change(animal, dt);
       const floor = groundHeight(pose.x, pose.z, pose.y, this.map);
+      animal.rest = restInSand(animal.rest, kind, animal.pose, pose, floor, this.map, dt);
+      // Wie liever weinig beweging ziet, krijgt een kip die alleen rustig gaat liggen.
+      const shake = this.calm.matches ? 0 : shakeAt(animal.rest);
+      animal.model.bathe(isBathing(animal.rest), shake);
+      if (shake > 0) this.spray.throw(pose.x, floor, pose.z, shake, dt);
       animal.model.update(pose, floor, dt, this.slope(pose.x, pose.z, floor));
       animal.pose = pose;
     }
+    this.spray.update(dt);
     this.fallen = this.fallen.filter((fallen) => {
       if (fallen.update(dt)) this.puff(fallen.pose);
       if (fallen.isGone) this.scene.remove(fallen.model.root);
@@ -320,6 +333,7 @@ export class SceneView {
     this.fallen = [];
     for (const puff of this.puffs) puff.dispose();
     this.puffs = [];
+    this.spray.clear();
   }
 
   /** Voor als je ineens ergens anders staat: de camera komt niet rustig bij, maar is er meteen. */
