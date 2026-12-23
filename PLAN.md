@@ -21,7 +21,7 @@ De tweede map is de boomgaard, een veel grotere tuin met een rode schuur, appelb
 
 De derde map is het huis zelf: dezelfde tuin en keuken als in de lobby, maar met de binnendeur open en vier kamers erachter. Dat huis is alleen open bij Hide & seek.
 
-De vierde map is de schuurtjestuin, tussen de achtertuin en de boomgaard in qua grootte. Rond het gras staan een lange schuur, een klein schuurtje, een stenen bijgebouw en een groot huis. Een licht pad slingert van het schuurtje naar het terras, met een lange tafel en twee ligbedden. Achterin liggen donkere tegels met een ondiepe vijver en stapstenen. Er zijn veel sluipweggetjes: achter de lange schuur langs en door het gangetje naast het huis, onder de overkapping door, en door een gat in de heg. Je kunt springen op de bank rond de boom, het muurtje, de kratten en de houtstapel. Elke ronde begint in de lange schuur. Hier speel je Free for All.
+De vierde map is de schuurtjestuin, tussen de achtertuin en de boomgaard in qua grootte. Rond het gras staan een lange schuur, een klein schuurtje, een stenen bijgebouw en een groot huis. Een licht pad slingert van het schuurtje naar het terras, met een lange tafel en twee ligbedden. Achterin liggen donkere tegels met een ondiepe vijver en stapstenen. Er zijn veel sluipweggetjes: achter de lange schuur langs en door het gangetje naast het huis, onder de overkapping door, en door een gat in de heg. Je kunt springen op de bank rond de boom, het muurtje, de kratten en de houtstapel. Elke ronde begint in de lange schuur. Hier speel je Free for All en Tikkertje.
 
 ## Grafische stijl
 Low poly 3D, maar net iets realistischer dan een tekenfilm. Dit geldt voor alles: dieren, voorwerpen en alle maps.
@@ -54,6 +54,7 @@ Een gezellig, laagdrempelig partyspel vanuit het perspectief van kleine tuindier
 | Free for All | Oudroze | `#C46D7E` |
 | Impostor Finder | Staalblauw | `#4C7A96` |
 | Hide & seek en Dier | Saliegroen | `#5A875E` |
+| Tikkertje | Warm oranje | `#C97A3A` |
 
 Dit zijn de kleuren zoals je ze in beeld ziet. De zon maakt kleuren voller, dus in de tuin is de verf zelf iets matter. Kleine rode letters zijn donkerder dan terracotta, anders zijn ze op perkament slecht te lezen.
 
@@ -121,10 +122,11 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
  S                                   |
  C  rieten                  statafel |
  H  stoel        GRAS       lantaarns| HUIS
- U Instell. o  o FFA   o Hide        | raam
- T                       START o  o Dier
- T  BORDJE    o Petryk             pot|
- I  met code     o Impostor  ZANDBAK |
+ U      Tikkertje o   o FFA  o Hide  | raam
+ T Instell. o                        |
+ T  BORDJE   o Petryk    START o  o Dier
+ I  met code       o Impostor   pot  |
+ I                           ZANDBAK |
  N  bankje    [ blauw-wit kleed ]    |
  G                                   |
  +-----------------------------------+
@@ -148,10 +150,10 @@ Een bord heeft houten palen, een gekleurde rand en een plaat van perkament. Alle
 | Voorwerp | Wat het doet |
 |---|---|
 | **Bordje aan de schutting** | Samen spelen: Snel spelen, vrienden en open tuinen, je kamercode en uitnodigingslink, je tuin openzetten, iemand eruit zetten en een nieuwe code kiezen |
-| **Voerbak Impostor Finder**, **voerbak Petryk**, **voerbak Hide & seek** en **voerbak Free for All** | Elke gamemode heeft een eigen voerbak. De host kiest de gamemode door in die bak te pikken; op het bordje staat dan "gekozen!". Na een wijziging moet iedereen opnieuw klaar zijn. Is de gamemode al gekozen, of ben je gast, dan zie je de regels. Tijdens een ronde kun je niet wisselen. Een nieuwe gamemode krijgt er een bak bij |
+| **Voerbak Impostor Finder**, **voerbak Petryk**, **voerbak Hide & seek**, **voerbak Free for All** en **voerbak Tikkertje** | Elke gamemode heeft een eigen voerbak. De host kiest de gamemode door in die bak te pikken; op het bordje staat dan "gekozen!". Na een wijziging moet iedereen opnieuw klaar zijn. Is de gamemode al gekozen, of ben je gast, dan zie je de regels. Tijdens een ronde kun je niet wisselen. Een nieuwe gamemode krijgt er een bak bij |
 | **Voerbak Dier** | Elke speler kiest welk dier hij of zij is; standaard ben je een duif. Je verandert meteen op die plek, in een wolk van opwaaiende veren en stof. Iedereen in de tuin ziet dat, en dit dier ben je ook in het spel, behalve bij Impostor Finder |
 | **Voerbak Instellingen** | Naam, geluid, hoe snel je draait en over welke schouder je kijkt |
-| **Voerbak Start** | Pikken betekent "klaar". Zodra één speler klaar is, zien de anderen groot in beeld "Ren naar Start!". Is iedereen klaar, dan telt het spel af |
+| **Voerbak Start** | Pikken betekent "klaar". Zodra één speler klaar is, zien de anderen groot in beeld "Ren naar Start!". Is iedereen klaar, dan telt het spel af. Ben je alleen, dan begint een oefenronde; alleen bij Tikkertje kan dat niet, en dat staat dan ook op het bordje |
 | **Voerbak Map** (later) | De host kiest de map, zodra er meer dan één is; iedereen ziet de keuze op de bak |
 | **Voerbak Uiterlijk** (later) | Kleur of hoedje voor je dier, alleen zichtbaar in de lobby, want in het spel zou het je verraden |
 
@@ -164,7 +166,7 @@ Dit geldt voor iedere gamemode, behalve Hide & seek. Die heeft geen schuur en be
 
 1. De gamemode is gekozen en iedereen is klaar.
 2. Alle spelers lopen vanzelf de schuur in, als het dier dat ze bij de voerbak Dier zijn geworden. In de schuur verandert niemand meer. Impostor Finder is de uitzondering: daar word je in de schuur een willekeurig dier.
-3. De deur gaat open en de spelers lopen vanzelf tussen de andere dieren de tuin in. Zo verraadt niemand zich bij de deur. Die andere dieren doen mee als AI-dieren.
+3. De deur gaat open en de spelers lopen vanzelf tussen de andere dieren de tuin in. Zo verraadt niemand zich bij de deur. Die andere dieren doen mee als AI-dieren. Alleen bij Tikkertje zijn er geen andere dieren.
 4. Eenmaal in de tuin neemt elke speler de besturing over. De spelers gaan op in de menigte en de ronde begint, zonder apart laadscherm.
 
 ### De dieren
@@ -184,6 +186,7 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 | **Free for All** | Eén leven met drie harten, ieder voor zich, met AI-dieren die meevechten; de regels staan hieronder | De laatste die overblijft |
 | **Impostor Finder** | Iedereen is een impostor en een willekeurig dier. Je zoekt de andere spelers en valt ze van dichtbij aan. Eén leven; de regels staan hieronder | De laatste speler die overblijft |
 | **Petryk** | Je houdt zo lang mogelijk een slablaadje vast, terwijl de andere dieren het proberen af te pakken. Roept het kindje, dan ren je met het blaadje naar hem toe voor extra punten; de regels staan hieronder | De meeste punten |
+| **Tikkertje** | Eén speler is de tikker; wie getikt wordt, is de nieuwe tikker. Zonder AI-dieren; de regels staan hieronder | Wie het kortst tikker was |
 | **Hide & seek** | Eén speler zoekt, de anderen verstoppen zich in het huis; de regels staan hieronder | De zoeker als iedereen gevonden is, anders de verstoppers die over zijn |
 
 ### Impostor Finder
@@ -218,6 +221,16 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 - **Een speler vertrekt:** het dier valt om en ligt eruit. Gaat iemand al in de schuur weg, dan doet dat dier niet mee.
 - **Alleen oefenen:** ben je de enige speler, dan vecht je tegen 7 AI-dieren, met dezelfde regels.
 
+### Tikkertje
+- **De spelers:** je bent het dier dat je bij de voerbak Dier gekozen hebt, en speelt in de schuurtjestuin. Er doen geen AI-dieren mee. Niets is geheim: boven iedereen staat zijn naam.
+- **Minstens twee spelers:** alleen oefenen kan niet. Het bordje bij Start zegt dat, en pik je daar toch, dan krijg je uitleg.
+- **De eerste tikker:** buiten wordt één speler geloot. De anderen krijgen 5 seconden voorsprong. De tikker staat dan stil en de tijd loopt nog niet.
+- **Tikken:** vlak bij een ander pikken, met de linkermuisknop, E of de knop **Pik** op een telefoon. Wie getikt is, is de nieuwe tikker en begint met een vol balkje.
+- **Niet meteen terug:** een nieuwe tikker kan 2 seconden niemand tikken, en degene die hem tikte 5 seconden niet. Bij die speler staat zolang "nog veilig".
+- **Herkennen:** de tikker heeft een rood label. Word je het zelf, dan staat er groot "Jij bent de tikker!" in beeld. Bovenin staan de tijd en wie de tikker is, linksboven hoe lang iedereen het al was.
+- **Einde:** na 3 minuten wint wie het kortst tikker was, in hele seconden. Is dat gelijk, dan zijn er meer winnaars. De knop terug naar de tuin verschijnt na 5 seconden.
+- **Een speler vertrekt:** zijn dier verdwijnt. Was het de tikker, dan wordt een ander geloot. Is er nog één speler over, dan stopt de ronde zonder winnaar.
+
 ### Hide & seek
 - **Het begin:** iedereen staat als eigen lobbydier op het kleed in de tuin. Eén willekeurige speler is de zoeker. Dat is niet twee rondes achter elkaar dezelfde speler, als het anders kan.
 - **Verstoppen:** de anderen hebben 30 seconden om het huis in te rennen en een plek te zoeken. De zoeker staat zolang vast op het kleed en ziet alleen een donker scherm met een teller.
@@ -243,7 +256,7 @@ De hal ligt achter de keuken en komt uit op alle andere kamers. Tussen de woonka
 | **Badkamer** | In de wasmand, in het bad, achter het douchegordijn, boven op de linnenkast (via de krat en de wasmachine) |
 
 ## Stamina bij het rennen
-Dit zit in Impostor Finder, Petryk, Hide & seek en Free for All. Voor de andere gamemodes is het nog een voorstel.
+Dit zit in Impostor Finder, Petryk, Hide & seek, Free for All en Tikkertje. Voor de andere gamemodes is het nog een voorstel.
 
 **De basis, voor elke gamemode**
 - Je hebt een balkje onder in beeld. Alleen jij ziet je eigen balkje. Je ziet het alleen als je zelf loopt, dus niet in de lobbytuin, in de schuur, na afloop, als je meekijkt of als je als zoeker nog moet wachten.
@@ -262,13 +275,13 @@ Dit zit in Impostor Finder, Petryk, Hide & seek en Free for All. Voor de andere 
 | **Petryk** | Met het slablaadje is je balkje na 4 seconden rennen leeg in plaats van 5. Wie het blaadje afpakt, krijgt meteen een half balkje erbij | De drager moet slim lopen in plaats van blijven rennen, en wie net afpakt heeft een kans om weg te komen |
 | **Hide & seek** | De zoeker kan 7 seconden rennen, verstoppers en AI-dieren 4. Verstoppers beginnen vol en worden niet bijgevuld als het zoeken begint; de zoeker begint het zoeken met een vol balkje. Wie te laat is en op een plek wordt gezet, houdt zijn balkje | Verstoppen moet beter werken dan wegrennen, en wie zijn plek op tijd kiest, is uitgerust als de zoeker komt |
 | **Free for All** | De basis, maar het balkje vult half zo snel: 16 seconden als je loopt en 10 als je stilstaat. Dat geldt ook voor AI-dieren | Je hebt maar één leven, dus wegrennen moet een echte keuze zijn |
+| **Tikkertje** | De tikker kan 7 seconden rennen, de anderen 5. Wie getikt wordt, begint met een vol balkje | Iedereen rent even hard, dus anders haalt de tikker niemand in die gewoon wegrent. Zo blijft niet steeds dezelfde speler de tikker |
 
 **Per gamemode, nog een voorstel**
 
 | Gamemode | Voorstel | Waarom |
 |---|---|---|
 | **Deathmatch** | De basis. Een speler uitschakelen vult je balkje, en na terugkomen begin je vol | Beloont aanvallen en houdt het tempo hoog |
-| **Tikkertje** | De tikker kan 7 seconden rennen, de anderen 5. Wie getikt wordt, begint met een vol balkje | Zo blijft niet steeds dezelfde speler de tikker |
 | **Red light, green light** | De basis, maar bij rood licht vult het balkje niet | Anders is stilstaan gratis uitrusten; nu verdeel je je krachten |
 | **Race met RC-auto's** | Geen stamina maar een turbo van 2 seconden, die je bijvult door over accu's op de baan te rijden | Een auto wordt niet moe, maar zo is er wel iets te kiezen |
 
@@ -281,6 +294,5 @@ Deze ideeën worden nu nog niet gemaakt. De code houdt er wel rekening mee, zoda
 - **Rondes:** hoe lang duurt een ronde Deathmatch?
 - **Weinig spelers:** vullen AI-agenten ook een ronde Deathmatch aan?
 - **Gamemodes:**
-  - **Tikkertje:** één speler is de tikker en probeert de anderen te tikken; wie getikt wordt, is de nieuwe tikker.
   - **Red light, green light:** bij groen licht loop je naar de finish, bij rood licht sta je stil; wie dan nog beweegt, is af.
   - **Race met RC-auto's:** je racet met RC-auto's over een baan van A naar B.

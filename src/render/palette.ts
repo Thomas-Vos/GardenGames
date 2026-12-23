@@ -8,6 +8,7 @@ export const PALETTE = {
   pink: '#c46d7e',
   steel: '#4c7a96',
   sage: '#5a875e',
+  orange: '#c97a3a',
 } as const;
 
 /** Voor borden en vlakken samen. Zolang het lettertype nog laadt, of voor tekens die er niet in zitten, neemt de browser het volgende. */

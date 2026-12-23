@@ -5,6 +5,7 @@ import type { GameMode } from '../sim/modes';
 import { REFILL, RUN_TIME } from '../sim/stamina';
 import { CARRY_RUN_TIME, CALL_TIME, CHILD_POINTS, POINTS_PER_SECOND, ROUND_TIME } from '../sim/petryk';
 import { ROUND_ANIMALS } from '../sim/round';
+import { HEAD_START, TAGGER_RUN_TIME, TAG_BACK_WAIT, TAG_TIME, TAG_WAIT } from '../sim/tag';
 
 /** De uitleg van elke gamemode, voor het paneel bij de voerbak. */
 export const rules: Record<GameMode, readonly string[]> = {
@@ -39,6 +40,17 @@ export const rules: Record<GameMode, readonly string[]> = {
     `Na ${FIGHT_TIME / 60} minuten wint wie de meeste harten heeft. Is dat gelijk, dan tellen de treffers.`,
     'Liggen alle spelers eruit, dan winnen de AI-dieren.',
     `Ben je alleen? Dan vecht je in een oefenronde tegen ${FIGHTERS - 1} AI-dieren.`,
+  ],
+  tag: [
+    'Eén speler is de tikker. Wie dat eerst is, wordt geloot.',
+    `De anderen krijgen ${HEAD_START} seconden voorsprong. De tikker staat dan stil.`,
+    'Ben jij de tikker? Pik vlak bij een ander om die te tikken. Die is dan de nieuwe tikker.',
+    `Een nieuwe tikker kan ${TAG_WAIT} seconden niemand tikken, en ${TAG_BACK_WAIT} seconden lang niet degene die hem tikte.`,
+    'De tikker herken je aan het rode label boven zijn kop.',
+    `Rennen kan de tikker ${TAGGER_RUN_TIME} seconden achter elkaar en de rest ${RUN_TIME}; daarna moet je even op adem komen. Wie getikt wordt, begint met een vol balkje. Alleen jij ziet je balkje.`,
+    `Na ${TAG_TIME / 60} minuten wint wie het kortst tikker was. Is dat gelijk, dan is het gelijkspel.`,
+    'Je bent het dier dat je zelf gekozen hebt. Er doen geen AI-dieren mee.',
+    'Je hebt minstens 2 spelers nodig, dus alleen oefenen kan niet.',
   ],
   hide: [
     'Iedereen begint op het kleed. Eén speler is de zoeker. Wie dat is, wisselt elke ronde.',

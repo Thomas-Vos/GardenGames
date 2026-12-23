@@ -8,6 +8,7 @@ import { Lobby, MAX_PLAYERS, type LobbyState } from '../sim/lobby';
 import type { GameMode, RoundGame, RoundInfo } from '../sim/modes';
 import { PetrykRound } from '../sim/petryk';
 import { STEP, lookOf, type PigeonInput, type PigeonState } from '../sim/pigeon';
+import { TagRound } from '../sim/tag';
 import { Visitors } from '../sim/visitors';
 import { Door, refuse, type JoinMessage } from './door';
 import type { GardenStatus } from './gardenStatus';
@@ -303,6 +304,7 @@ export class HostRoom implements Room {
       case 'impostor': return new ImpostorRound(roundMaps.impostor, players.map(({ id }) => id));
       case 'petryk': return new PetrykRound(roundMaps.petryk, players);
       case 'ffa': return new FreeForAllRound(roundMaps.ffa, players);
+      case 'tag': return new TagRound(roundMaps.tag, players);
       case 'hide': {
         const round = new HideRound(roundMaps.hide, players, this.lastSeeker);
         this.lastSeeker = round.seeker;

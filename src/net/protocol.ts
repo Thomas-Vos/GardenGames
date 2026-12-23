@@ -8,9 +8,10 @@ import type { PetrykInfo } from '../sim/petryk';
 import { HEAD_LIMIT, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import type { RoundBasics, RoundPhase } from '../sim/round';
 import { FULL, type Stamina } from '../sim/stamina';
+import { HEAD_START, TAG_BACK_WAIT, TAG_TIME, type TagInfo } from '../sim/tag';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 27;
+export const PROTOCOL_VERSION = 28;
 
 /**
  * Redenen die de host kan geven om je niet (meer) toe te laten. Bij `host-gone` sluit of ververst hij de
@@ -152,6 +153,7 @@ function parseRound(data: unknown): RoundInfo | null {
   if (data.mode === 'impostor') return parseImpostor(data, basics);
   if (data.mode === 'petryk') return parsePetryk(data, basics);
   if (data.mode === 'ffa') return parseFreeForAll(data, basics);
+  if (data.mode === 'tag') return parseTag(data, basics);
   return data.mode === 'hide' ? parseHide(data, basics) : null;
 }
 
@@ -189,6 +191,18 @@ function parseFreeForAll({ timeLeft, arrows, fighters, winners }: Data, basics: 
     if (!isObject(fighter) || !isCount(fighter.body) || !isCount(fighter.hearts) || fighter.hearts > HEARTS || !isCount(fighter.hits)) return null;
     if (fighter.player !== null && !isCount(fighter.player)) return null;
     parsed.fighters.push({ body: fighter.body, player: fighter.player, hearts: fighter.hearts, hits: fighter.hits });
+  }
+  return parsed;
+}
+
+function parseTag({ timeLeft, tagger, headStart, wait, safe, scores, winners }: Data, basics: RoundBasics): RoundInfo | null {
+  if (!isCount(timeLeft) || timeLeft > TAG_TIME || !isCount(headStart) || headStart > HEAD_START || !isCount(wait) || wait > TAG_BACK_WAIT) return null;
+  if ((tagger !== null && !isCount(tagger)) || (safe !== null && !isCount(safe))) return null;
+  if (!isList(scores) || !isList(winners) || !winners.every(isCount)) return null;
+  const parsed: TagInfo = { mode: 'tag', ...basics, timeLeft, tagger, headStart, wait, safe, scores: [], winners };
+  for (const score of scores) {
+    if (!isObject(score) || !isCount(score.player) || !isCount(score.body) || !isCount(score.seconds) || score.seconds > TAG_TIME) return null;
+    parsed.scores.push({ player: score.player, body: score.body, seconds: score.seconds });
   }
   return parsed;
 }

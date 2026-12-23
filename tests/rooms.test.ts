@@ -9,6 +9,7 @@ import { SILENCE_LIMIT, type Channel } from '../src/net/room';
 import { hideHouse } from '../src/maps/hideHouse';
 import { orchardLayout } from '../src/maps/orchard';
 import { HEARTS, SAFE_TIME, START_SAFE_TIME, type FreeForAllInfo, type FreeForAllRound } from '../src/sim/freeForAll';
+import type { TagInfo, TagRound } from '../src/sim/tag';
 import { HIDER_RUN_TIME, HIDE_TIME, SEEKER_RUN_TIME, SEEK_TIME, type HideInfo, type HideRound } from '../src/sim/hide';
 import type { ImpostorInfo, ImpostorRound } from '../src/sim/impostor';
 import { MAX_PLAYERS } from '../src/sim/lobby';
@@ -1042,7 +1043,74 @@ const ffaRound: FreeForAllInfo = {
   fighters: [{ body: 1000, player: 0, hearts: 3, hits: 1 }, { body: 1001, player: null, hearts: 0, hits: 0 }], winners: [],
 };
 
+const tagRound: TagInfo = {
+  mode: 'tag', phase: 'playing', bodyId: 1000, animals: [{ id: 1000, kind: 'frog' }, { id: 1001, kind: 'pigeon' }], timeLeft: 12, tagger: 1, headStart: 0, wait: 2, safe: 0,
+  scores: [{ player: 0, body: 1000, seconds: 3 }, { player: 1, body: 1001, seconds: 165 }], winners: [],
+};
+
+describe('Tikkertje met host en gast', () => {
+  const info = (room: HostRoom | GuestRoom) => room.round as TagInfo;
+  const own = (room: HostRoom | GuestRoom) => room.poses(FakeChannel.time, 1).find(({ id }) => id === room.bodyId)!;
+
+  it('begint niet alleen, en laat de gast stilstaan en daarna tikken', async () => {
+    // Bij dit getal is de gast de eerste tikker.
+    vi.spyOn(Math, 'random').mockImplementation(seeded(1));
+    const host = new HostRoom(garden, 'Host', 'frog');
+    host.setMode('tag');
+    host.setReady(true);
+    run(6, [[host, NO_INPUT]]);
+    expect([host.round, host.lobby.phase]).toEqual([null, 'garden']);
+
+    const { guest, guestSide } = await visit(host, 'Gast');
+    guest.setAnimal('rooster');
+    deliver();
+    host.setReady(true);
+    guest.setReady(true);
+    const still: [HostRoom | GuestRoom, PigeonInput][] = [[host, NO_INPUT], [guest, NO_INPUT]];
+    for (let i = 0; i < 300 && host.round?.phase !== 'playing'; i++) run(0.1, still);
+    for (const room of [host, guest]) {
+      expect(info(room)).toMatchObject({ mode: 'tag', phase: 'playing', tagger: 1 });
+      expect(info(room).animals.map(({ kind }) => kind).sort()).toEqual(['frog', 'rooster']);
+    }
+    // Hoeveel hij ook stuurt, tijdens de voorsprong komt hij niet vooruit.
+    run(1, still);
+    const before = own(guest);
+    for (let i = 0; i < 100; i++) guestSide.send({ type: 'input', seq: 1e6 + i, input: { ...NO_INPUT, moveX: 1, sprint: true, peck: true } });
+    run(1, still);
+    expect(own(guest)).toMatchObject({ x: before.x, z: before.z });
+    // Een kapot of onbekend bericht laat alles zoals het was.
+    const known = guest.round;
+    for (const round of [null, { ...tagRound, tagger: 'ik' }, { ...tagRound, mode: 'verstoppertje' }]) guest['receive']({ type: 'round', round });
+    expect(guest.round).toBe(known);
+    run(4, still);
+
+    const { game } = host as unknown as { game: TagRound };
+    const put = (player: number, x: number, z: number) => {
+      const body = game.bodyOf(player)!;
+      body.state = { ...body.state, x, z, y: game.map.terrain(x, z), yaw: 0, head: 0, vx: 0, vz: 0, vy: 0 };
+    };
+    put(0, 0, 0);
+    put(1, 0, 0.4);
+    // De invoer van hierboven had hoge nummers, dus de gast stuurt nu zelf hogere.
+    guestSide.send({ type: 'input', seq: 2e6, input: { ...NO_INPUT, peck: true } });
+    run(0.5, still);
+    for (const room of [host, guest]) expect(info(room)).toMatchObject({ tagger: 0, safe: 1 });
+    guest.leave();
+    run(0.3, [[host, NO_INPUT]]);
+    expect(info(host)).toMatchObject({ phase: 'over', winners: [], scores: [{ player: 0 }] });
+    expect(host.poses(FakeChannel.time, 1)).toHaveLength(1);
+    host.backToGarden();
+    expect([host.round, host.map.id]).toEqual([null, 'garden']);
+  });
+});
+
 describe('berichten controleren', () => {
+  it('laat een goed bericht over Tikkertje door, zonder extra velden', () => {
+    for (const round of [tagRound, { ...tagRound, tagger: null, safe: null }]) {
+      expect(parseHostMessage({ type: 'round', round: { ...round, extra: 1 } })).toEqual({ type: 'round', round });
+    }
+  });
+
   it('laat een goed bericht over Free for All door, zonder extra velden', () => {
     expect(parseHostMessage({ type: 'round', round: { ...ffaRound, extra: 1 } })).toEqual({ type: 'round', round: ffaRound });
   });
@@ -1094,6 +1162,9 @@ describe('berichten controleren', () => {
     { type: 'round', round: { ...ffaRound, winners: ['ik'] } },
     ...[{ hearts: 4 }, { hearts: -1 }, { hits: 0.5 }, { player: 'ik' }, { body: null }].map((wrong) =>
       ({ type: 'round', round: { ...ffaRound, fighters: [{ body: 1000, player: 0, hearts: 3, hits: 1, ...wrong }] } })),
+    ...[{ tagger: 'ik' }, { tagger: undefined }, { timeLeft: 181 }, { headStart: -1 }, { headStart: 99 }, { wait: 0.5 }, { safe: -1 }, { scores: null }, { winners: ['ik'] },
+      { scores: [{ player: 0, body: 1000, seconds: NaN }] }, { scores: [{ player: null, body: 1000, seconds: 1 }] }, { scores: [{ player: 0, body: 1000, seconds: 500 }] }]
+      .map((wrong) => ({ type: 'round', round: { ...tagRound, ...wrong } })),
     { type: 'round', round: { ...petrykRound, animals: [{ id: 1000, kind: 'draak' }] } },
   ])('gast negeert %j', (message) => expect(parseHostMessage(message)).toBeNull());
 

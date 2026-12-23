@@ -10,4 +10,5 @@ export const roundMaps = {
   petryk: petrykOrchard,
   hide: hideHouse,
   ffa: yard,
+  tag: yard,
 } satisfies Record<GameMode, GameMap>;

@@ -161,6 +161,15 @@ kbd {
 .players .holder { font-weight: bold; }
 .players .holder small { color: var(--green); }
 
+/* --- Tikkertje: rood zolang jij de tikker bent --- */
+.petryk.it { border-color: var(--red); color: var(--red-ink); }
+.tag-shout {
+  position: absolute; top: 24%; left: 50%; transform: translateX(-50%); width: 94vw; margin: 0; display: grid; justify-items: center; gap: 10px; text-align: center;
+}
+.tag-shout[hidden] { display: none; }
+.tag-shout strong { font-size: clamp(36px, 7vw, 84px); line-height: 1.05; color: #ff8f7d; -webkit-text-stroke: 12px var(--ink); paint-order: stroke fill; }
+.tag-shout span { padding: 6px 14px; font-weight: bold; color: var(--paper); background: rgb(46 34 24 / 0.85); border-radius: var(--round); }
+
 /* --- Touchscherm --- */
 html:not(.touch) :is(.for-touch, .touch-hud), .touch .for-mouse { display: none !important; }
 .touch { --top: env(safe-area-inset-top); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
@@ -233,12 +242,17 @@ html:not(.touch) :is(.for-touch, .touch-hud), .touch .for-mouse { display: none 
   .touch .corner:has(li:nth-child(1)) ~ .petryk.fight { top: 250px; }
   .touch .petryk:not([hidden]) ~ .toasts { top: calc(var(--edge) + 54px); }
   .touch .label.bubble { --bubble-top: 350px; }
+  .touch .tag-shout { top: 305px; }
 }
 /* Liggend staan meldingen naast de knoppen, anders vallen ze eroverheen. */
 @media (orientation: landscape) and (max-height: 500px) {
   .touch .toasts { top: var(--edge); right: calc(var(--edge) + 90px); }
   .touch .petryk:not([hidden]) ~ .toasts { top: calc(var(--edge) + 72px); right: calc(var(--edge) + 194px); }
   .touch .label.bubble { --bubble-top: 160px; font-size: 16px; }
+  .touch .tag-shout { top: 108px; gap: 6px; font-size: 14px; }
+  .touch .tag:not([hidden]) ~ .toasts { top: calc(var(--edge) + 90px); }
+  /* De grote tekst staat hier op de plek van de meldingen, en is even belangrijker. */
+  .touch .tag-shout:not([hidden]) ~ .toasts { visibility: hidden; }
   /* Weinig hoogte: bij Free for All komt de pijl in plaats van het aantal vechters. */
   .touch .fight:has(.call:not([hidden])) .count { display: none; }
   .touch .fight:not([hidden]) ~ .toasts { top: calc(var(--edge) + 86px); }

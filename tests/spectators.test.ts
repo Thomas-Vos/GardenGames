@@ -117,6 +117,10 @@ describe.each(ALL)('meekijken bij %s', (mode) => {
     }
     if (round.mode === 'petryk') expect(round.scores.map(({ player }) => player)).toEqual([0]);
     if (round.mode === 'ffa') expect(round.fighters.map(({ player }) => player)).not.toContain(id);
+    if (round.mode === 'tag') {
+      expect(round).toMatchObject({ phase: 'over', winners: [] });
+      expect(round.scores.map(({ player }) => player)).toEqual([0]);
+    }
     if (round.mode === 'hide') {
       expect(round).toMatchObject({ phase: 'over', result: 'left' });
       expect(round.names.map(({ player }) => player)).not.toContain(id);

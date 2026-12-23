@@ -1,5 +1,5 @@
 import { DEFAULT_ANIMAL, type AnimalKind } from './animals';
-import { DEFAULT_MODE, type GameMode } from './modes';
+import { DEFAULT_MODE, minPlayers, type GameMode } from './modes';
 
 export const MAX_PLAYERS = 8;
 export const COUNTDOWN_SECONDS = 5;
@@ -40,6 +40,9 @@ export const shouldRush = ({ phase, players }: LobbyState, selfId: number): bool
 
 /** Wie er in deze ronde meedoet, dus niet wie alleen meekijkt. */
 export const participants = ({ players }: LobbyState): LobbyPlayer[] => players.filter(({ watching }) => !watching);
+
+/** Of er nog iemand bij moet voordat de gekozen gamemode kan beginnen. */
+export const needsPlayers = ({ mode, players }: LobbyState): boolean => players.length < minPlayers(mode);
 
 /** De regels van de lobby: wie is er, wie is klaar en wanneer begint het. Alleen de host gebruikt dit. */
 export class Lobby {
@@ -92,7 +95,7 @@ export class Lobby {
   }
 
   setReady(id: number, ready: boolean): void {
-    if (this.phase === 'started') return;
+    if (this.phase === 'started' || (ready && needsPlayers(this.state()))) return;
     const player = this.players.find((p) => p.id === id);
     if (player) player.ready = ready;
     this.check();

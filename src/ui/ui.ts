@@ -5,16 +5,17 @@ import { ANIMALS, animalName, type AnimalKind } from '../sim/animals';
 import type { FighterInfo, FreeForAllInfo } from '../sim/freeForAll';
 import type { HideInfo } from '../sim/hide';
 import type { ImpostorInfo } from '../sim/impostor';
-import { MAX_NAME_LENGTH, participants, shouldRush, type LobbyState } from '../sim/lobby';
+import { MAX_NAME_LENGTH, needsPlayers, participants, shouldRush, type LobbyState } from '../sim/lobby';
 import { isGameMode, modeName, type GameMode, type RoundInfo } from '../sim/modes';
 import type { PetrykInfo } from '../sim/petryk';
+import type { TagInfo } from '../sim/tag';
 import { SENSITIVITY, type Settings } from '../settings';
 import { CODE_LENGTH } from '../net/code';
 import type { FriendRow } from '../net/friends';
 import type { GardensFound } from '../net/gardenWatch';
 import { inviteLink } from '../net/invite';
 import type { Trip } from '../net/travel';
-import { isBlind, isControlling, isSpectator } from '../net/room';
+import { isBlind, isControlling, isSpectator, isWaiting } from '../net/room';
 import { confirmButton, copyButton } from './buttons';
 import { el, setText } from './dom';
 import { FreeForAllHud, fighterName, heartsText } from './freeForAllHud';
@@ -26,6 +27,7 @@ import { RowList, gardenText, presenceText, type RowButton } from './rows';
 import { rules } from './rules';
 import { StaminaBar } from './staminaBar';
 import type { Stamina } from '../sim/stamina';
+import { TagHud, tagSeconds } from './tagHud';
 import { pageVersion } from '../version';
 import { TouchHud, keepAboveKeyboard, resetZoom } from './touchHud';
 
@@ -109,7 +111,7 @@ const prompts: Record<Exclude<InteractableId, GameMode>, (state: UiState) => str
   sign: () => 'Samen spelen',
   animal: () => 'Verander in een ander dier',
   settings: () => 'Instellingen openen',
-  start: (state) => (state.trip ? 'Je bent onderweg' : selfOf(state)?.ready ? 'Toch niet klaar' : 'Ik ben klaar'),
+  start: (state) => (state.trip ? 'Je bent onderweg' : needsPlayers(state.lobby) ? 'Je hebt nog een speler nodig' : selfOf(state)?.ready ? 'Toch niet klaar' : 'Ik ben klaar'),
 };
 const promptFor = (id: InteractableId, state: UiState) =>
   isGameMode(id) ? `${modeName(id)}: ${state.isHost && state.lobby.mode !== id ? 'kiezen' : 'regels bekijken'}` : prompts[id](state);
@@ -150,6 +152,7 @@ export class Ui {
   private readonly petryk = new PetrykHud();
   private readonly hide = new HideHud();
   private readonly ffa = new FreeForAllHud();
+  private readonly tag = new TagHud();
   readonly touch = new TouchHud(() => this.open('menu'));
   private usesTouch = false;
   private readonly labels = new Map<string, HTMLElement>();
@@ -169,7 +172,7 @@ export class Ui {
     root.append(
       this.labelLayer,
       el('section', { className: 'corner' }, this.codeLine, this.ownerLine, this.openBadge, this.players, this.status),
-      this.prompt, this.hint, this.stamina.root, this.spectator, this.slow, this.petryk.root, this.hide.root, this.ffa.root, this.trip, this.rush, this.countdown, this.shed, this.touch.root, this.toasts, this.dialog,
+      this.prompt, this.hint, this.stamina.root, this.spectator, this.slow, this.petryk.root, this.hide.root, this.ffa.root, this.tag.root, this.tag.shout, this.trip, this.rush, this.countdown, this.shed, this.touch.root, this.toasts, this.dialog,
     );
     this.dialog.addEventListener('cancel', (event) => {
       event.preventDefault();
@@ -258,6 +261,7 @@ export class Ui {
     this.petryk.update(round?.mode === 'petryk' ? round : null, state.selfId, (id) => nameOf(state, id));
     this.hide.update(round?.mode === 'hide' ? round : null, state.selfId);
     this.ffa.update(round?.mode === 'ffa' ? round : null);
+    this.tag.update(round?.mode === 'tag' ? round : null, state.selfId, (id) => nameOf(state, id));
     this.countdown.hidden = lobby.phase !== 'countdown';
     setText(this.countdown, String(lobby.countdown));
     const waiting = shouldRush(lobby, state.selfId);
@@ -274,7 +278,7 @@ export class Ui {
         el('strong', {}, kind ? animalName(kind) : ''),
         el('p', {}, round.mode === 'impostor'
           ? 'Niemand anders weet dit. Straks lopen jullie vanzelf naar buiten.'
-          : `Straks lopen jullie vanzelf naar buiten. ${round.mode === 'ffa' ? 'Daarna is het ieder voor zich!' : 'Midden in de tuin ligt het slablaadje!'}`),
+          : `Straks lopen jullie vanzelf naar buiten. ${round.mode === 'ffa' ? 'Daarna is het ieder voor zich!' : round.mode === 'tag' ? 'Daar hoor je wie de tikker is.' : 'Midden in de tuin ligt het slablaadje!'}`),
       );
     }
     const blind = isBlind(round, state.selfId);
@@ -287,7 +291,7 @@ export class Ui {
     }
     this.shed.hidden = !inShed && !blind;
     const steers = isControlling(round, state.selfId);
-    this.touch.update(round === null || steers || spectates || round.phase === 'playing', spectates || (round?.phase === 'playing' && !steers));
+    this.touch.update(round === null || steers || spectates || round.phase === 'playing', spectates || (round?.phase === 'playing' && !steers && !isWaiting(round, state.selfId)));
     this.current?.panel.update(state);
   }
 
@@ -773,7 +777,7 @@ export class Ui {
         const { round } = state;
         if (!round) return;
         const result = round.mode === 'petryk' ? petrykResult(state, round) : round.mode === 'hide' ? hideResult(state, round)
-          : round.mode === 'ffa' ? freeForAllResult(state, round) : impostorResult(state, round);
+          : round.mode === 'ffa' ? freeForAllResult(state, round) : round.mode === 'tag' ? tagResult(state, round) : impostorResult(state, round);
         setText(title, result.title);
         setText(intro, result.intro);
         list.replaceChildren(...result.rows);
@@ -808,6 +812,9 @@ function activeRows(state: UiState): HTMLElement[] {
   if (round?.mode === 'ffa') {
     return round.fighters.map((fighter) => (fighter.hearts ? fighterRow(state, round, fighter, heartsText(fighter.hearts), fighter.player === null ? 'fighter ai' : 'fighter')
       : fighterRow(state, round, fighter, 'ligt eruit', fighter.player === null ? 'out ai' : 'out')));
+  }
+  if (round?.mode === 'tag') {
+    return round.scores.map((score) => playerRow(state, score.player, `${score.seconds} s tikker`, score.player === round.tagger ? 'seeker' : ''));
   }
   if (state.trip) return lobby.players.map(({ id }) => playerRow(state, id, ''));
   return (round ? participants(lobby) : lobby.players).map(({ id, ready }) => {
@@ -853,6 +860,17 @@ function freeForAllResult(state: UiState, round: FreeForAllInfo): Result {
       : timeLeft === 0 ? 'De tijd is op. De meeste harten wint, en daarna de meeste treffers:' : 'De eindstand:',
     rows: fighters.map((fighter) => fighterRow(state, round, fighter,
       `${fighter.hearts ? `${heartsText(fighter.hearts)}, ` : ''}${fighter.hits} keer raak`, winners.includes(fighter.body) ? 'ready' : '')),
+  };
+}
+
+function tagResult(state: UiState, { winners, scores, timeLeft }: TagInfo): Result {
+  const names = winners.map((id) => (id === state.selfId ? 'jij' : nameOf(state, id)));
+  return {
+    title: timeLeft > 0 ? 'De ronde stopt'
+      : winners.length > 1 ? `Gelijkspel: ${together(names)} winnen!`
+      : winners[0] === state.selfId ? 'Jij wint!' : `${names[0] ?? 'Niemand'} wint!`,
+    intro: timeLeft > 0 ? 'Er is niemand meer om te tikken. Zo lang was je tikker:' : 'De tijd is op. Wie het kortst tikker was, wint:',
+    rows: scores.map((score) => playerRow(state, score.player, tagSeconds(score), winners.includes(score.player) ? 'ready' : '')),
   };
 }
 
@@ -939,6 +957,7 @@ function controlsList(): HTMLElement {
 /** Tekst op de startbak in de tuin. */
 export function startBowlText(lobby: LobbyState): string {
   if (lobby.phase === 'countdown') return `Start over ${lobby.countdown}`;
+  if (needsPlayers(lobby)) return 'vanaf 2 spelers';
   if (lobby.players.length === 1) return 'alleen oefenen';
   return `${lobby.players.filter((p) => p.ready).length} van ${lobby.players.length} klaar`;
 }

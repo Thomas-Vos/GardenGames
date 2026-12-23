@@ -2,7 +2,7 @@ import { GardenSounds } from './audio/gardenSounds';
 import { Sounds } from './audio/sounds';
 import { Controls } from './input/controls';
 import type { GameMap, InteractableId } from './maps/types';
-import { isBlind, isControlling, isSpectator, kindOf } from './net/room';
+import { isBlind, isControlling, isSpectator, isWaiting, kindOf } from './net/room';
 import { parseCode } from './net/code';
 import { GuestRoom, JoinError, type JoinProblem } from './net/guestRoom';
 import { Caller } from './net/caller';
@@ -28,10 +28,11 @@ import { ANIMALS } from './sim/animals';
 import { SAFE_TIME as HURT_TIME, type FighterInfo, type FreeForAllInfo } from './sim/freeForAll';
 import { nearestInteractable } from './sim/interact';
 import type { HideInfo } from './sim/hide';
-import { MAX_PLAYERS, cleanName, participants, type LobbyState } from './sim/lobby';
+import { MAX_PLAYERS, cleanName, needsPlayers, participants, type LobbyState } from './sim/lobby';
 import { MODES, isGameMode, modeName, type GameMode, type RoundInfo } from './sim/modes';
 import { CHILD_POINTS, type PetrykInfo } from './sim/petryk';
 import { STEP, wrapAngle } from './sim/pigeon';
+import { TAG_WAIT, type TagInfo } from './sim/tag';
 import { gardenVictim } from './sim/visitors';
 import { browserStore } from './storage';
 import { startTicker } from './ticker';
@@ -39,6 +40,7 @@ import { fighterName, heartsText } from './ui/freeForAllHud';
 import { FrameRate } from './ui/frameRate';
 import { FullScreen } from './ui/fullScreen';
 import { BAD_INVITE, problems, tripProblem } from './ui/messages';
+import { tagLabel, tagNews } from './ui/tagHud';
 import { Ui, hostName, startBowlText, type Label, type UiState } from './ui/ui';
 
 const STEP_MS = STEP * 1000;
@@ -277,7 +279,7 @@ export class Game {
     for (const player of after.players) {
       const old = before.players.find((p) => p.id === player.id);
       if (!old && player.watching) {
-        const practises = this.room.isHost && participants(after).length === 1;
+        const practises = this.room.isHost && participants(after).length === 1 && after.mode !== 'tag';
         this.ui.toast(`${player.name} kijkt mee${practises ? '. Stop je oefenronde in het menu, dan kunnen jullie samen spelen.' : ' en speelt de volgende ronde mee'}`);
       } else if (!old) {
         this.ui.toast(`${player.name} landt in de tuin`);
@@ -316,12 +318,14 @@ export class Game {
         this.sounds.start();
         const alone = participants(this.room.lobby).length === 1;
         const goal = after.mode === 'petryk' ? 'Pak het slablaadje!' : after.mode === 'ffa' ? 'Ieder voor zich!' : alone ? `Stoppen doe je met ${this.controls.usesTouch ? 'de menuknop' : 'Esc'}.` : 'Doe de andere dieren na!';
-        if (!spectates) this.ui.toast(`${alone ? 'Oefenronde: jij' : 'Jij'} bestuurt nu je dier. ${goal}`);
+        // Bij Tikkertje hoor je meteen wie de tikker is.
+        if (!spectates && after.mode !== 'tag') this.ui.toast(`${alone ? 'Oefenronde: jij' : 'Jij'} bestuurt nu je dier. ${goal}`);
       }
     }
     this.petrykChanged(before?.mode === 'petryk' ? before : null, after?.mode === 'petryk' ? after : null);
     this.hideChanged(before?.mode === 'hide' ? before : null, after?.mode === 'hide' ? after : null);
     this.freeForAllChanged(before?.mode === 'ffa' ? before : null, after?.mode === 'ffa' ? after : null);
+    this.tagChanged(before?.mode === 'tag' ? before : null, after?.mode === 'tag' ? after : null);
     const outBefore = before?.mode === 'impostor' ? before.out : [];
     for (const player of after?.mode === 'impostor' ? after.out : []) {
       if (outBefore.includes(player)) continue;
@@ -399,6 +403,19 @@ export class Game {
     }
     if (after.arrows && !before.arrows) this.ui.toast('Verstoppen helpt niet meer: volg de pijl.');
     if (after.phase === 'over' && before.phase !== 'over') this.sounds.start();
+  }
+
+  /** Laat zien en horen wat er bij Tikkertje veranderd is. */
+  private tagChanged(before: TagInfo | null, after: TagInfo | null): void {
+    if (!after || !before) return;
+    const news = tagNews(before, after, this.room.selfId, (player) => this.nameOf(player));
+    if (news) this.ui.toast(news);
+    if (after.phase === 'playing' && before.tagger !== null && after.tagger !== before.tagger) {
+      const tagged = after.scores.find(({ player }) => player === after.tagger);
+      if (tagged) this.view.blink(tagged.body, TAG_WAIT);
+    }
+    if (after.headStart !== before.headStart && after.headStart > 0) this.sounds.tick();
+    if ((before.headStart > 0 && after.headStart === 0) || (after.phase === 'over' && before.phase !== 'over')) this.sounds.start();
   }
 
   private fighterName(fighter: FighterInfo, round: FreeForAllInfo): string {
@@ -510,6 +527,13 @@ export class Game {
       }
       return labels;
     }
+    if (round?.mode === 'tag') {
+      for (const { player, body } of round.scores) {
+        const point = body === self.id ? null : this.view.labelPoint(body);
+        if (point) labels.set(`speler ${player}`, { ...point, ...tagLabel(round, player, this.nameOf(player)) });
+      }
+      return labels;
+    }
     // Bij Impostor Finder hangt er nergens een naam, anders is het geheim weg.
     if (round) return labels;
     for (const { id, name, ready } of lobby.players) {
@@ -548,7 +572,7 @@ export class Game {
 
   private usePeck(): void {
     const { round, selfId } = this.room;
-    if (isBlind(round, selfId)) return;
+    if (isBlind(round, selfId) || isWaiting(round, selfId)) return;
     if (isSpectator(round)) return this.watchNext();
     if (round && round.phase !== 'shed' && round.phase !== 'leaving' && !isControlling(round, selfId)) return this.watchNext();
     this.peck = true;
@@ -581,6 +605,7 @@ export class Game {
   }
 
   private toggleReady(): void {
+    if (needsPlayers(this.room.lobby)) return this.ui.toast('Tikkertje speel je met minstens 2 spelers. Nodig iemand uit bij het bord, of kies een andere gamemode.');
     const self = this.room.lobby.players.find((p) => p.id === this.room.selfId);
     if (self) this.room.setReady(!self.ready);
   }

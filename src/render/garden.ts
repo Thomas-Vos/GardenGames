@@ -114,6 +114,7 @@ export function buildGarden(): GardenView {
     purple: painted(PALETTE.purple),
     mustard: painted(PALETTE.mustard),
     pink: painted(PALETTE.pink),
+    orange: painted(PALETTE.orange),
     red: painted(PALETTE.terracotta),
     roof: lambert('#3a4046'),
     sand: lambert('#ffffff', tex.sand()),

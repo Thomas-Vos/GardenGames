@@ -85,6 +85,7 @@ export function isControlling(round: RoundInfo | null, selfId: number): boolean 
   if (round.mode === 'hide' && round.phase === 'hiding') return round.seeker !== selfId;
   if (round.phase !== 'playing') return false;
   if (round.mode === 'petryk') return true;
+  if (round.mode === 'tag') return !isWaiting(round, selfId);
   if (round.mode === 'ffa') return round.fighters.some(({ body, hearts }) => body === round.bodyId && hearts > 0);
   return !(round.mode === 'hide' ? round.found : round.out).includes(selfId);
 }
@@ -92,6 +93,10 @@ export function isControlling(round: RoundInfo | null, selfId: number): boolean 
 /** Of je de zoeker bent en nu niets mag zien. */
 export const isBlind = (round: RoundInfo | null, selfId: number): boolean =>
   round?.mode === 'hide' && round.phase === 'hiding' && round.seeker === selfId;
+
+/** Of je bij Tikkertje de tikker bent en de anderen nog hun voorsprong hebben. */
+export const isWaiting = (round: RoundInfo | null, selfId: number): boolean =>
+  round?.mode === 'tag' && round.phase === 'playing' && round.headStart > 0 && round.tagger === selfId;
 
 /** Welk dier je bij een nummer ziet. In een ronde zegt de lijst met dieren dat, zonder dat je weet wie een speler is. */
 export function kindOf({ round, lobby }: Pick<Room, 'round' | 'lobby'>, id: number): AnimalKind {
