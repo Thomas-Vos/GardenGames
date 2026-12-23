@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { falcon } from '../src/maps/falcon';
 import { garden } from '../src/maps/garden';
 import { hideHouse } from '../src/maps/hideHouse';
 import { orchard } from '../src/maps/orchard';
@@ -67,6 +68,7 @@ describe('de schaduw onder een dier', () => {
     roots.garden = (await import('../src/render/garden')).buildGarden().root;
     roots.house = (await import('../src/render/hideHouse')).buildHideHouse();
     roots.orchard = (await import('../src/render/orchard')).buildOrchard().root;
+    roots.falcon = (await import('../src/render/falcon')).buildFalconParts().root;
     roots.yard = (await import('../src/render/yard')).buildYard().root;
   }, 30_000);
   afterAll(() => vi.unstubAllGlobals());
@@ -76,6 +78,7 @@ describe('de schaduw onder een dier', () => {
     ['het huis', hideHouse, ['garden', 'house']],
     ['de boomgaard', orchard, ['orchard']],
     ['de schuurtjestuin', yard, ['yard']],
+    ['de Valkentuin', falcon, ['falcon']],
   ] as const)('verdwijnt in %s nergens onder een kleed, tegel of helling', (_, map, names) => {
     expect(lightSpots(map, names.map((name) => roots[name]!))).toEqual([]);
   });

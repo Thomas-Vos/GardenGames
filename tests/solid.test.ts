@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { falcon } from '../src/maps/falcon';
+import { falconLayout } from '../src/maps/falconLayout';
+import { falconThings } from '../src/maps/falconThings';
 import { garden, layout, openGarden } from '../src/maps/garden';
 import { cloth } from '../src/maps/gardenThings';
 import { hideHouse } from '../src/maps/hideHouse';
@@ -32,7 +35,9 @@ const REACH = 1.9 + JUMP_HEIGHT + PIGEON_HEIGHT;
 const ORCHARD_REACH = 2 * orchardLayout.bale.height + JUMP_HEIGHT + PIGEON_HEIGHT;
 /** In de schuurtjestuin is dat de regenton. */
 const YARD_REACH = yardLayout.highest + JUMP_HEIGHT + PIGEON_HEIGHT;
-const reachOf = (map: GameMap) => (map.id === orchard.id ? ORCHARD_REACH : map.id === yard.id ? YARD_REACH : REACH);
+/** Ook in de Valkentuin. */
+const FALCON_REACH = falconLayout.highest + JUMP_HEIGHT + PIGEON_HEIGHT;
+const reachOf = (map: GameMap) => (map.id === orchard.id ? ORCHARD_REACH : map.id === yard.id ? YARD_REACH : map.id === falcon.id ? FALCON_REACH : REACH);
 
 /** Punten verspreid over elk vlak van een vorm, zo'n tien centimeter uit elkaar. */
 function* surface(mesh: THREE.Mesh, map: GameMap): Generator<THREE.Vector3> {
@@ -105,6 +110,7 @@ describe('alles is solide', () => {
   let houseRoot: THREE.Object3D;
   let innerDoor: THREE.Object3D;
   let yardRoot: THREE.Object3D;
+  let falconRoot: THREE.Object3D;
 
   beforeAll(async () => {
     vi.stubGlobal('document', { createElement: fakeCanvas });
@@ -116,6 +122,8 @@ describe('alles is solide', () => {
     orchardRoot = buildOrchard().root;
     const { buildYard } = await import('../src/render/yard');
     yardRoot = buildYard().root;
+    const { buildFalconParts } = await import('../src/render/falcon');
+    falconRoot = buildFalconParts().root;
   }, 30000);
   afterAll(() => vi.unstubAllGlobals());
 
@@ -174,6 +182,19 @@ describe('alles is solide', () => {
     for (const name of names) expect(missing, name).toContain(name);
     const noBuildings = { ...yard, colliders: yard.colliders.filter((c) => c.height < 4) };
     expect(findGaps(yardRoot, noBuildings)).not.toEqual([]);
+  }, 30000);
+
+  it('ook in de Valkentuin kun je nergens doorheen', () => {
+    expect(findGaps(falconRoot, falcon).join('\n')).toBe('');
+  }, 30000);
+
+  it('merkt in de Valkentuin elk voorwerp zonder botsvorm op, ook de twee valken', () => {
+    const bare = { ...falcon, colliders: falcon.colliders.filter((c) => c.height >= 4) };
+    const missing = findGaps(falconRoot, bare).join('\n');
+    const names = new Set(falconThings.filter(({ parts }) => parts.some((part) => !part.hidden)).map(({ name }) => name));
+    for (const name of [...names, 'stenen valk', 'houten valk', 'holle boomstam']) expect(missing, name).toContain(name);
+    const noBuildings = { ...falcon, colliders: falcon.colliders.filter((c) => c.height < 4) };
+    expect(findGaps(falconRoot, noBuildings)).not.toEqual([]);
   }, 30000);
 
   it('ook door het kindje kun je niet heen, of het nu stilstaat of zwaait', async () => {
