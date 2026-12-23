@@ -130,13 +130,12 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
  S                                   |
  C  rieten                  statafel |
  H  stoel        GRAS       lantaarns| HUIS
- U      Tikkertje o   o FFA  o Hide  | raam
- T Instell. o                        |
- T  BORDJE   o Petryk    START o  o Dier
- I  met code       o Impostor   pot  |
- I                           ZANDBAK |
- N  bankje    [ blauw-wit kleed ]    |
- G                                   |
+ U            o FFA    o Hide        | raam
+ T  o Tikkertje         START o  o Dier
+ T  BORDJE    o Petryk             pot|
+ I  met code     o Impostor  ZANDBAK |
+ N o Instell.   [ blauw-wit kleed ]  |
+ G  bankje                           |
  +-----------------------------------+
 ```
 
@@ -151,7 +150,7 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
 - Zonnig weer met een blauwe lucht
 
 ### Voerbakken als knoppen
-Je loopt naar een voerbak en pikt erin om hem te gebruiken. De voerbakken staan verspreid door de tuin, met hun bordje naar het kleed gedraaid. Start is het grootst en staat in het midden. Links daarvan staan de gamemodes als een los groepje. Instellingen staat bij het bord met de kamercode en Dier staat rechts. Vanaf het kleed lees je alle bordjes; geen bordje staat voor een ander.
+Je loopt naar een voerbak en pikt erin om hem te gebruiken. De voerbakken staan verspreid door de tuin, met hun bordje naar het kleed gedraaid. Start is het grootst en staat in het midden. Links daarvan staan de gamemodes als een los groepje. Dier staat rechts. Instellingen staat links langs de schutting, tussen het bord met de kamercode en het bankje; je kunt er aan alle kanten langs. Vanaf het kleed lees je alle andere bordjes zo, en voor Instellingen kijk je even opzij. Geen bordje staat voor een ander.
 
 Een bord heeft houten palen, een gekleurde rand en een plaat van perkament. Alle borden zijn even groot, behalve Start: dat is een vijfde groter en heeft een dikkere rode rand. Sta je bij een voerbak, dan licht die op en veert het bordje iets omhoog. Dat zie je alleen zelf. Wie in zijn systeem beweging heeft uitgezet, ziet alleen het licht.
 

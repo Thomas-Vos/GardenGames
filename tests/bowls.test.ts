@@ -4,7 +4,7 @@ import { toWorld, isOver } from '../src/sim/shape';
 import { CameraRig } from '../src/sim/cameraRig';
 import { MAX_PLAYERS } from '../src/sim/lobby';
 import { MODES } from '../src/sim/modes';
-import { PIGEON_RADIUS, resolveCollisions, spawnPigeon } from '../src/sim/pigeon';
+import { NO_INPUT, PIGEON_RADIUS, resolveCollisions, spawnPigeon, stepPigeon } from '../src/sim/pigeon';
 import { bowlBoard } from '../src/maps/gardenThings';
 
 const { bowls, sign } = layout;
@@ -21,10 +21,10 @@ const beside = ({ x, z, turn, size = 1 }: Bowl, right: number, forward: number) 
 const boardOf = (bowl: Bowl) => [-0.3, 0, 0.3].flatMap((right) => [0.34, 0.5, 0.66].map((y) => ({ ...beside(bowl, right, bowlBoard.front + 0.02), y: y * (bowl.size ?? 1) })));
 
 /** Waar de camera staat als je net op het kleed bent geland. */
-function cameraAt(index: number, side: number) {
+function cameraAt(index: number, side: number, yaw = garden.spawn.yaw) {
   const rig = new CameraRig();
   const start = spawnPigeon(garden, index);
-  for (let i = 0; i < 120; i++) rig.update(garden, start, garden.spawn.yaw, 0.24, side, 1 / 60);
+  for (let i = 0; i < 120; i++) rig.update(garden, start, yaw, 0.24, side, 1 / 60);
   return rig;
 }
 
@@ -55,6 +55,38 @@ describe('plekken van de voerbakken', () => {
     expect(Math.hypot(bowls.start.x, bowls.start.z)).toBeLessThan(0.6);
     for (const [, bowl] of all) if (bowl !== bowls.settings) expect(gap(bowl, sign)).toBeGreaterThan(gap(bowls.settings, sign));
     expect(gap(bowls.settings, sign)).toBeLessThan(2.3);
+  });
+
+  it('hebben Instellingen tussen de kamercode en het bankje, waar je aan alle kanten langs kunt', () => {
+    const { settings } = bowls;
+    expect(settings.z).toBeGreaterThan(sign.z);
+    expect(settings.z).toBeLessThan(layout.bench.z);
+    expect(settings.x).toBeLessThan(-4.8);
+    const code = garden.interactables.find(({ id }) => id === 'sign')!;
+    expect(gap(settings, code)).toBeGreaterThan(settings.reach + code.reach);
+    // Een rondje achter het bordje langs en weer terug, vanaf het bord met de kamercode tot tussen bak en bankje.
+    const around = [[-5.6, 1], [-5.7, 1.7], [-5.74, 2.67], [-5.1, 2.7], [-4.5, 2.5], [-4.5, 1.4], [-5.6, 1]].map(([x, z]) => ({ x: x!, z: z! }));
+    let state = { ...spawnPigeon(garden, 0), ...around[0]! };
+    for (const goal of [...around, ...[...around].reverse()]) {
+      for (let i = 0; i < 90 && gap(state, goal) > 0.08; i++) {
+        const yaw = Math.atan2(state.x - goal.x, state.z - goal.z);
+        state = stepPigeon(state, { ...NO_INPUT, yaw, moveX: -Math.sin(yaw) * 0.5, moveZ: -Math.cos(yaw) * 0.5 }, garden);
+      }
+      expect(gap(state, goal), `${goal.x}, ${goal.z}`).toBeLessThan(0.1);
+    }
+  });
+
+  it('laten vanaf het kleed ook de kamercode vrij', () => {
+    for (let player = 0; player < MAX_PLAYERS; player++) for (const side of [1, -1]) {
+      const { position } = cameraAt(player, side, 1);
+      for (const z of [-0.55, 0, 0.55]) for (const y of [0.5, 0.75]) {
+        for (let i = 1; i < 300; i++) {
+          const at = (from: number, to: number) => from + ((to - from) * i) / 300;
+          const [x, height, depth] = [at(position.x, sign.x + 0.06), at(position.y, y), at(position.z, sign.z + z)];
+          expect(garden.colliders.some((c) => height < c.height && height > (c.base ?? 0) && isOver(c, x, depth, 0)), `${player} ${side} ${z} ${y} bij ${x.toFixed(2)}, ${depth.toFixed(2)}`).toBe(false);
+        }
+      }
+    }
   });
 
   it('geven iedereen tegelijk plek om Start', () => {
@@ -89,6 +121,8 @@ describe('plekken van de voerbakken', () => {
             expect(blocker, `${name} vanaf startplek ${player}`).toBeUndefined();
           }
           // Binnen beeld op een breed scherm: ruim 46 graden naar elke kant.
+          // Instellingen staat bewust langs de schutting, naast het bord met de kamercode. Daarvoor kijk je even opzij.
+          if (name === 'settings') continue;
           const angle = Math.atan2(position.x - point.x, position.z - point.z) - yaw;
           expect(Math.abs(angle), `${name} vanaf startplek ${player}`).toBeLessThan(0.93);
         }
