@@ -21,17 +21,22 @@ export const layout = {
   bench: { x: -5.4, z: 3.5 },
   /** Vastgeschroefd op een paal van de schutting; `x` is de voorkant van die paal. */
   sign: { x: -5.92, z: 1 },
-  /** `reach` is hoe dichtbij je moet staan. Die cirkels overlappen niet, dus je pikt altijd in de goede bak. */
+  /**
+   * `reach` is hoe dichtbij je moet staan. Die cirkels overlappen niet, dus je pikt altijd in de goede bak.
+   * `turn` draait een bak met zijn bordje, zodat je het vanaf het kleed goed leest.
+   * Vanaf het kleed staat geen bordje voor een ander; de tests controleren dat.
+   */
   bowls: {
-    // De gamemodes staan bij elkaar aan de linkerkant.
-    petryk: { x: -4.3, z: 0.35, reach: 0.55 },
-    impostor: { x: -3.2, z: 0.35, reach: 0.55 },
-    hide: { x: -2.1, z: 0.35, reach: 0.55 },
-    ffa: { x: -1, z: 0.35, reach: 0.55 },
-    // De andere bakken staan rechts.
-    animal: { x: 1.6, z: 0.35, reach: 0.65 },
-    settings: { x: 2.9, z: 0.35, reach: 0.65 },
-    start: { x: 4.35, z: 0.5, reach: 0.8 },
+    // De gamemodes staan als los groepje links van het midden.
+    petryk: { x: -3.44, z: -0.04, turn: 0.54, reach: 0.55 },
+    hide: { x: -0.97, z: -0.98, turn: 0.15, reach: 0.55 },
+    impostor: { x: -1.52, z: 0.24, turn: 0.29, reach: 0.55 },
+    ffa: { x: -3.24, z: -1.22, turn: 0.42, reach: 0.55 },
+    // Vlak bij het bord met de kamercode.
+    settings: { x: -4.81, z: -0.46, turn: 0.63, reach: 0.65 },
+    // In het midden en groter dan de rest, met ruimte voor iedereen eromheen.
+    start: { x: 0.45, z: -0.01, turn: -0.09, size: 1.25, reach: 1 },
+    animal: { x: 2.72, z: -0.23, turn: -0.43, reach: 0.65 },
   },
   rug: { x: 0, z: 3.1, width: 3.2, depth: 2 },
   /** Langs de rechterkant, met de keuken erin. */

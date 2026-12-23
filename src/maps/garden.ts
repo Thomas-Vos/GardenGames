@@ -17,8 +17,8 @@ const hills: Hill[] = [
   { x: 0.9, z: 2.9, height: 0.15, radius: 2 },
   { x: -3.2, z: 2.5, height: 0.22, radius: 1.95 },
   { x: 3.4, z: 2.9, height: 0.26, radius: 2 },
-  { x: -2.4, z: -1.8, height: 0.22, radius: 1.85 },
-  { x: 1.4, z: -2, height: 0.26, radius: 2 },
+  { x: -2, z: -2.5, height: 0.16, radius: 1.2 },
+  { x: 1.5, z: -2.2, height: 0.25, radius: 1.65 },
 ];
 
 const { sign, bowls } = layout;

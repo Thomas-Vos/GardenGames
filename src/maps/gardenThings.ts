@@ -124,7 +124,9 @@ const bench: Thing<GardenLook> = {
 /** Van voor naar achter: tekst, bord, palen. Ze raken elkaar, maar zitten niet in elkaar. */
 export const bowlBoard = { front: -0.305, depth: 0.035 };
 
-const bowl = (at: { x: number; z: number }, color: GardenLook): Thing<GardenLook> => ({
+type Spot = Pick<Thing, 'x' | 'z' | 'turn' | 'size'>;
+
+const bowl = (at: Spot, color: GardenLook): Thing<GardenLook> => ({
   name: 'voerbak',
   ...at,
   shadow: [0.95, 0.95],
@@ -134,7 +136,7 @@ const bowl = (at: { x: number; z: number }, color: GardenLook): Thing<GardenLook
   ],
 });
 
-const bowlSign = (at: { x: number; z: number }, color: GardenLook): Thing<GardenLook> => ({
+const bowlSign = (at: Spot, color: GardenLook): Thing<GardenLook> => ({
   name: 'bordje achter een voerbak',
   ...at,
   whole: true,
@@ -145,8 +147,7 @@ const bowlSign = (at: { x: number; z: number }, color: GardenLook): Thing<Garden
 });
 
 const bowls = ([['petryk', 'purple'], ['impostor', 'teal'], ['animal', 'green'], ['settings', 'ochre'], ['start', 'red'], ['hide', 'blue'], ['ffa', 'pink']] as const).flatMap(([id, color]) => {
-  const { x, z } = layout.bowls[id];
-  const at = { x, z };
+  const { reach: _reach, ...at }: Spot & { reach: number } = layout.bowls[id];
   return [bowl(at, color), bowlSign(at, color)];
 });
 
