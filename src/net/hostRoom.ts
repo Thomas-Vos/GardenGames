@@ -135,7 +135,6 @@ export class HostRoom implements Room {
       this.dismiss(id);
     }
     if (this.rules.isFull) return refuse(channel, 'full');
-    if (this.rules.hasStarted) return refuse(channel, 'started');
     this.admit(channel, message, keep);
   }
 
@@ -243,6 +242,8 @@ export class HostRoom implements Room {
     this.rules.add(id, name, animal);
     send(channel, { type: 'welcome', id, keep });
     this.publishLobby();
+    // Tijdens een ronde kijkt een nieuwe gast alleen mee.
+    if (this.game) send(channel, { type: 'round', round: this.game.info(id) });
     this.publishPositions();
   }
 

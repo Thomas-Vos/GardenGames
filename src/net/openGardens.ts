@@ -86,12 +86,12 @@ export function askGardens(channel: Channel): Promise<OpenGarden[]> {
   });
 }
 
-/** Of je er nu heen kunt. */
-export const isWelcoming = (garden: OpenGarden): boolean => isOwnVersion({ ...garden, away: false }) && garden.players < garden.max && !garden.playing;
+/** Of je er nu heen kunt. Is er een ronde bezig, dan kijk je eerst mee. */
+export const isWelcoming = (garden: OpenGarden): boolean => isOwnVersion({ ...garden, away: false }) && garden.players < garden.max;
 
-/** De tuinen waar Snel spelen heen gaat, de beste eerst: hoe meer spelers er al zijn, hoe liever. */
+/** De tuinen waar Snel spelen heen gaat, de beste eerst: liefst nog in de lobby, en dan met zo veel mogelijk spelers. */
 export const bestGardens = (gardens: OpenGarden[], ownCode: string | null): OpenGarden[] =>
-  gardens.filter((garden) => isWelcoming(garden) && garden.code !== ownCode).sort((a, b) => b.players - a.players);
+  gardens.filter((garden) => isWelcoming(garden) && garden.code !== ownCode).sort((a, b) => Number(a.playing) - Number(b.playing) || b.players - a.players);
 
 /**
  * Twee mensen die allebei alleen in hun open tuin staan te wachten, moeten niet tegelijk naar elkaar

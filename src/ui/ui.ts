@@ -5,7 +5,7 @@ import { ANIMALS, animalName, type AnimalKind } from '../sim/animals';
 import type { FighterInfo, FreeForAllInfo } from '../sim/freeForAll';
 import type { HideInfo } from '../sim/hide';
 import type { ImpostorInfo } from '../sim/impostor';
-import { MAX_NAME_LENGTH, shouldRush, type LobbyState } from '../sim/lobby';
+import { MAX_NAME_LENGTH, participants, shouldRush, type LobbyState } from '../sim/lobby';
 import { isGameMode, modeName, type GameMode, type RoundInfo } from '../sim/modes';
 import type { PetrykInfo } from '../sim/petryk';
 import { SENSITIVITY, type Settings } from '../settings';
@@ -14,7 +14,7 @@ import type { FriendRow } from '../net/friends';
 import type { GardensFound } from '../net/gardenWatch';
 import { inviteLink } from '../net/invite';
 import type { Trip } from '../net/travel';
-import { isBlind, isControlling } from '../net/room';
+import { isBlind, isControlling, isSpectator } from '../net/room';
 import { confirmButton, copyButton } from './buttons';
 import { el, setText } from './dom';
 import { FreeForAllHud, fighterName, heartsText } from './freeForAllHud';
@@ -132,6 +132,8 @@ export class Ui {
   /** Op een touchscherm kun je hier ook op tikken. */
   readonly prompt = el('div', { className: 'prompt', hidden: true });
   private readonly promptText = el('span');
+  private readonly spectatorTip = el('span');
+  private readonly spectator = el('p', { className: 'spectator', hidden: true }, el('b', {}, 'Je kijkt mee tot de volgende ronde'), this.spectatorTip);
   private readonly hint = el('p', { className: 'hint' }, 'Klik in de tuin om met de muis te sturen');
   private readonly countdown = el('div', { className: 'countdown', hidden: true });
   /** Voor wie nog niet klaar is, zodra een ander dat wel is. */
@@ -160,13 +162,14 @@ export class Ui {
     this.countdown.setAttribute('role', 'timer');
     this.toasts.setAttribute('role', 'status');
     this.rush.setAttribute('role', 'status');
+    this.spectator.setAttribute('role', 'status');
     this.trip.setAttribute('role', 'status');
     this.players.setAttribute('aria-label', 'Spelers in deze tuin');
     this.prompt.append(el('kbd', { className: 'for-mouse' }, 'E'), el('kbd', { className: 'for-touch' }, 'Pik'), this.promptText);
     root.append(
       this.labelLayer,
       el('section', { className: 'corner' }, this.codeLine, this.ownerLine, this.openBadge, this.players, this.status),
-      this.prompt, this.hint, this.stamina.root, this.slow, this.petryk.root, this.hide.root, this.ffa.root, this.trip, this.rush, this.countdown, this.shed, this.touch.root, this.toasts, this.dialog,
+      this.prompt, this.hint, this.stamina.root, this.spectator, this.slow, this.petryk.root, this.hide.root, this.ffa.root, this.trip, this.rush, this.countdown, this.shed, this.touch.root, this.toasts, this.dialog,
     );
     this.dialog.addEventListener('cancel', (event) => {
       event.preventDefault();
@@ -260,7 +263,10 @@ export class Ui {
     const waiting = shouldRush(lobby, state.selfId);
     if (waiting && this.rush.hidden) this.rush.replaceChildren(el('strong', {}, 'Ren naar Start!'), el('span', {}, 'Pik daar in de voerbak als je klaar bent'));
     this.rush.hidden = !waiting;
-    const inShed = round?.phase === 'shed';
+    const spectates = isSpectator(round);
+    setText(this.spectatorTip, `${this.usesTouch ? 'Tik rechts' : 'Klik'} om een ander dier te volgen`);
+    this.spectator.hidden = !spectates || round?.phase === 'over';
+    const inShed = round?.phase === 'shed' && !spectates;
     if (inShed && this.shed.hidden) {
       const kind = round.animals.find(({ id }) => id === round.bodyId)?.kind;
       this.shed.replaceChildren(
@@ -281,7 +287,7 @@ export class Ui {
     }
     this.shed.hidden = !inShed && !blind;
     const steers = isControlling(round, state.selfId);
-    this.touch.update(round === null || steers || round.phase === 'playing', round?.phase === 'playing' && !steers);
+    this.touch.update(round === null || steers || spectates || round.phase === 'playing', spectates || (round?.phase === 'playing' && !steers));
     this.current?.panel.update(state);
   }
 
@@ -785,12 +791,18 @@ const points = (count: number) => (count === 1 ? '1 punt' : `${count} punten`);
 
 /** De spelers linksboven. Bij Petryk is dat meteen de stand. */
 function playerRows(state: UiState): HTMLElement[] {
+  if (!state.round) return activeRows(state);
+  return [...activeRows(state), ...state.lobby.players.filter(({ watching }) => watching).map(({ id }) => playerRow(state, id, 'kijkt mee', 'watching'))];
+}
+
+/** Iedereen die nu meespeelt. */
+function activeRows(state: UiState): HTMLElement[] {
   const { lobby, round } = state;
   if (round?.mode === 'petryk') {
     return ranking(round).map(({ player, points: count }) => playerRow(state, player, points(count), player === round.holder ? 'holder' : ''));
   }
   if (round?.mode === 'hide') {
-    return lobby.players.map(({ id }) => (id === round.seeker ? playerRow(state, id, 'zoekt', 'seeker')
+    return participants(lobby).map(({ id }) => (id === round.seeker ? playerRow(state, id, 'zoekt', 'seeker')
       : round.found.includes(id) ? playerRow(state, id, 'gevonden', 'out') : playerRow(state, id, 'verstopt')));
   }
   if (round?.mode === 'ffa') {
@@ -798,7 +810,7 @@ function playerRows(state: UiState): HTMLElement[] {
       : fighterRow(state, round, fighter, 'ligt eruit', fighter.player === null ? 'out ai' : 'out')));
   }
   if (state.trip) return lobby.players.map(({ id }) => playerRow(state, id, ''));
-  return lobby.players.map(({ id, ready }) => {
+  return (round ? participants(lobby) : lobby.players).map(({ id, ready }) => {
     if (round) return round.out.includes(id) ? playerRow(state, id, 'ligt eruit', 'out') : playerRow(state, id, 'doet mee');
     return playerRow(state, id, ready ? 'klaar' : id === lobby.hostId ? 'host' : '', ready ? 'ready' : '');
   });
@@ -859,13 +871,14 @@ function petrykResult(state: UiState, round: PetrykInfo): Result {
 }
 
 function hideResult(state: UiState, { seeker, found, caught, hidden, result }: HideInfo): Result {
-  const { lobby, selfId } = state;
+  const { selfId } = state;
+  const players = participants(state.lobby);
   const isSeeker = seeker === selfId;
-  const practice = lobby.players.length === 1 && isSeeker && found.length === 0 && caught + hidden > 0;
-  const survivors = lobby.players.filter(({ id }) => id !== seeker && !found.includes(id));
+  const practice = players.length === 1 && isSeeker && found.length === 0 && caught + hidden > 0;
+  const survivors = players.filter(({ id }) => id !== seeker && !found.includes(id));
   const seekerWins = result === 'found';
   const hidersWin = result === 'time';
-  const intro = result === 'left' ? (lobby.players.some(({ id }) => id === seeker) ? 'Er zit niemand meer verstopt.' : 'De zoeker is vertrokken.')
+  const intro = result === 'left' ? (players.some(({ id }) => id === seeker) ? 'Er zit niemand meer verstopt.' : 'De zoeker is vertrokken.')
     : practice ? `Je vond ${caught} van de ${caught + hidden} dieren.`
     : seekerWins ? 'Iedereen is gevonden.' : `De tijd is op. Niet gevonden: ${hidden} van de ${caught + hidden}.`;
   return {
@@ -874,7 +887,7 @@ function hideResult(state: UiState, { seeker, found, caught, hidden, result }: H
       : seekerWins ? (isSeeker ? 'Jij wint!' : `${nameOf(state, seeker)} wint!`)
       : survivors.some(({ id }) => id === selfId) ? 'Jij wint!' : 'De verstoppers winnen!',
     intro,
-    rows: lobby.players.map(({ id }) => {
+    rows: players.map(({ id }) => {
       const survives = survivors.some((other) => other.id === id);
       const note = id === seeker ? 'zoeker' : survives ? 'niet gevonden' : `als ${found.indexOf(id) + 1}e gevonden`;
       return playerRow(state, id, note, (id === seeker ? seekerWins : survives && hidersWin) ? 'ready' : '');

@@ -1,5 +1,5 @@
 import type { HideInfo } from '../sim/hide';
-import { isBlind } from '../net/room';
+import { isBlind, isSpectator } from '../net/room';
 import { el, setText } from './dom';
 import { clock } from './petrykHud';
 
@@ -24,7 +24,8 @@ export class HideHud {
     const left = `Nog ${hidden} van ${hidden + caught} verstopt`;
     setText(this.time, clock(timeLeft));
     this.time.classList.toggle('hurry', timeLeft <= (phase === 'hiding' ? 10 : 30));
-    setText(this.line, phase === 'hiding' ? 'Ren het huis in en verstop je!'
+    setText(this.line, isSpectator(round) ? (phase === 'hiding' ? 'De anderen verstoppen zich nu' : left)
+      : phase === 'hiding' ? 'Ren het huis in en verstop je!'
       : seeker === selfId ? `Jij zoekt. ${left}`
       : found.includes(selfId) ? `Je bent gevonden en kijkt mee. ${left}`
       : `Blijf verstopt! ${left}`);

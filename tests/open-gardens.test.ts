@@ -12,35 +12,15 @@ import { DEAF, LIST_ADDRESS, MAX_GARDENS, STALE, askGardens, bestGardens, parseG
 import { OpenCode } from '../src/net/ownCode';
 import { PROTOCOL_VERSION } from '../src/net/protocol';
 import { findCompany, findGarden } from '../src/net/quickPlay';
-import type { Channel } from '../src/net/room';
 import { MAX_PLAYERS } from '../src/sim/lobby';
 import { NO_INPUT } from '../src/sim/pigeon';
 import { gardenText } from '../src/ui/rows';
 import { FakeServer } from './fakePeers';
+import { line, type Side } from './line';
 import { seeded } from './seeded';
 
 const open = (code: string, change: Partial<OpenGarden> = {}): OpenGarden =>
   ({ code, v: PROTOCOL_VERSION, name: `Tuin ${code}`, players: 1, max: 8, mode: 'petryk', playing: false, ...change });
-
-type Side = Channel & { closed: boolean; got: { type: string; [key: string]: unknown }[] };
-/** Twee kanten van een lijn die meteen aankomt. */
-function line(): [Side, Side] {
-  const make = () => ({ onMessage: null, onClose: null, closed: false, got: [] }) as unknown as Side;
-  const [a, b] = [make(), make()];
-  for (const [from, to] of [[a, b], [b, a]] as const) {
-    from.send = (message) => {
-      if (from.closed) return;
-      to.got.push(message as Side['got'][number]);
-      to.onMessage?.(message);
-    };
-    from.close = () => {
-      if (from.closed) return;
-      from.closed = to.closed = true;
-      to.onClose?.();
-    };
-  }
-  return [a, b];
-}
 
 let server: FakeServer;
 let hosts: Host[];
@@ -279,6 +259,12 @@ describe('wie de lijst leest, vertrouwt die ook niet', () => {
 });
 
 describe('snel spelen', () => {
+  it('kiest eerst een tuin in de lobby, en pas daarna een met een lopende ronde', () => {
+    const gardens = [open('AAAAA', { players: 6, playing: true }), open('BBBBB', { players: 2 }), open('CCCCC', { players: 8, playing: true }), open('DDDDD', { players: 7, playing: true })];
+    expect(bestGardens(gardens, null).map(({ code }) => code)).toEqual(['BBBBB', 'DDDDD', 'AAAAA']);
+    expect(gardenText(gardens[0]!)).toEqual({ text: 'Petryk, 6 van 8 spelers, ronde bezig, je kijkt eerst mee', canJoin: true });
+  });
+
   it('kiest de volste tuin met plek, en nooit de eigen tuin of een andere versie', () => {
     const gardens = [open('AAAAA', { players: 2 }), open('BBBBB', { players: 8 }), open('CCCCC', { players: 5 }), open('DDDDD', { players: 7, v: 1 }), open('EEEEE', { players: 6 })];
     expect(bestGardens(gardens, 'EEEEE').map(({ code }) => code)).toEqual(['CCCCC', 'AAAAA']);

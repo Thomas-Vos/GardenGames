@@ -6,7 +6,7 @@ import type { RoundInfo } from '../sim/modes';
 import { lookOf, stepPigeon, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import type { Stamina } from '../sim/stamina';
 import { PROTOCOL_VERSION, parseHostMessage, type ClientMessage, type HostReason, type PigeonEntry } from './protocol';
-import { PoseBuffer, SILENCE_LIMIT, blendPose, isControlling, toPose, type Channel, type Pose, type Room } from './room';
+import { PoseBuffer, SILENCE_LIMIT, blendPose, isControlling, isSpectator, toPose, type Channel, type Pose, type Room } from './room';
 
 /** Waarom meedoen niet lukte of waarom je de tuin uit bent. */
 export type JoinProblem = HostReason | 'bad-code' | 'own-code' | 'not-found' | 'offline' | 'failed' | 'lost';
@@ -31,8 +31,6 @@ export class GuestRoom implements Room {
   /** Wordt één keer aangeroepen als de tuin wegvalt. */
   onEnd: (reason: JoinProblem) => void = () => {};
 
-  round: RoundInfo | null = null;
-
   private readonly buffer = new PoseBuffer();
   /** Na een wissel van map of besturing geldt eerst de plek die de host geeft. */
   private placed = true;
@@ -55,6 +53,8 @@ export class GuestRoom implements Room {
     public lobby: LobbyState,
     /** Of je de code van deze tuin mag bewaren om later terug te komen. */
     readonly keep: boolean,
+    /** De ronde die al bezig was toen je binnenkwam. */
+    public round: RoundInfo | null,
     start: PigeonEntry,
   ) {
     this.previous = this.current = toState(start, null);
@@ -88,6 +88,7 @@ export class GuestRoom implements Room {
       let id: number | null = null;
       let keep = false;
       let lobby: LobbyState | null = null;
+      let round: RoundInfo | null = null;
       const fail = (reason: JoinProblem) => {
         clearTimeout(timer);
         channel.onMessage = channel.onClose = null;
@@ -101,11 +102,13 @@ export class GuestRoom implements Room {
         if (message?.type === 'error') return fail(message.reason);
         if (message?.type === 'welcome') ({ id, keep } = message);
         if (message?.type === 'lobby') lobby = message.lobby;
+        if (message?.type === 'round') round = message.round;
         if (message?.type === 'positions' && id !== null && lobby) {
-          const self = message.pigeons.find((p) => p.id === id);
+          // Kijk je alleen mee, dan heb je nog geen eigen plek. Neem die van een ander tot je er een krijgt.
+          const self = isSpectator(round) ? message.pigeons[0] : message.pigeons.find((p) => p.id === id);
           if (!self) return;
           clearTimeout(timer);
-          resolve(new GuestRoom(channel, map, id, lobby, keep, self));
+          resolve(new GuestRoom(channel, map, id, lobby, keep, round, self));
         }
       };
       send(channel, { type: 'join', v: PROTOCOL_VERSION, name, animal, key, open });

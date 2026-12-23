@@ -10,13 +10,13 @@ import type { RoundBasics, RoundPhase } from '../sim/round';
 import { FULL, type Stamina } from '../sim/stamina';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 25;
+export const PROTOCOL_VERSION = 26;
 
 /**
  * Redenen die de host kan geven om je niet (meer) toe te laten. Bij `host-gone` sluit of ververst hij de
  * pagina en kan hij zo terug zijn, bij `host-stopped` gaat hij zelf naar een andere tuin.
  */
-export const HOST_REASONS = ['version', 'full', 'started', 'host-away', 'host-gone', 'host-stopped', 'replaced', 'removed', 'not-open'] as const;
+export const HOST_REASONS = ['version', 'full', 'host-away', 'host-gone', 'host-stopped', 'replaced', 'removed', 'not-open'] as const;
 export type HostReason = (typeof HOST_REASONS)[number];
 
 export type ClientMessage =
@@ -132,9 +132,9 @@ function parseLobby(data: unknown): LobbyState | null {
   if (!Array.isArray(data.players) || data.players.length > 50) return null;
   const players: LobbyPlayer[] = [];
   for (const player of data.players as unknown[]) {
-    if (!isObject(player) || !isCount(player.id) || !isShortText(player.name) || typeof player.ready !== 'boolean') return null;
+    if (!isObject(player) || !isCount(player.id) || !isShortText(player.name) || typeof player.ready !== 'boolean' || typeof player.watching !== 'boolean') return null;
     if (!isAnimalKind(player.animal)) return null;
-    players.push({ id: player.id, name: player.name, ready: player.ready, animal: player.animal });
+    players.push({ id: player.id, name: player.name, ready: player.ready, animal: player.animal, watching: player.watching });
   }
   return { hostId: data.hostId, countdown: data.countdown, phase: data.phase, mode: data.mode, players };
 }

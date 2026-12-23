@@ -2,6 +2,7 @@ import { DEFAULT_ANIMAL, type AnimalKind } from '../sim/animals';
 import type { GameMap } from '../maps/types';
 import type { LobbyState } from '../sim/lobby';
 import type { GameMode, RoundInfo } from '../sim/modes';
+import { NO_BODY } from '../sim/round';
 import type { Stamina } from '../sim/stamina';
 import { lookOf, wrapAngle, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import { FINE, type Condition } from './protocol';
@@ -40,7 +41,7 @@ export interface Room {
   readonly isHost: boolean;
   /** Jouw nummer in de lobby. */
   readonly selfId: number;
-  /** Het dier dat jij bent. In de tuin is dat hetzelfde nummer, in een ronde niet. */
+  /** Het dier dat jij bent. In de tuin is dat hetzelfde nummer, in een ronde niet. Wie meekijkt heeft er dan geen. */
   readonly bodyId: number;
   readonly lobby: LobbyState;
   /** De ronde die bezig is, of null als je in de tuin bent. */
@@ -74,9 +75,13 @@ export const STEPS_PER_UPDATE = 2;
 /** Anderen tekenen we iets later, zodat haperingen in het netwerk niet opvallen. */
 const DRAW_DELAY = 0.13;
 
+/** Of je binnenkwam tijdens deze ronde en dus alleen meekijkt. */
+export const isSpectator = (round: RoundInfo | null): boolean => round?.bodyId === NO_BODY;
+
 /** Of je je dier nu zelf bestuurt. In de tuin altijd, in een ronde alleen zolang je meedoet. */
 export function isControlling(round: RoundInfo | null, selfId: number): boolean {
   if (!round) return true;
+  if (isSpectator(round)) return false;
   if (round.mode === 'hide' && round.phase === 'hiding') return round.seeker !== selfId;
   if (round.phase !== 'playing') return false;
   if (round.mode === 'petryk') return true;

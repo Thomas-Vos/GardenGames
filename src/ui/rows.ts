@@ -14,7 +14,7 @@ export function presenceText(presence: Presence): { text: string; canJoin: boole
   if (presence.away) return { text: 'online, op bezoek in een andere tuin', canJoin: false };
   if (!isOwnVersion(presence)) return { text: 'online, met een andere versie van het spel', canJoin: false };
   if (presence.players >= presence.max) return { text: `vol, ${playersText(presence)}`, canJoin: false };
-  if (presence.playing) return { text: `speelt een ronde, ${playersText(presence)}`, canJoin: false };
+  if (presence.playing) return { text: `speelt een ronde, ${playersText(presence)}. Je kijkt eerst mee`, canJoin: true };
   return { text: `online, ${playersText(presence)}`, canJoin: true };
 }
 
@@ -23,7 +23,7 @@ export function gardenText(garden: OpenGarden): { text: string; canJoin: boolean
   const parts = [garden.mode && modeName(garden.mode), playersText(garden)];
   if (!isOwnVersion({ ...garden, away: false })) parts.push('andere versie van het spel');
   else if (garden.players >= garden.max) parts.push('vol');
-  else if (garden.playing) parts.push('ronde bezig');
+  else if (garden.playing) parts.push('ronde bezig, je kijkt eerst mee');
   return { text: parts.filter(Boolean).join(', '), canJoin: isWelcoming(garden) };
 }
 

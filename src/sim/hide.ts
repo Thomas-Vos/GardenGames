@@ -1,7 +1,7 @@
 import type { GameMap, HideMap, HidingSpot } from '../maps/types';
 import { ANIMALS, type AnimalKind } from './animals';
 import { PIGEON_HEIGHT, STEP, idle, lookOf, stepPigeon, type PigeonInput, type PigeonState } from './pigeon';
-import { FIRST_BODY, findVictim, shuffled, type Body, type Place, type RoundBasics, type RoundPhase } from './round';
+import { FIRST_BODY, NO_BODY, findVictim, shuffled, type Body, type Place, type RoundBasics, type RoundPhase } from './round';
 import { isOver } from './shape';
 import { freshStamina } from './stamina';
 
@@ -154,7 +154,7 @@ export class HideRound {
     return {
       mode: 'hide',
       phase: this.phase,
-      bodyId: self?.body.id ?? FIRST_BODY,
+      bodyId: self?.body.id ?? NO_BODY,
       animals: this.actors.map(({ body: { id, kind } }) => ({ id, kind })),
       seeker: this.seeker,
       timeLeft: seconds(this.timeLeft),

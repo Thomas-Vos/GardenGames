@@ -203,7 +203,7 @@ describe('geluid verraadt niet wie een speler is', () => {
       expect(kindOf(host, id)).toBe(kind);
       expect(kindOf({ round: host.round, lobby: { ...host.lobby, players: [] } }, id)).toBe(kind);
       // Zelfs een speler met hetzelfde nummer maakt geen verschil.
-      const players = [{ id, name: 'X', ready: true, animal: 'rooster' as const }];
+      const players = [{ id, name: 'X', ready: true, animal: 'rooster' as const, watching: false }];
       expect(kindOf({ round: host.round, lobby: { ...host.lobby, players } }, id)).toBe(kind);
     }
   });

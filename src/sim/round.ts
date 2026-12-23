@@ -18,6 +18,8 @@ export const ATTACK_REACH = 0.65;
 const ATTACK_ANGLE = 1.1;
 /** Zo hoeven de nummers van dieren nooit te botsen met die van spelers in de lobby. */
 export const FIRST_BODY = 1000;
+/** Het nummer van wie geen dier heeft en dus alleen meekijkt. */
+export const NO_BODY = 0;
 
 /** In 'hiding' verstoppen de spelers zich; dat komt alleen bij Hide & seek voor, en die heeft geen schuur. */
 export type RoundPhase = 'shed' | 'leaving' | 'hiding' | 'playing' | 'over';
@@ -25,7 +27,7 @@ export type RoundPhase = 'shed' | 'leaving' | 'hiding' | 'playing' | 'over';
 /** Wat een speler in elke gamemode over de ronde weet. */
 export interface RoundBasics {
   phase: RoundPhase;
-  /** Het dier dat jij bent. */
+  /** Het dier dat jij bent, of `NO_BODY` als je alleen meekijkt. */
   bodyId: number;
   animals: { id: number; kind: AnimalKind }[];
 }
@@ -211,7 +213,7 @@ export abstract class Round {
   protected basics(player: number): RoundBasics {
     return {
       phase: this.phase,
-      bodyId: this.bodyOf(player)?.id ?? FIRST_BODY,
+      bodyId: this.bodyOf(player)?.id ?? NO_BODY,
       animals: this.actors.map(({ body }) => ({ id: body.id, kind: body.kind })),
     };
   }

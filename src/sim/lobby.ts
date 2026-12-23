@@ -14,6 +14,8 @@ export interface LobbyPlayer {
   ready: boolean;
   /** Hoe deze speler eruitziet, in de tuin en in de ronde. */
   animal: AnimalKind;
+  /** Kwam binnen tijdens een ronde, en doet pas de volgende ronde mee. */
+  watching: boolean;
 }
 
 export interface LobbyState {
@@ -36,6 +38,9 @@ export function cleanName(name: string): string {
 export const shouldRush = ({ phase, players }: LobbyState, selfId: number): boolean =>
   phase === 'garden' && players.some(({ ready }) => ready) && players.some(({ id, ready }) => id === selfId && !ready);
 
+/** Wie er in deze ronde meedoet, dus niet wie alleen meekijkt. */
+export const participants = ({ players }: LobbyState): LobbyPlayer[] => players.filter(({ watching }) => !watching);
+
 /** De regels van de lobby: wie is er, wie is klaar en wanneer begint het. Alleen de host gebruikt dit. */
 export class Lobby {
   private readonly players: LobbyPlayer[] = [];
@@ -56,7 +61,7 @@ export class Lobby {
   }
 
   add(id: number, name: string, animal: AnimalKind = DEFAULT_ANIMAL): void {
-    this.players.push({ id, name: this.uniqueName(name, id), ready: false, animal });
+    this.players.push({ id, name: this.uniqueName(name, id), ready: false, animal, watching: this.hasStarted });
     this.check();
   }
 
@@ -96,7 +101,7 @@ export class Lobby {
   /** Terug naar de tuin. Iedereen moet opnieuw klaar zijn. De gekozen gamemode blijft staan. */
   reset(): void {
     this.phase = 'garden';
-    for (const player of this.players) player.ready = false;
+    for (const player of this.players) player.ready = player.watching = false;
   }
 
   /** Geeft true terug als er iets veranderd is dat de spelers moeten zien. */

@@ -14,6 +14,7 @@ import type { ImpostorInfo, ImpostorRound } from '../src/sim/impostor';
 import { MAX_PLAYERS } from '../src/sim/lobby';
 import type { PetrykInfo } from '../src/sim/petryk';
 import { CARRY_PACE, HEAD_LIMIT, JUMP_HEIGHT, NO_INPUT, RUN_SPEED, STEP, WALK_SPEED, lookOf, spawnPigeon, wrapAngle, type PigeonInput } from '../src/sim/pigeon';
+import { NO_BODY } from '../src/sim/round';
 import { FULL, freshStamina } from '../src/sim/stamina';
 import { seeded } from './seeded';
 import { openSpots } from './spots';
@@ -999,13 +1000,15 @@ describe('toelaten', () => {
     expect(host.lobby.players).toHaveLength(MAX_PLAYERS);
   });
 
-  it('weigert als het spel al bezig is', async () => {
+  it('laat wie tijdens een ronde komt alleen meekijken', async () => {
     const host = new HostRoom(garden, 'Thomas');
     const { guest } = await visit(host, 'Sander');
     host.setReady(true);
     guest.setReady(true);
     run(6, [[host, NO_INPUT], [guest, NO_INPUT]]);
-    expect(await reasonOf(visit(host, 'Te laat'))).toBe('started');
+    const late = await visit(host, 'Te laat');
+    expect(late.guest.round?.bodyId).toBe(NO_BODY);
+    expect(host.lobby.players.map(({ watching }) => watching)).toEqual([false, false, true]);
   });
 
   it('weigert een andere versie', () => {

@@ -580,7 +580,7 @@ describe('onderweg', () => {
   };
   const trip: Trip = { code: 'ABCDE', host: null, kind: 'invite', open: false };
 
-  it.each(['full', 'host-away', 'own-code', 'started'] as const)('probeert het niet eindeloos bij %s', async (reason) => {
+  it.each(['full', 'host-away', 'own-code', 'removed'] as const)('probeert het niet eindeloos bij %s', async (reason) => {
     const visit = vi.fn(() => Promise.reject(new JoinError(reason)));
     const { travel, failed } = travelWith(visit);
     travel.depart(trip);

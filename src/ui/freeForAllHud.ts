@@ -1,5 +1,6 @@
 import { animalName } from '../sim/animals';
 import { HEARTS, type FighterInfo, type FreeForAllInfo } from '../sim/freeForAll';
+import { isSpectator } from '../net/room';
 import { el, setText } from './dom';
 import { arrow, clock, turn } from './petrykHud';
 
@@ -39,7 +40,7 @@ export class FreeForAllHud {
     setText(this.hearts, heartsText(own));
     this.hearts.setAttribute('aria-label', `Jouw harten: ${own}`);
     this.hearts.hidden = own === 0;
-    setText(this.line, `${own ? '' : 'Je kijkt mee. '}Nog ${fighters.filter(({ hearts }) => hearts > 0).length} van ${fighters.length} over`);
+    setText(this.line, `${own || isSpectator(round) ? '' : 'Je kijkt mee. '}Nog ${fighters.filter(({ hearts }) => hearts > 0).length} van ${fighters.length} over`);
   }
 
   /** Wijst naar de dichtstbijzijnde tegenstander, of naar niemand. */

@@ -2,7 +2,7 @@ import { GardenSounds } from './audio/gardenSounds';
 import { Sounds } from './audio/sounds';
 import { Controls } from './input/controls';
 import type { GameMap, InteractableId } from './maps/types';
-import { isBlind, isControlling, kindOf } from './net/room';
+import { isBlind, isControlling, isSpectator, kindOf } from './net/room';
 import { parseCode } from './net/code';
 import { GuestRoom, JoinError, type JoinProblem } from './net/guestRoom';
 import { Caller } from './net/caller';
@@ -28,7 +28,7 @@ import { ANIMALS } from './sim/animals';
 import { SAFE_TIME as HURT_TIME, type FighterInfo, type FreeForAllInfo } from './sim/freeForAll';
 import { nearestInteractable } from './sim/interact';
 import type { HideInfo } from './sim/hide';
-import { MAX_PLAYERS, cleanName, type LobbyState } from './sim/lobby';
+import { MAX_PLAYERS, cleanName, participants, type LobbyState } from './sim/lobby';
 import { MODES, isGameMode, modeName, type GameMode, type RoundInfo } from './sim/modes';
 import { CHILD_POINTS, type PetrykInfo } from './sim/petryk';
 import { STEP, wrapAngle } from './sim/pigeon';
@@ -276,7 +276,10 @@ export class Game {
     const after = (this.lastLobby = this.room.lobby);
     for (const player of after.players) {
       const old = before.players.find((p) => p.id === player.id);
-      if (!old) {
+      if (!old && player.watching) {
+        const practises = this.room.isHost && participants(after).length === 1;
+        this.ui.toast(`${player.name} kijkt mee${practises ? '. Stop je oefenronde in het menu, dan kunnen jullie samen spelen.' : ' en speelt de volgende ronde mee'}`);
+      } else if (!old) {
         this.ui.toast(`${player.name} landt in de tuin`);
         this.gardenSounds.arrived(player.id);
       } else if (old.animal !== player.animal) {
@@ -296,10 +299,13 @@ export class Game {
   }
 
   private roundChanged(): void {
-    const before = this.lastRound;
+    const last = this.lastRound;
     const after = (this.lastRound = this.room.round);
     const { selfId } = this.room;
-    if (!before !== !after) this.enterMap();
+    const spectates = isSpectator(after);
+    // Wie midden in een ronde binnenkomt, hoort niet alsnog alles wat er al gebeurd is.
+    const before = last ?? (spectates ? after : null);
+    if (!last !== !after) this.enterMap();
     this.view.setShedDoor(after?.phase === 'leaving');
     if (after && after.phase !== before?.phase) {
       if (after.phase === 'shed' || after.phase === 'hiding') this.ui.close();
@@ -308,9 +314,9 @@ export class Game {
         const self = this.selfPose();
         if (self) this.controls.look.face(self.yaw);
         this.sounds.start();
-        const alone = this.room.lobby.players.length === 1;
+        const alone = participants(this.room.lobby).length === 1;
         const goal = after.mode === 'petryk' ? 'Pak het slablaadje!' : after.mode === 'ffa' ? 'Ieder voor zich!' : alone ? `Stoppen doe je met ${this.controls.usesTouch ? 'de menuknop' : 'Esc'}.` : 'Doe de andere dieren na!';
-        this.ui.toast(`${alone ? 'Oefenronde: jij' : 'Jij'} bestuurt nu je dier. ${goal}`);
+        if (!spectates) this.ui.toast(`${alone ? 'Oefenronde: jij' : 'Jij'} bestuurt nu je dier. ${goal}`);
       }
     }
     this.petrykChanged(before?.mode === 'petryk' ? before : null, after?.mode === 'petryk' ? after : null);
@@ -325,7 +331,7 @@ export class Game {
       this.sounds.fall();
     }
     this.refresh();
-    if (after?.phase === 'over' && before?.phase !== 'over') this.ui.open('over');
+    if (after?.phase === 'over' && last?.phase !== 'over') this.ui.open('over');
     if (!after && this.ui.openPanel === 'over') this.ui.close();
   }
 
@@ -362,7 +368,7 @@ export class Game {
     }
     if (phase === 'playing' && before?.phase !== 'playing') {
       this.sounds.start();
-      this.ui.toast(seeks ? 'Zoeken maar! Ze zitten in het huis.' : after.placed
+      this.ui.toast(isSpectator(after) ? `${this.nameOf(seeker)} gaat nu zoeken.` : seeks ? 'Zoeken maar! Ze zitten in het huis.' : after.placed
         ? 'Je was nog buiten. Je zit nu op een willekeurige verstopplek.' : `${this.nameOf(seeker)} komt eraan. Blijf stil zitten!`);
     }
     if (caught > (before?.caught ?? 0)) {
@@ -419,7 +425,17 @@ export class Game {
   }
 
   private selfPose(): Pose | undefined {
-    return this.room.poses(performance.now() / 1000, 1).find((pose) => pose.id === this.room.bodyId);
+    return this.viewed(this.room.poses(performance.now() / 1000, 1));
+  }
+
+  /** Het dier waar de camera bij hoort: het dier dat je volgt, en anders dat van jezelf. */
+  private viewed(poses: Pose[]): Pose | undefined {
+    const watched = poses.find((pose) => pose.id === this.watching);
+    if (watched || !isSpectator(this.room.round)) return watched ?? poses.find((pose) => pose.id === this.room.bodyId);
+    // Wie binnenkwam tijdens een ronde heeft geen eigen dier, en volgt er dus altijd een.
+    const first = poses.find((pose) => !pose.dead) ?? poses[0];
+    this.watching = first?.id ?? null;
+    return first;
   }
 
   // --- Beeld ---
@@ -430,8 +446,7 @@ export class Game {
     const clock = performance.now();
     const alpha = Math.min(1, Math.max(0, (clock - this.simulated) / STEP_MS));
     const poses = this.room.poses(clock / 1000, alpha);
-    // Is het dier dat je volgt weg, dan kijk je weer bij jezelf.
-    const self = poses.find((pose) => pose.id === this.watching) ?? poses.find((pose) => pose.id === this.room.bodyId);
+    const self = this.viewed(poses);
     if (!self) return;
 
     const { round, selfId, map } = this.room;
@@ -487,7 +502,7 @@ export class Game {
     }
     if (round?.mode === 'hide') {
       // Wie zelf nog verstopt zit of zoekt, ziet geen namen. Die zouden dwars door de muren heen wijzen.
-      if (round.phase === 'playing' && !round.found.includes(this.room.selfId)) return labels;
+      if (round.phase === 'playing' && !round.found.includes(this.room.selfId) && !isSpectator(round)) return labels;
       for (const { player, body } of round.names) {
         const point = body === self.id ? null : this.view.labelPoint(body);
         if (point) labels.set(`speler ${player}`, { ...point, text: this.nameOf(player), ...(player === round.seeker ? { look: 'seeker' } : {}) });
@@ -506,7 +521,7 @@ export class Game {
   /** Wijst naar het slablaadje en het roepende kindje, ook als je die niet ziet. */
   private guidePetryk({ leaf, callLeft, holder }: PetrykInfo, self: Pose, poses: Pose[]): void {
     const toward = (spot: { x: number; z: number } | null | undefined) => (spot ? this.angleTo(self, spot) : null);
-    const carrier = holder === this.room.selfId ? null : poses.find((pose) => pose.carries);
+    const carrier = holder === this.room.selfId ? null : poses.find((pose) => pose.carries && pose.id !== self.id);
     this.ui.pointPetryk({ leaf: toward(leaf ?? carrier), child: toward(callLeft > 0 ? this.room.map.petryk?.child : null) });
     if (callLeft > 0) this.sounds.setChildDistance(this.childDistance(self));
   }
@@ -533,6 +548,7 @@ export class Game {
   private usePeck(): void {
     const { round, selfId } = this.room;
     if (isBlind(round, selfId)) return;
+    if (isSpectator(round)) return this.watchNext();
     if (round && round.phase !== 'shed' && round.phase !== 'leaving' && !isControlling(round, selfId)) return this.watchNext();
     this.peck = true;
     const self = this.selfPose();
@@ -576,8 +592,9 @@ export class Game {
     try {
       this.travel.stop();
       this.search = null;
-      this.arrive(await this.visit(code, open), code, open);
+      const room = await this.visit(code, open);
       this.ui.close();
+      this.arrive(room, code, open);
       return null;
     } catch (error) {
       if (error instanceof JoinError) return problems[error.reason];
@@ -754,7 +771,8 @@ export class Game {
     this.room = room;
     this.visitCode = visitCode;
     this.lastLobby = room.lobby;
-    this.lastRound = room.round;
+    this.lastRound = null;
+    if (room.round) return this.roundChanged();
     this.enterMap();
     this.refresh();
     this.gardenSounds.arrived(room.bodyId);

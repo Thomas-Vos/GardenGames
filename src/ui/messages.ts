@@ -12,7 +12,6 @@ export const problems: Record<JoinProblem, string> = {
   lost: 'De verbinding met de host is weggevallen. Je bent terug in je eigen tuin.',
   version: 'Jullie hebben een andere versie van het spel. Ververs allebei de pagina voor de nieuwste.',
   full: 'Deze tuin is vol.',
-  started: 'In deze tuin is het spel al begonnen. Probeer het straks opnieuw.',
   'host-away': 'Deze speler is op bezoek in een andere tuin. Vraag de code van die tuin.',
   'host-gone': 'De host is weg. Je bent terug in je eigen tuin.',
   'host-stopped': 'De host heeft zijn tuin gesloten. Je bent terug in je eigen tuin.',

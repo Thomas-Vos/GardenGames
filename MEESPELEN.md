@@ -57,7 +57,9 @@ Kies **Snel spelen**, op het welkomstscherm of bij het bord. Je vliegt dan naar 
 - Onbekenden krijgen een aparte, tijdelijke code. Je vaste code krijgen ze niet.
 - Doet iemand vervelend? De host kiest bij het bord **Spelers in je tuin** en dan **Zet eruit**. Tijdens een ronde staat dat in het menu.
 
-**De pagina verversen mag.** Ververst de host, dan zien de anderen 'De host is even weg' en komen ze vanzelf terug in de tuin, meestal binnen een paar tellen. Een ronde die bezig was, is dan wel afgelopen. Ververs je als gast, dan kom je ook terug. Alleen een open tuin is na verversen van de host weer dicht: wie er via Snel spelen was, gaat dan naar huis.
+**Is er al een ronde bezig?** Dan kom je binnen als toeschouwer. Je volgt steeds één dier en kiest een ander met een klik, of met **Volgend dier** op een telefoon. De volgende ronde speel je gewoon mee. Zit je alleen te oefenen als er iemand binnenkomt? Stop de oefenronde dan in het menu, dan kunnen jullie samen beginnen.
+
+**De pagina verversen mag.** Ververst de host, dan zien de anderen 'De host is even weg' en komen ze vanzelf terug in de tuin, meestal binnen een paar tellen. Een ronde die bezig was, is dan wel afgelopen. Ververs je als gast, dan kom je ook terug, maar in een lopende ronde kijk je daarna alleen mee. Alleen een open tuin is na verversen van de host weer dicht: wie er via Snel spelen was, gaat dan naar huis.
 
 Je kunt alleen samen spelen als iedereen dezelfde versie heeft. Ververs de pagina dus even voordat je begint.
 
@@ -85,7 +87,7 @@ Meestal heeft dan niemand zijn tuin open. De spelers houden de lijst zelf bij. G
 Je kunt dan niet terug naar die tuin. Kies een andere.
 
 **'Deze tuin is vol'**
-Er zijn al 8 spelers.
+Er zijn al 8 spelers, toeschouwers meegeteld.
 
 **Linksboven staat 'Offline: geen kamercode'**
 Controleer je internet. Het spel probeert het vanzelf opnieuw.
