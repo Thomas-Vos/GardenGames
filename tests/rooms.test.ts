@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Look } from '../src/input/look';
 import { garden } from '../src/maps/garden';
 import { createCode, parseCode } from '../src/net/code';
 import { GuestRoom, JoinError } from '../src/net/guestRoom';
@@ -12,7 +13,7 @@ import { HIDER_RUN_TIME, HIDE_TIME, SEEKER_RUN_TIME, SEEK_TIME, type HideInfo, t
 import type { ImpostorInfo, ImpostorRound } from '../src/sim/impostor';
 import { MAX_PLAYERS } from '../src/sim/lobby';
 import type { PetrykInfo } from '../src/sim/petryk';
-import { CARRY_PACE, JUMP_HEIGHT, NO_INPUT, RUN_SPEED, STEP, WALK_SPEED, spawnPigeon, type PigeonInput } from '../src/sim/pigeon';
+import { CARRY_PACE, JUMP_HEIGHT, NO_INPUT, RUN_SPEED, STEP, WALK_SPEED, spawnPigeon, wrapAngle, type PigeonInput } from '../src/sim/pigeon';
 import { FULL, freshStamina } from '../src/sim/stamina';
 import { seeded } from './seeded';
 import { openSpots } from './spots';
@@ -1110,4 +1111,38 @@ describe('kamercode', () => {
   });
 
   it.each(['', 'ABCD', 'ABCDEF', 'ABC0E', 'ABÇDE'])('weigert "%s"', (text) => expect(parseCode(text)).toBeNull());
+});
+
+describe('snel draaien', () => {
+  it('gaat bij de host en bij een gast met vertraging dezelfde kant op', async () => {
+    const host = new HostRoom(garden, 'Host');
+    const { guest } = await visit(host, 'Gast');
+    FakeChannel.delay = 0.1;
+    const rooms = [host, guest];
+    const looks = rooms.map(({ heading }) => {
+      const look = new Look();
+      look.face(heading);
+      return look;
+    });
+    const totals = [0, 0];
+    let seen = 0;
+    const hostView = () => host.poses(FakeChannel.time, 1).find(({ id }) => id === guest.selfId)!.yaw;
+    run(0.5, [[host, { ...NO_INPUT, yaw: host.heading }], [guest, { ...NO_INPUT, yaw: guest.heading }]]);
+    let last = hostView();
+    for (let i = 0; i < 60; i++) {
+      if (i < 6) for (const look of looks) look.turn(-0.95, 0);
+      const before = rooms.map(({ heading }) => heading);
+      run(STEP, rooms.map((room, j) => [room, { ...NO_INPUT, yaw: looks[j]!.steer(room.heading) }]));
+      rooms.forEach(({ heading }, j) => {
+        const turn = wrapAngle(heading - before[j]!);
+        expect(turn).toBeLessThan(1e-3);
+        totals[j]! += turn;
+      });
+      const now = hostView();
+      expect(wrapAngle(now - last)).toBeLessThan(1e-3);
+      seen += wrapAngle(now - last);
+      last = now;
+    }
+    for (const total of [...totals, seen]) expect(total).toBeCloseTo(-5.7, 2);
+  });
 });

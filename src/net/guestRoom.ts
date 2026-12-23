@@ -64,6 +64,10 @@ export class GuestRoom implements Room {
     return this.round ? roundMaps[this.round.mode] : this.garden;
   }
 
+  get heading() {
+    return this.current.yaw;
+  }
+
   get stamina() {
     return this.current.stamina;
   }

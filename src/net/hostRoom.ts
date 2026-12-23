@@ -66,6 +66,10 @@ export class HostRoom implements Room {
     return this.game?.map ?? this.garden;
   }
 
+  get heading() {
+    return this.current.yaw;
+  }
+
   get stamina() {
     return this.current.stamina;
   }
