@@ -11,7 +11,15 @@ Een online 3D-spel in de browser, geïnspireerd op Pigeon Agents. Je bent een ge
 - **Wapens craften:** komt later.
 
 ## De wereld
-De eerste map is een achtertuin met een deel van het huis. Later komen er meer maps bij. Het spel is daarom universeel opgezet: elke gamemode werkt op elke map, en een nieuwe map kan erbij zonder de spelregels aan te passen.
+De tuinen heten:
+
+| Naam | Wat het is |
+|---|---|
+| **Lobbytuin** | De achtertuin waar je binnenkomt; bij Hide & seek is ook het huis open |
+| **Boomgaard** | De grootste tuin, met rode schuur en appelbomen |
+| **Schuurtjestuin** | De nieuwste tuin, met schuurtjes en sluipweggetjes |
+
+De eerste map is de lobbytuin: een achtertuin met een deel van het huis. Later komen er meer maps bij. Het spel is daarom universeel opgezet: elke gamemode werkt op elke map, en een nieuwe map kan erbij zonder de spelregels aan te passen.
 
 Je ziet alles vanaf duifhoogte: een tuinstoel is enorm en een schutting is een muur. De camera kijkt net scheef over de schouder van je dier; je kiest zelf of dat de linker- of rechterschouder is.
 
