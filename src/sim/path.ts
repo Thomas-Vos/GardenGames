@@ -1,6 +1,6 @@
 import type { GameMap } from '../maps/types';
-import { isClear, type Spot } from './bot';
-import { PIGEON_RADIUS, resolveCollisions } from './pigeon';
+import { WALK_ROOM, isClear, type Spot } from './bot';
+import { resolveCollisions } from './pigeon';
 
 /** Zijde van een vakje in meters. Klein genoeg voor een gangetje waar één dier door past. */
 const CELL = 0.2;
@@ -24,7 +24,7 @@ function gridOf(map: GameMap): Grid {
   const rows = Math.ceil((maxZ - minZ) / CELL);
   const free = Uint8Array.from({ length: columns * rows }, (_, i) => {
     const { x, z } = middleOf(map, columns, i);
-    const pushed = resolveCollisions(x, z, PIGEON_RADIUS + 0.03, map, map.terrain(x, z));
+    const pushed = resolveCollisions(x, z, WALK_ROOM, map, map.terrain(x, z));
     return Math.hypot(pushed.x - x, pushed.z - z) < 1e-6 ? 1 : 0;
   });
   const grid = { columns, rows, free };

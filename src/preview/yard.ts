@@ -43,6 +43,7 @@ const PLACES = {
   Gangetje: [8.6, 0.3, 0],
   Terras: [8, 1.6, 2.4],
   Vijver: [2.8, 5.9, 1.3],
+  Brik: [0.6, 3.6, -3],
   'Doorgang in de heg': [-2.8, 1.2, Math.PI],
   'In de schuur': [5.4, -3.4, Math.PI],
 } as const;

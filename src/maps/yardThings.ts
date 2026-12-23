@@ -9,7 +9,7 @@ export type YardLook =
 type YardThing = Thing<YardLook>;
 type YardPart = Part<YardLook>;
 
-const { trees, bench, hedge, carport } = yardLayout;
+const { trees, bench, hedge, carport, brig } = yardLayout;
 const twice = [-1, 1] as const;
 
 const treeThings = trees.flatMap(({ x, z, size, bench: seat }): YardThing[] => [
@@ -191,8 +191,23 @@ const birdBath: YardThing = {
   ],
 };
 
+/** Een brik op een sokkel. Hoe het schip eruitziet staat in src/render/ship.ts; hier staat waar je tegenaan botst. */
+const ship: YardThing = {
+  name: 'brik', x: brig.x, z: brig.z, turn: brig.turn, shadow: [0.9, 1.5],
+  parts: [
+    block('stone', [0.56, 0.1, 1.06], [0, 0, 0]),
+    block('stone', [0.42, brig.foot - 0.16, 0.9], [0, 0.1, 0]),
+    block('light', [0.5, 0.06, 1], [0, brig.foot - 0.06, 0]),
+    // Twee blokken waar de romp in rust.
+    ...twice.map((end) => block('darkWood', [0.26, 0.08, 0.07], [0, brig.foot, end * 0.3])),
+    block('plank', [0.36 * brig.size, 0.33 * brig.size, 1.22 * brig.size], [0, brig.foot, 0], { hidden: true }),
+    // Masten, zeilen en boegspriet: daar vlieg je niet doorheen.
+    block('plank', [0.54 * brig.size, 0.92 * brig.size, 1.48 * brig.size], [0, brig.foot + 0.33 * brig.size, 0.11 * brig.size], { hidden: true }),
+  ],
+};
+
 const stoneBench: YardThing = {
-  name: 'stenen bankje', x: -0.4, z: 6.5, whole: true, shadow: [1.8, 0.8],
+  name: 'stenen bankje', x: -0.6, z: 6.78, whole: true, shadow: [1.8, 0.8],
   parts: [
     block('light', [1.5, 0.08, 0.38], [0, 0.34, 0]),
     ...twice.map((side) => block('stone', [0.2, 0.34, 0.32], [side * 0.5, 0, 0])),
@@ -251,6 +266,7 @@ export const yardThings: readonly YardThing[] = [
   pot(7.6, 0, 1, 'lilac'),
   pot(2.85, -0.45, 0.75, 'lilac'),
   birdBath,
+  ship,
   stoneBench,
   wateringCan,
   ...steppingStones.map(({ x, z, r }): YardThing => ({ name: 'stapsteen', x, z, turn: x, parts: [round('stone', [r - 0.03, r, 0.12], [0, 0, 0], { sides: 8 })] })),

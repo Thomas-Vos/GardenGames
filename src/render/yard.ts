@@ -6,6 +6,7 @@ import { isOver } from '../sim/shape';
 import { buildHedge } from './hedge';
 import { buildPlant } from './plants';
 import { box, lambert, lumpy } from './shapes';
+import { brigStatue } from './ship';
 import * as tex from './textures';
 import { seededRandom } from './textures';
 import { buildThing, markLoose, type Looks } from './things';
@@ -93,6 +94,14 @@ export function buildYard(): YardView {
     mesh.rotation.y = thing.turn ?? 0;
     root.add(mesh);
   }
+
+  // --- De brik op zijn sokkel ---
+  const { brig } = layout;
+  const bronze = new THREE.MeshLambertMaterial({ map: grain, vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+  const ship = add(brigStatue(), bronze, brig.x, terrain(brig.x, brig.z) + brig.foot + 0.03, brig.z);
+  ship.name = 'brik';
+  ship.rotation.y = brig.turn;
+  ship.scale.setScalar(brig.size);
 
   // --- Gras ---
   flat(add(new THREE.PlaneGeometry(110, 110).rotateX(-Math.PI / 2), tiled(grass, 44, 44), 0, -0.03, 0));

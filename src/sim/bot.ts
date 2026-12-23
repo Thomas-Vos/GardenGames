@@ -6,6 +6,8 @@ export interface Spot {
   z: number;
 }
 
+/** Zoveel ruimte houdt een AI-dier over waar hij naartoe loopt. Het zoeken van een route gebruikt dezelfde maat, anders kiest hij een plek waar hij nooit heen gaat. */
+export const WALK_ROOM = PIGEON_RADIUS + 0.05;
 /** Zo dichtbij telt een doel als bereikt. */
 const ARRIVED = 0.2;
 /** Pas als hij bijna naar zijn doel kijkt, loopt hij weg. Hoe zijn lijf staat, telt niet: dat draait bij zodra hij loopt. */
@@ -20,7 +22,7 @@ export function isClear(map: GameMap, from: Spot & { y?: number }, to: Spot): bo
   // Wie na een sprong ergens op staat, zoals een moestuinbak, moet er ook weer af kunnen.
   const { y = 0 } = from;
   const top = y > map.terrain(from.x, from.z) + 0.05 ? y : 0;
-  const radius = PIGEON_RADIUS + 0.05;
+  const radius = WALK_ROOM;
   const steps = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 0.12);
   // Het beginpunt telt niet mee: een dier dat ergens tegenaan staat, moet weg kunnen.
   for (let i = 1; i <= steps; i++) {

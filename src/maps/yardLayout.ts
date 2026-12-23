@@ -23,6 +23,8 @@ export const yardLayout = {
   pond: { minX: -2, maxX: 1.2, minZ: 4.34, maxZ: 5.86 },
   /** Het lichte pad slingert van de kleine schuur naar het terras. */
   path: { width: 0.75, points: [[-3.9, -4.7], [-1.4, -4.3], [0.1, -2.7], [0.2, -0.5], [1.3, 1.5], [2.8, 1.8], [3.9, 1.2]] },
+  /** Beeld van een zeilschip achter de vijver. `foot` is de hoogte van de sokkel; de boeg wijst naar `turn`. */
+  brig: { x: 1.1, z: 6.68, turn: -Math.PI / 2, size: 1.15, foot: 0.5 },
   trees: [
     { x: -2.4, z: -2.2, size: 1, bench: true },
     { x: -5.2, z: 3.6, size: 0.85, bench: false },
