@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { layout } from '../maps/layout';
-import { soldierCourse, soldierJoints } from './brickwork';
+import { paintedBrick, soldierCourse, soldierJoints } from './brickwork';
 import { ivy } from './climbers';
 import { board, craft, lathe, shaded } from './joinery';
 import { earthMaterial, limb } from './foliage';
@@ -20,27 +20,6 @@ const SHED = { right: maxX - GATE_WIDTH, height: 2.5, depth: 2.4 };
 const isRich = () => quality().detail > 0.5;
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const iron = () => surface('gietijzer', { rough: 0.85 });
-
-let painted: THREE.MeshStandardMaterial | null = null;
-
-/** Muurverf over dezelfde steen als die van het huis: één kleur, met de steen en de voeg eronder nog te zien, en hier en daar kaal. */
-function paintedBrick(): THREE.MeshStandardMaterial {
-  return (painted ??= surface('baksteenGrijs', {
-    grime: 0.7,
-    patches: 0.1,
-    key: 'geverfde steen',
-    extend: (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
-        float stoneLight = dot( diffuseColor.rgb, vec3( 0.3, 0.5, 0.2 ) );
-        float peeling = placeNoise( vPlace * vec3( 7.0, 11.0, 7.0 ) ) * 0.45 + placeNoise( vPlace * 23.0 ) * 0.33 + placeNoise( vPlace * vec3( 60.0, 90.0, 60.0 ) ) * 0.22;
-        // Onderaan en op de hoge kanten van de steen slijt de verf het eerst.
-        peeling += 0.09 * ( 1.0 - smoothstep( 0.0, 0.55, vPlace.y ) ) + 0.5 * ( stoneLight - 0.2 );
-        float washed = placeNoise( vPlace * vec3( 2.6, 0.7, 2.6 ) );
-        vec3 coat = mix( vec3( 0.118, 0.155, 0.18 ), vec3( 0.165, 0.206, 0.23 ), washed ) * ( 0.62 + 1.75 * stoneLight );
-        diffuseColor.rgb = mix( coat, diffuseColor.rgb * vec3( 1.0, 0.94, 0.86 ), smoothstep( 0.655, 0.685, peeling ) );`);
-    },
-  }));
-}
 
 export function backShed(): THREE.Group {
   const root = new THREE.Group();
@@ -261,17 +240,17 @@ export function gardenGate(): THREE.Group {
   const random = seededRandom(19);
   const nudge = (size: number) => (random() - 0.5) * size;
   const middle = maxX - GATE_WIDTH / 2;
-  const wood = surface('houtDonker', { vertexColors: true, grime: 0.6 });
+  const wood = surface('geverfdHout', { tint: '#5f7d63', vertexColors: true, grime: 0.6 });
   for (const side of [-1, 1]) {
     const x = middle + side * (GATE_WIDTH / 2 - 0.07);
-    add(shaded(slab(0.135, 2.24, 0.135, 'up', 0.012), () => new THREE.Color(0.86, 0.84, 0.82)), wood, x, 1.1, minZ - 0.035).rotation.y = nudge(0.02);
+    add(shaded(slab(0.135, 2.24, 0.135, 'long', 0.012), () => new THREE.Color(0.94, 0.94, 0.94)), wood, x, 1.1, minZ - 0.035).rotation.y = nudge(0.02);
     add(drum(0.02, 0.098, 0.035, 4).rotateY(Math.PI / 4), surface('zink'), x, 2.235, minZ - 0.035);
   }
   const [width, count] = [GATE_WIDTH - 0.29, 13];
   const each = width / count;
   for (let i = 0; i < count; i++) {
-    const light = 0.78 + 0.34 * random();
-    const plank = shaded(slab(each - 0.004 - random() * 0.004, 1.95, 0.022, 'up', 0.004), (_, y) => new THREE.Color(light, light * 0.98, light * 0.96).multiplyScalar(y < -0.7 ? 0.74 : 1));
+    const light = 0.86 + 0.18 * random();
+    const plank = shaded(slab(each - 0.004 - random() * 0.004, 1.95, 0.022, 'long', 0.004), (_, y) => new THREE.Color(light, light * 0.98, light * 0.96).multiplyScalar(y < -0.7 ? 0.74 : 1));
     add(plank, wood, middle - width / 2 + (i + 0.5) * each, 1.03 + nudge(0.008), minZ - 0.03 - (i % 2) * 0.004).rotation.set(nudge(0.003), nudge(0.03), nudge(0.004));
   }
   add(new THREE.BoxGeometry(width, 1.9, 0.02), plain('#17120e', 1), middle, 1.02, minZ - 0.075);

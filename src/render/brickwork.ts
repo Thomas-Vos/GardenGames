@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { slab } from './metric';
+import { surface } from './surface';
 
 /** Maten van een steen met zijn voeg in de oppervlakken van metselwerk: zie src/render/surfaces/masonry.ts. */
 const [HALF, LAYER] = [0.105, 0.0625];
@@ -27,3 +28,47 @@ export function soldierCourse(width: number, random: () => number, proud = 0.004
 
 /** De voegen achter een rollaag. */
 export const soldierJoints = (width: number): THREE.BufferGeometry => slab(width, TALL, 0.02, 'flat', 0.001).translate(0, TALL / 2, -0.009);
+
+let painted: THREE.MeshStandardMaterial | null = null;
+
+/** Muurverf over dezelfde steen als die van het huis: één kleur, met de steen en de voeg eronder nog te zien, en hier en daar kaal. */
+export function paintedBrick(): THREE.MeshStandardMaterial {
+  return (painted ??= surface('baksteenGrijs', {
+    grime: 0.7,
+    patches: 0.1,
+    key: 'geverfde steen',
+    extend: (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
+        float stoneLight = dot( diffuseColor.rgb, vec3( 0.3, 0.5, 0.2 ) );
+        float peeling = placeNoise( vPlace * vec3( 7.0, 11.0, 7.0 ) ) * 0.45 + placeNoise( vPlace * 23.0 ) * 0.33 + placeNoise( vPlace * vec3( 60.0, 90.0, 60.0 ) ) * 0.22;
+        // Onderaan en op de hoge kanten van de steen slijt de verf het eerst.
+        peeling += 0.09 * ( 1.0 - smoothstep( 0.0, 0.55, vPlace.y ) ) + 0.5 * ( stoneLight - 0.2 );
+        float washed = placeNoise( vPlace * vec3( 2.6, 0.7, 2.6 ) );
+        vec3 coat = mix( vec3( 0.118, 0.155, 0.18 ), vec3( 0.165, 0.206, 0.23 ), washed ) * ( 0.62 + 1.75 * stoneLight );
+        diffuseColor.rgb = mix( coat, diffuseColor.rgb * vec3( 1.0, 0.94, 0.86 ), smoothstep( 0.655, 0.685, peeling ) );`);
+    },
+  }));
+}
+
+let old: THREE.MeshStandardMaterial | null = null;
+
+/** De steen van het huis: grijsbruin en verweerd, met regenstrepen onder de lijst en witte uitslag vlak boven de grond. */
+export function oldBrick(): THREE.MeshStandardMaterial {
+  return (old ??= surface('baksteenGrijs', {
+    grime: 0.5,
+    patches: 0.16,
+    key: 'oude steen',
+    extend: (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
+        float stoneLight = dot( diffuseColor.rgb, vec3( 0.3, 0.5, 0.2 ) );
+        // Rustiger dan een nieuwe muur: donkere stenen iets lichter, en alles naar het bruin van klei.
+        vec3 clay = mix( vec3( 0.14, 0.092, 0.062 ), vec3( 0.43, 0.31, 0.21 ), smoothstep( 0.02, 0.36, stoneLight ) );
+        diffuseColor.rgb = mix( diffuseColor.rgb, clay, 0.74 );
+        float strands = placeNoise( vec3( vPlace.x * 11.0, vPlace.y * 0.45, vPlace.z * 11.0 ) ) * 0.6 + placeNoise( vec3( vPlace.x * 34.0, vPlace.y * 1.1, vPlace.z * 34.0 ) ) * 0.4;
+        float under = step( vPlace.y, 2.79 ) * exp( ( vPlace.y - 2.79 ) * 1.7 ) + step( vPlace.y, 5.4 ) * exp( ( vPlace.y - 5.4 ) * 0.9 ) * 0.5;
+        diffuseColor.rgb *= 1.0 - 0.55 * under * smoothstep( 0.42, 0.75, strands );
+        float salt = smoothstep( 0.56, 0.78, placeNoise( vPlace * vec3( 1.7, 2.6, 1.7 ) + 4.0 ) * 0.7 + placeNoise( vPlace * 19.0 ) * 0.3 ) * ( 1.0 - smoothstep( 0.5, 1.5, vPlace.y ) );
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.5, 0.47, 0.42 ), 0.4 * salt );`);
+    },
+  }));
+}

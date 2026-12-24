@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { doorLeaf, house } from '../maps/house';
 import { layout } from '../maps/layout';
-import { soldierCourse, soldierJoints } from './brickwork';
+import { oldBrick, soldierCourse, soldierJoints } from './brickwork';
+import { ivy } from './climbers';
 import { craft, lathe, screwHead, shaded, type Craft } from './joinery';
 import { earthMaterial, limb } from './foliage';
 import { sunnyWindows } from './houseRooms';
@@ -35,7 +36,6 @@ const CREAM = '#ddd6c4';
 const isRich = () => quality().detail > 0.5;
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-const brick = () => surface('baksteenGrijs', { tint: '#f3e6d6', grime: 0.5 });
 const cream = () => surface('geverfdHout', { tint: CREAM });
 const green = () => surface('geverfdHout', { tint: GREEN });
 const stone = () => surface('hardsteen', { tint: '#dfe0df' });
@@ -71,7 +71,7 @@ export const PAVEMENT: readonly Rect[] = [
 export function buildHouse(): THREE.Group {
   const root = new THREE.Group();
   const facade = new THREE.Group();
-  facade.add(walls(), windows(), roof(), canopy(), doorway(), fittings(), pavement());
+  facade.add(walls(), windows(), roof(), canopy(), doorway(), fittings(), pavement(), climbers());
   facade.position.x = front;
   facade.rotation.y = -Math.PI / 2;
   root.add(facade, buildKitchen());
@@ -83,9 +83,23 @@ const gap = (from: number, to: number, bottom: number, top: number) => new THREE
 /** In de muren aan de zonkant zitten gaten, want daar schijnt de zon door de ramen de kamers in. */
 const sunny = (axis: 'x' | 'z') => sunnyWindows.filter((window) => window.axis === axis);
 
+/** Klimop links bij de poort en rechts van de deur. De lijst van steen houdt hem half tegen, daarboven groeit hij verder. */
+function climbers(): THREE.Group {
+  const root = new THREE.Group();
+  const grown = [[-4.72, 0.27, 1.3, 2.52, 21, 0.9], [-4.85, 2.92, 1, 1.75, 34, 0.78], [4.66, 0.27, 1.15, 2.42, 26, 0.88]] as const;
+  for (const [x, y, width, height, seed, coverage] of grown) {
+    const green = ivy({ width, height, seed, coverage });
+    green.position.set(x, y, 0.004);
+    // Op deze gevel komt nooit zon.
+    green.traverse((part) => { part.castShadow = false; });
+    root.add(green);
+  }
+  return root;
+}
+
 function walls(): THREE.Group {
   const { root, add } = craft('muren van het huis');
-  const stones = brick();
+  const stones = oldBrick();
   const [doorLeft, doorRight] = [DOOR.z - DOOR.width / 2, DOOR.z + DOOR.width / 2];
   const outline = new THREE.Shape();
   outline.moveTo(LEFT, 0).lineTo(doorLeft, 0).lineTo(doorLeft, DOOR.height).lineTo(doorRight, DOOR.height).lineTo(doorRight, 0);
@@ -146,7 +160,7 @@ function windows(): THREE.Group {
     pane.position.set(x, y + height / 2, -0.1);
     root.add(pane);
     const lintel = width + 0.2;
-    add(soldierCourse(lintel, random), brick(), x, y + height, 0);
+    add(soldierCourse(lintel, random), oldBrick(), x, y + height, 0);
     add(soldierJoints(lintel), plain('#8b877e', 1), x, y + height, 0);
     // Een dorpel van hardsteen. Op de onderste kun je staan, dus die heeft de maat uit de map.
     const low = y < 2;
@@ -262,7 +276,7 @@ function roof(): THREE.Group {
   })), surface('dakpan', { vertexColors: true, relief: 0.12, side: THREE.DoubleSide }));
   add(lathe([[0.085, 0], [0.09, 0.02], [0.05, 0.05], [0.03, 0.1], [0.05, 0.16], [0.075, 0.21], [0.08, 0.26], [0.055, 0.31], [0.022, 0.35], [0.014, 0.42], [0, 0.47]], 20), zinc(), MIDDLE, RIDGE + 0.15, OVER.front - 0.1);
 
-  add(slab(0.8, 2, 0.8, 'flat', 0.004), brick(), MIDDLE + 1.7, RIDGE + 0.1, -3.2);
+  add(slab(0.8, 2, 0.8, 'flat', 0.004), oldBrick(), MIDDLE + 1.7, RIDGE + 0.1, -3.2);
   add(slab(0.95, 0.1, 0.95, 'flat', 0.01), surface('beton', { tint: '#9a958c', grime: 0.9, patches: 0.2 }), MIDDLE + 1.7, RIDGE + 1.15, -3.2);
   for (const at of [-0.2, 0.2]) add(drum(0.1, 0.13, 0.4, 16), surface('terracotta'), MIDDLE + 1.7 + at, RIDGE + 1.4, -3.2);
   return root;
@@ -317,7 +331,7 @@ function doorway(): THREE.Group {
   }
   add(slab(width - 2 * post, post, 0.17, 'long', 0.006), paint, x, height - post / 2, -0.105);
   const random = seededRandom(33);
-  add(soldierCourse(width + 0.2, random), brick(), x, height, 0);
+  add(soldierCourse(width + 0.2, random), oldBrick(), x, height, 0);
   add(soldierJoints(width + 0.2), plain('#8b877e', 1), x, height, 0);
   add(slab(width - 2 * post, 0.03, 0.24, 'flat', 0.006), stone(), x, -0.005, -0.12);
   root.add(trims, doormat(), doorOf());
@@ -439,7 +453,8 @@ function fittings(): THREE.Group {
     return v(coilX + Math.cos(angle) * r * 0.92, coilY + Math.sin(angle) * r * 1.15 - 0.03, 0.022 + 0.05 * Math.abs(((t * 2.6) % 1) - 0.5) * 2 + 0.004 * Math.sin(t * 90));
   });
   const last = hose.at(-1)!;
-  hose.push(v(last.x - 0.03, last.y - 0.12, 0.07), v(tapX - 0.09, 0.5, 0.075), v(tapX - 0.055, 0.415, 0.08), v(tapX - 0.01, 0.425, 0.082), v(tapX, 0.48, 0.082));
+  const tail = [last, v(last.x - 0.035, last.y - 0.14, 0.07), v(tapX - 0.115, 0.56, 0.075), v(tapX - 0.085, 0.42, 0.08), v(tapX - 0.025, 0.385, 0.082), v(tapX, 0.43, 0.082), v(tapX, 0.485, 0.082)];
+  hose.push(...new THREE.CatmullRomCurve3(tail).getPoints(isRich() ? 36 : 14).slice(1));
   tap.add(limb(hose, () => 0.0085, isRich() ? 8 : 5, rubber), rubber);
   tap.add(slab(0.11, 0.016, 0.075, 'flat', 0.005), iron(), coilX, coilY + 0.105, 0.037);
   tap.add(slab(0.11, 0.045, 0.006, 'flat', 0.002), iron(), coilX, coilY + 0.118, 0.077);
@@ -473,6 +488,8 @@ function pavement(): THREE.Group {
       const tone = new THREE.Color(light * (1 + warm), light, light * (1 - warm));
       const [x, z] = [minZ + (i + 0.5) * each, front - (minX + maxX) / 2];
       tiles.push(shaded(slab(each - 0.007, 0.045, TILE - 0.007, 'flat', 0.005).rotateX(nudge(0.016)).rotateZ(nudge(0.016)).rotateY(nudge(0.012)).translate(x, -0.013 + nudge(0.004), z), () => tone));
+      // Voor de deur wordt te veel gelopen.
+      if (Math.abs(x - DOOR.z) < 0.75) continue;
       if (random() < 0.42) weeds.push({ at: v(x + each / 2, 0.004, z + nudge(TILE * 0.9)), size: 0.3 + 0.3 * random() });
       if (row === 0 && random() < 0.35) weeds.push({ at: v(x + nudge(each), 0.004, z - TILE / 2 + 0.045), size: 0.35 + 0.4 * random() });
     }
