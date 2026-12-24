@@ -2,14 +2,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { yardLayout } from '../../maps/yardLayout';
 import { bake } from '../bake';
-import { ivy } from '../climbers';
 import { pendantLamp } from '../lamps';
 import type { Rect } from '../lawnMap';
 import { drum, inMetres, slab } from '../metric';
 import { buildWindow, clearGlass, windowFrame } from '../panes';
 import type { Daylight, Indoors } from '../rooms';
 import { plain, surface } from '../surface';
-import { CREAM, GREEN, around, between, bluestone, block, cladding, concrete, darkWood, flat, group, heads, iron, isRich, nailHead, oldWood, paint, put, randomFrom, redBrick, timber, toned, wood, zinc, type Cladding, type Hole } from './kit';
+import { CREAM, GREEN, around, between, bluestone, block, cladding, concrete, creeper, darkWood, flat, group, heads, iron, isRich, nailHead, oldWood, paint, put, randomFrom, redBrick, timber, toned, wood, moss, zinc, type Cladding, type Hole } from './kit';
 import { broom, clayPot, coil, hammer, handsaw, hook, jar, paintTin, rake, spade, trowel } from './tools';
 
 const { start, smallShed, outbuilding, carport, bounds } = yardLayout;
@@ -208,7 +207,7 @@ export function startShed(root: THREE.Object3D): Door[] {
   const shoe = new THREE.TorusGeometry(0.052, 0.011, 6, 20, Math.PI * 1.45).rotateZ(-Math.PI * 0.225 + Math.PI).scale(0.95, 1.15, 0.45);
   put(front, shoe, iron(), door.x - start.minX, door.height + 0.265, 0.035);
   // Aan de muur bij de deur en langs het gazon hangt wat je elke dag gebruikt.
-  spade(front, 1.12, 0.36);
+  spade(front, 1.12, 0.36).position.z = 0.022;
   hook(front, 1.12, 1.4, 0.055);
   const west = side(shed, 'lange schuur', start, 'west');
   rake(west, 1.24, 0.34).position.z = 0.022;
@@ -395,9 +394,7 @@ export function tinyShed(root: THREE.Object3D): void {
   tub.position.z = 0.02;
   hook(front, 0.62, 1.6, 0.07);
   const west = side(shed, 'kleine schuur', r, 'west');
-  const vine = ivy({ width: 1.3, height: 1.9, seed: 9, coverage: 0.7 });
-  vine.position.set(1.2, 0.02, 0.01);
-  west.add(flat(vine));
+  creeper(west, 1.2, 0.02, 0.01, { width: 1.1, height: 1.8, seed: 9, coverage: 0.6 });
   const east = side(shed, 'kleine schuur', r, 'oost');
   coil(east, 1.35, 1.55, 0.16, 0.011, surface('touw'), 5).position.z = 0.018;
   spade(east, 0.75, 0.42).position.z = 0.02;
@@ -409,10 +406,9 @@ function mossyEdge(parent: THREE.Object3D, from: number, to: number, y: number, 
   const random = randomFrom(seed);
   const parts = Array.from({ length: Math.round((to - from) * 9) }, () => {
     const size = between(random, 0.02, 0.075) * between(random, 0.6, 1);
-    return inMetres(new THREE.SphereGeometry(1, 9, 5, 0, Math.PI * 2, 0, TURN).scale(size * between(random, 1, 1.7), size * 0.5, size), 'flat', true).translate(between(random, from, to), y, z + between(random, -0.05, 0.03));
+    return inMetres(new THREE.SphereGeometry(1, 8, 3, 0, Math.PI * 2, 0, TURN).scale(size * between(random, 1, 1.7), size * 0.5, size), 'flat', true).translate(between(random, from, to), y, z + between(random, -0.05, 0.03));
   });
-  const moss = mergeGeometries(parts);
-  put(parent, moss, surface('mos', { relief: 0.5 }));
+  flat(put(parent, mergeGeometries(parts), moss()));
 }
 
 /** Een zinken teil die aan een oor aan de muur hangt, met de holle kant naar de muur. */
@@ -477,9 +473,7 @@ export function brickBarn(root: THREE.Object3D): void {
   flatRoof(barn, { ...r, minX: r.minX, maxX: r.maxX + 0.12, minZ: r.minZ - 0.1, maxZ: r.maxZ + 0.1 }, height - 0.06, paint(frame), 0.2);
   gutter(east, long + 0.1, long / 2, height + 0.05, 0.19);
   downpipe(east, long - 0.16, height, 0.05, 0.19);
-  const vine = ivy({ width: 1.9, height: 2.15, seed: 4, coverage: 0.85 });
-  vine.position.set(1, 0.02, 0.004);
-  east.add(vine);
+  creeper(east, 1, 0.02, 0.004, { width: 1.5, height: 2, seed: 4, coverage: 0.68 });
 
   // Aan de kant van de overkapping hangt een teil aan de muur.
   const north = side(barn, 'bijgebouw', r, 'noord');
@@ -538,9 +532,9 @@ export function carportRoof(root: THREE.Object3D): void {
   const [pitch, deep] = [0.146, 0.021];
   const waves = Math.round((maxX - minX + 0.24) / pitch);
   const [w, d] = [waves * pitch, maxZ - minZ + 0.2];
-  const steps = waves * (isRich() ? 10 : 6);
+  const steps = waves * (isRich() ? 8 : 6);
   const sheet = (y: number, up: boolean) => {
-    const shape = new THREE.PlaneGeometry(w, d, steps, isRich() ? 14 : 4).rotateX(up ? -TURN : TURN);
+    const shape = new THREE.PlaneGeometry(w, d, steps, isRich() ? 6 : 3).rotateX(up ? -TURN : TURN);
     const { position, uv } = shape.attributes;
     for (let i = 0; i < position!.count; i++) {
       const [x, z] = [position!.getX(i), position!.getZ(i)];
@@ -557,7 +551,8 @@ export function carportRoof(root: THREE.Object3D): void {
   };
   const roof = group(shelter, 'overkapping', middle + 0.05, height + 0.27, (minZ + maxZ) / 2 - 0.05);
   roof.rotation.x = -0.022;
-  put(roof, sheet(0.0045, true), concrete());
+  // De onderkant geeft de schaduw: die kijkt van de zon af.
+  flat(put(roof, sheet(0.0045, true), concrete()));
   put(roof, sheet(-0.0045, false), concrete());
   // De dikte van de plaat, die je aan de voorkant ziet.
   const lip: number[] = [];

@@ -35,9 +35,9 @@ export function spade(parent: THREE.Object3D, x: number, y: number, tall = 1.08)
   put(root, blade([[-0.09, 0.27], [-0.088, 0.05], [-0.06, 0.012], [0, 0], [0.06, 0.012], [0.088, 0.05], [0.09, 0.27], [0.02, 0.285], [-0.02, 0.285]]), steel(), 0, 0, 0.012);
   put(root, drum(0.017, 0.022, 0.16, 10), steel(), 0, 0.34, 0.028);
   shaft(root, 0.38, tall - 0.07);
-  // Een handvat in de vorm van een D.
-  const grip = new THREE.TorusGeometry(0.046, 0.011, 8, 16).scale(1.15, 0.9, 1);
-  put(root, toned(grip, 0.7), oldWood(), 0, tall - 0.035, 0.03);
+  // Een handvat in de vorm van een D: twee beugels met een stok ertussen.
+  put(root, toned(drum(0.0125, 0.0125, 0.115, 10).rotateZ(Math.PI / 2), 0.62), oldWood(), 0, tall - 0.012, 0.03);
+  for (const side of [-1, 1]) put(root, drum(0.0065, 0.008, 0.085, 8), steel(), side * 0.026, tall - 0.05, 0.03).rotation.z = side * -0.72;
   return root;
 }
 
@@ -99,7 +99,7 @@ export function coil(parent: THREE.Object3D, x: number, y: number, r: number, th
   const root = group(parent, 'opgerold touw', x, y);
   for (let i = 0; i < loops; i++) {
     const wide = r * (1 - 0.05 * i + 0.03 * Math.sin(i * 5));
-    const ring = new THREE.TorusGeometry(wide, thick, 8, isRich() ? 40 : 20).toNonIndexed();
+    const ring = new THREE.TorusGeometry(wide, thick, 6, isRich() ? 30 : 16).toNonIndexed();
     const uv = ring.attributes.uv!;
     for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * wide * 6.28, uv.getY(k) * thick * 6.28);
     // Touw hangt onderaan uit elkaar.
@@ -131,7 +131,7 @@ export function paintTin(parent: THREE.Object3D, x: number, y: number, z: number
 
 export function clayPot(parent: THREE.Object3D, x: number, y: number, z: number, size: number, tilt = 0): void {
   const outline = [[0, 0], [0.052, 0], [0.056, 0.004], [0.073, 0.095], [0.082, 0.096], [0.084, 0.126], [0.078, 0.13], [0.072, 0.124], [0.068, 0.09], [0.05, 0.012], [0, 0.012]].map(([r, h]) => new THREE.Vector2(r! * size, h! * size));
-  const pot = new THREE.LatheGeometry(outline, isRich() ? 20 : 10).toNonIndexed();
+  const pot = new THREE.LatheGeometry(outline, isRich() ? 16 : 9).toNonIndexed();
   const uv = pot.attributes.uv!;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.5 * size, uv.getY(i) * 0.3 * size);
   put(parent, pot, surface('terracotta'), x, y, z).rotation.z = tilt;

@@ -8,7 +8,7 @@ import { contactShadow } from './textures';
 import { buildSurroundings } from './yard/around';
 import { buildGround } from './yard/ground';
 import { buildHouse } from './yard/house';
-import { dye } from './yard/kit';
+import { dye, lighten, slice } from './yard/kit';
 import { SHED_LIGHT, brickBarn, carportRoof, startShed, tinyShed } from './yard/sheds';
 import { placeThings, placeWater, plantBorders } from './yard/things';
 
@@ -29,6 +29,8 @@ export function buildYard(): YardView {
   const { hinges, ...view } = buildYardParts();
   dye(view.root);
   bakeGarden(view.root, hinges);
+  slice(view.root);
+  lighten(view.root);
   return view;
 }
 

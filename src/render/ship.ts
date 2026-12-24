@@ -8,7 +8,7 @@ import { quality } from './quality';
  * de zeilen is het koper door de regen lichtgroen uitgeslagen.
  */
 const TONES = {
-  hull: [1.15, 1.02, 0.9], band: [2.9, 2.25, 1.35], deck: [1.5, 1.3, 1.05], wood: [1.45, 1.25, 1.0], sail: [2.5, 2.75, 2.2], shade: [2.1, 2.45, 2.0], rope: [0.95, 0.9, 0.8], dark: [0.4, 0.4, 0.4], gold: [3.3, 2.55, 1.4],
+  hull: [1.75, 1.45, 1.15], band: [3.9, 3.1, 1.95], seam: [0.75, 0.66, 0.55], deck: [2, 1.75, 1.4], wood: [1.9, 1.6, 1.25], sail: [3.5, 3.95, 3.35], shade: [2.7, 3.2, 2.75], rope: [1.15, 1.05, 0.9], dark: [0.45, 0.45, 0.45], gold: [4.4, 3.4, 1.9],
 } as const;
 type Tone = keyof typeof TONES;
 
@@ -46,7 +46,7 @@ function spar(from: THREE.Vector3, to: THREE.Vector3, r: number, tone: Tone, end
   return cast(shape, tone);
 }
 /** Staand want is dik genoeg om te gieten, en dun genoeg om doorheen te kijken. */
-const rope = (from: THREE.Vector3, to: THREE.Vector3, r = 0.0017) => spar(from, to, r, 'rope', r, 4);
+const rope = (from: THREE.Vector3, to: THREE.Vector3, r = 0.0017) => spar(from, to, r, 'rope', r, 3);
 /** Een touw dat doorhangt. */
 function slack(from: THREE.Vector3, to: THREE.Vector3, sag: number, r = 0.0015): THREE.BufferGeometry[] {
   const steps = 6;
@@ -115,7 +115,7 @@ function hull(): THREE.BufferGeometry[] {
   const fine = isRich();
   const downs: number[] = [];
   // Drie rijen punten per plank: de naad, en vlak erboven en eronder.
-  for (let i = 0; i <= STRAKES; i++) for (const off of fine ? [-0.09, 0, 0.09] : [0]) {
+  for (let i = 0; i <= STRAKES; i++) for (const off of fine ? [-0.055, 0, 0.055] : [0]) {
     const up = (i + off) / STRAKES;
     if (up >= 0 && up <= 1) downs.push(up);
   }
@@ -128,6 +128,8 @@ function hull(): THREE.BufferGeometry[] {
   const parts = twice.map((side) => sheet(0, 0, (up, along) => skin(lerp(LENGTH.from, LENGTH.to, along), up, side, relief(up)),
     (p) => {
       const up = (p.y - keelAt(p.z)) / (railAt(p.z) - keelAt(p.z));
+      // In de naden tussen de planken blijft het brons donker.
+      if (fine && up > 0.03 && up < 0.97 && Math.abs(up * STRAKES - Math.round(up * STRAKES)) < 0.05) return 'seam';
       return up > 0.65 && up < 0.83 ? 'band' : 'hull';
     }, side > 0 ? downs : [...downs].reverse(), Array.from({ length: columns + 1 }, (_, i) => i / columns)));
 

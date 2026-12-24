@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ivy, type IvyOptions } from '../climbers';
+import { markLoose } from '../loose';
 import { inMetres, slab, type Grain } from '../metric';
 import { quality } from '../quality';
 import { plain, surface } from '../surface';
@@ -40,6 +42,89 @@ export function dye(root: THREE.Object3D): void {
     object.geometry = toned(geometry.clone(), color);
     object.material = metalness > 0.25 ? plain('#ffffff', roughness > 0.4 ? 0.52 : 0.33, 0.85, { vertexColors: true, patches: 0.3 }) : plain('#ffffff', roughness > 0.7 ? 0.95 : roughness > 0.35 ? 0.55 : 0.22, 0, { vertexColors: true });
   });
+}
+
+const HEAVY = ['houtOud', 'hout', 'houtDonker', 'baksteenGeel', 'baksteenRood', 'tegel', 'schors', 'schorsGlad', 'berkenbast', 'struikgewas', 'trossen', 'canvas', 'kei', 'schaduw'];
+/** Op een telefoon geven alleen de grote dingen schaduw. Kozijnen, buizen en spijkers mis je niet. */
+export function lighten(root: THREE.Object3D): void {
+  if (!isRich()) root.traverse((part) => { if (part instanceof THREE.Mesh && !HEAVY.includes((part.material as THREE.Material).name)) part.castShadow = false; });
+}
+
+/** Zoveel driehoeken moet het blad van één soort hebben om op te splitsen, en zo ver moet het uit elkaar staan. */
+const SLICE = { apart: 4, triangles: { rich: 12000, plain: 3500 } };
+/**
+ * Samengevoegd blad staat door de hele tuin en wordt dan altijd helemaal getekend. Hier gaat het in drie stukken, zodat de
+ * planten achter je rug niets kosten.
+ */
+export function slice(root: THREE.Object3D): void {
+  const [place, at, color] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Color()];
+  const most = SLICE.triangles[isRich() ? 'rich' : 'plain'];
+  const all: THREE.InstancedMesh[] = [];
+  root.traverse((part) => { if (part instanceof THREE.InstancedMesh) all.push(part); });
+  for (const whole of all) {
+    const each = (whole.geometry.index ?? whole.geometry.attributes.position!).count / 3;
+    whole.computeBoundingSphere();
+    if (each * whole.count < most || whole.boundingSphere!.radius < SLICE.apart) continue;
+    const spots = Array.from({ length: whole.count }, (_, i) => {
+      whole.getMatrixAt(i, place);
+      at.setFromMatrixPosition(place);
+      return { i, x: at.x, z: at.z };
+    });
+    // Drie middelpunten die vanzelf naar de drukste plekken schuiven.
+    let centres = [0, 1, 2].map((k) => spots[Math.floor(((k + 0.5) / 3) * spots.length)]!).map(({ x, z }) => ({ x, z }));
+    const nearest = ({ x, z }: { x: number; z: number }) => centres.reduce((best, c, k) => (Math.hypot(c.x - x, c.z - z) < Math.hypot(centres[best]!.x - x, centres[best]!.z - z) ? k : best), 0);
+    for (let round = 0; round < 6; round++) {
+      const owners = spots.map(nearest);
+      centres = centres.map((old, k) => {
+        const own = spots.filter((_, n) => owners[n] === k);
+        return own.length ? { x: own.reduce((sum, { x }) => sum + x, 0) / own.length, z: own.reduce((sum, { z }) => sum + z, 0) / own.length } : old;
+      });
+    }
+    const owners = spots.map(nearest);
+    for (let k = 0; k < centres.length; k++) {
+      const own = spots.filter((_, n) => owners[n] === k);
+      if (!own.length) continue;
+      const part = new THREE.InstancedMesh(whole.geometry, whole.material, own.length);
+      Object.assign(part, { name: whole.name, castShadow: whole.castShadow, receiveShadow: whole.receiveShadow, customDepthMaterial: whole.customDepthMaterial, userData: whole.userData });
+      part.applyMatrix4(whole.matrixWorld);
+      own.forEach(({ i }, n) => {
+        whole.getMatrixAt(i, place);
+        part.setMatrixAt(n, place);
+        if (!whole.instanceColor) return;
+        whole.getColorAt(i, color);
+        part.setColorAt(n, color);
+      });
+      root.add(part);
+    }
+    whole.removeFromParent();
+  }
+}
+
+const unseen = new THREE.MeshBasicMaterial({ name: 'schaduw', colorWrite: false, depthWrite: false });
+/** Geeft alleen schaduw, in de vorm van een ruige bol. Dat is veel goedkoper dan een schaduw voor elk blaadje van een plant. */
+export function shade(parent: THREE.Object3D, x: number, y: number, z: number, w: number, h: number, d = w): void {
+  const ball = new THREE.IcosahedronGeometry(0.5, isRich() ? 3 : 1);
+  const { position } = ball.attributes;
+  const at = new THREE.Vector3();
+  for (let i = 0; i < position!.count; i++) {
+    at.fromBufferAttribute(position!, i);
+    at.multiplyScalar(0.92 + 0.14 * Math.sin(at.x * 23 + x * 7) * Math.sin(at.y * 19) * Math.sin(at.z * 27 + z * 5));
+    position!.setXYZ(i, at.x * w, at.y * h, at.z * d);
+  }
+  const mesh = markLoose(new THREE.Mesh(ball, unseen), 'leaves');
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  parent.add(mesh);
+}
+
+/** Klimop tegen een muur, waarvan het midden van de voet op `x`, `y` ligt. */
+export function creeper(wall: THREE.Object3D, x: number, y: number, z: number, options: IvyOptions): THREE.Group {
+  const vine = flat(ivy(options));
+  vine.position.set(x, y, z);
+  // Op een telefoon blijven de ranken weg: die zitten toch bijna helemaal onder het blad.
+  if (!isRich()) vine.children.filter((part) => !(part instanceof THREE.InstancedMesh)).forEach((stems) => stems.removeFromParent());
+  wall.add(vine);
+  return vine;
 }
 
 /** Een lege groep met een naam, om een voorwerp in zijn eigen maten te tekenen. */
@@ -175,6 +260,8 @@ export const darkWood = () => surface('houtDonker', { vertexColors: true });
 export const paint = (tint: THREE.ColorRepresentation) => surface('geverfdHout', { tint });
 export const CREAM = '#e4e0d4';
 export const GREEN = '#41594b';
+/** Mos in de zon is snel te fel naast oude steen. */
+export const moss = () => surface('mos', { relief: 0.5, tint: '#a3a68c' });
 export const iron = () => plain('#2b2c2d', 0.5, 0.75);
 export const nailHead = () => plain('#4a403a', 0.55, 0.6);
 export const zinc = () => surface('zink');

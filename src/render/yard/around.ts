@@ -1,14 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { yardLayout } from '../../maps/yardLayout';
-import { ivy } from '../climbers';
 import { fence } from '../fences';
 import { buildHedge } from '../hedge';
 import { markLoose } from '../loose';
 import { inMetres, slab } from '../metric';
 import { neighbourHouse, type NeighbourOptions } from '../neighbours';
 import { farTrees, type FarTree } from '../trees';
-import { CREAM, between, block, flat, group, isRich, put, randomFrom, redBrick, toned } from './kit';
+import { CREAM, between, block, creeper, flat, group, isRich, put, randomFrom, redBrick, toned } from './kit';
 
 const { bounds, outbuilding, house } = yardLayout;
 const FENCE = { height: 1.8, tint: '#c2ae95' };
@@ -21,17 +20,18 @@ export function buildSurroundings(root: THREE.Group): void {
   const left = fence({ length: outbuilding.minZ - bounds.minZ, height: FENCE.height, tint: FENCE.tint, seed: 7 });
   left.position.set(bounds.minX, 0, outbuilding.minZ);
   left.rotation.y = Math.PI / 2;
-  root.add(back, left);
-  for (const [x, width, height, seed, coverage] of [[-7.1, 1.3, 1.5, 14, 0.7], [1.4, 1.7, 1.7, 15, 0.8]] as const) {
-    const vine = ivy({ width, height, seed, coverage });
-    vine.position.set(x, 0.02, bounds.minZ - 0.01);
-    root.add(flat(vine));
+  // Hun schaduw valt aan de kant van de buren.
+  root.add(flat(back), flat(left));
+  for (const [x, width, height, seed, coverage] of [[-7.1, 1.1, 1.4, 14, 0.6], [1.4, 1.6, 1.65, 15, 0.7]] as const) {
+    creeper(root, x, 0.02, bounds.minZ - 0.01, { width, height, seed, coverage });
   }
 
   // --- De wilde heg, met daarachter een oude tuinmuur ---
   const hedge = buildHedge(outbuilding.maxX, bounds.maxX, bounds.maxZ);
   // Blaadjes en bloemen, ook die op de grond liggen. De kern van de heg staat buiten de tuin.
   hedge.traverse((object) => object instanceof THREE.InstancedMesh && markLoose(object, 'leaves'));
+  // De kern van de heg geeft genoeg schaduw.
+  hedge.children.forEach((part) => part instanceof THREE.InstancedMesh && flat(part));
   root.add(hedge);
   gardenWall(root, outbuilding.maxX - 0.2, house.front, bounds.maxZ + 1.35, 2.05);
 
@@ -45,7 +45,8 @@ export function buildSurroundings(root: THREE.Group): void {
     [-5.5, 22, Math.PI + 0.05, { width: 10, depth: 7, eaves: 5.1, rise: 2.7, seed: 8 }],
     [6, 25, Math.PI - 0.08, { width: 9, depth: 7, eaves: 5.1, rise: 2.6, brick: 'baksteenGeel', seed: 11 }],
   ];
-  for (const [x, z, turn, options] of houses) {
+  // Op een telefoon alleen de huizen waar je het vaakst naar kijkt.
+  for (const [x, z, turn, options] of isRich() ? houses : houses.slice(0, 4)) {
     const neighbour = flat(neighbourHouse({ trim: CREAM, ...options, upstairsOnly: true }));
     neighbour.position.set(x, 0, z);
     neighbour.rotation.y = turn;
@@ -63,7 +64,7 @@ export function buildSurroundings(root: THREE.Group): void {
     { kind: 'linde', x: -2, z: -30, size: 2.2 }, { kind: 'esdoorn', x: -16, z: -29, size: 2.2 }, { kind: 'linde', x: 12, z: -30, size: 2.3 }, { kind: 'esdoorn', x: 27, z: -26, size: 2.3 }, { kind: 'linde', x: -33, z: 0, size: 2.2 },
     { kind: 'esdoorn', x: -31, z: 16, size: 2.2 }, { kind: 'linde', x: -17, z: 27, size: 2.1 }, { kind: 'esdoorn', x: 0.5, z: 33, size: 2.3 }, { kind: 'linde', x: 14, z: 32, size: 2.2 }, { kind: 'esdoorn', x: 21, z: 22, size: 2 },
   ];
-  root.add(farTrees(near, 260, false), farTrees(far, 110, false));
+  root.add(farTrees(near, 260, false), farTrees(isRich() ? far : far.slice(0, 13), 110, false));
 }
 
 /** Een tuinmuur van oude steen met een ezelsrug van stenen op hun kant, half onder de klimop. */
@@ -77,11 +78,8 @@ function gardenWall(root: THREE.Group, from: number, to: number, z: number, heig
     const cap = isRich() ? slab(0.056, 0.105, 0.27, 'flat', 0.012) : new THREE.BoxGeometry(0.056, 0.105, 0.27);
     return toned(inMetres(cap, 'flat', true), between(random, 0.55, 0.9)).translate(from + ((i + 0.5) * long) / count, height + 0.05 + between(random, -0.003, 0.003), z + 0.11);
   });
-  put(wall, mergeGeometries(caps), redBrick());
-  for (const [x, width, seed] of [[-3.4, 2.4, 21], [5.2, 2.6, 23]] as const) {
-    const vine = ivy({ width, height: 0.9, seed, coverage: 0.85, hanging: true });
-    vine.position.set(x, height - 0.82, z);
-    vine.rotation.y = Math.PI;
-    wall.add(flat(vine));
+  flat(put(wall, mergeGeometries(caps), redBrick())).userData.apart = true;
+  for (const [x, width, seed] of [[-3.4, 1.9, 21], [5.2, 2, 23]] as const) {
+    creeper(wall, x, height - 0.82, z, { width, height: 0.9, seed, coverage: 0.7, hanging: true }).rotation.y = Math.PI;
   }
 }

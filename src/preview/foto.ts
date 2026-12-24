@@ -287,7 +287,7 @@ export const SHOTS: Record<string, Shot> = {
   'schuurtjes-overkapping': { map: yard, from: [-4.4, 0.75, -4.1], to: [-8.6, 0.8, -0.6], animals: crowd([[-6.9, -2.4, 0.6], [-7.4, -0.6, 2.4]]) },
   'schuurtjes-lang': { map: yard, from: [0.4, 0.75, -4.6], to: [4.2, 0.9, -1.4], animals: crowd([[1.8, -3.4, 0.6]]) },
   'schuurtjes-hoek': { map: yard, from: [5.2, 1.4, 3.9], to: [-3, 1, 4.9], animals: crowd([[2.2, 5.4, 0.6], [2.7, 3.6, 2.4]]) },
-  'schuurtjes-gangetje': { map: yard, from: [8.55, 0.55, 1.6], to: [8.6, 0.7, -5], animals: crowd([[8.6, -1.2, 0.4]]) },
+  'schuurtjes-gangetje': { map: yard, from: [8.5, 0.5, 0.05], to: [8.62, 0.62, -5], animals: crowd([[8.6, -1.2, 0.4]]) },
   'schuurtjes-ton': { map: yard, from: [8.3, 1.62, 6.3], to: [-4, 0.9, 1.4], animals: [] },
   'valk-patio': { map: falcon, follow: { pitch: 0.15, side: 1 }, animals: [animal('rooster', 0.6, 2.3, 0.05), ...crowd([[0.2, 0.7, 0.6], [1.3, 0.2, 1.4], [0.6, -1.6, 2.6]])] },
   'valk-gazon': { map: falcon, from: [1.6, 0.8, 4.2], to: [-5.2, 0.7, 5.8], animals: crowd([[-1, 5, 0.6], [-2.6, 4.2, 2.4], [-0.2, 5.9, 1.2]]) },

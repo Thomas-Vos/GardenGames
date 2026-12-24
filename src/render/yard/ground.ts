@@ -10,7 +10,7 @@ import { inMetres, slab } from '../metric';
 import { plants } from '../plants';
 import { plain, surface } from '../surface';
 import type { SurfaceName } from '../surfaces';
-import { concrete, between, flat, group, isRich, put, randomFrom, some, toned } from './kit';
+import { concrete, between, flat, group, isRich, moss, put, randomFrom, some, toned } from './kit';
 
 const { terrain } = yard;
 const layout = yardLayout;
@@ -60,7 +60,7 @@ interface Ribbon {
 
 /** Een strook losse grond die de heuvels volgt. Geeft ook terug waar er geen gras meer groeit. */
 function ribbon(parent: THREE.Object3D, name: string, { points, half, look, lift, grain = 1, tone, within }: Ribbon): Area[] {
-  const [columns, spill] = [10, 0.06];
+  const [columns, spill] = [isRich() ? 10 : 6, 0.06];
   const [positions, uvs, insides, colors, index]: [number[], number[], number[], number[], number[]] = [[], [], [], [], []];
   const areas: Area[] = [];
   const color = new THREE.Color();
@@ -120,7 +120,10 @@ export function pathLine(): Point[] {
   const { points } = layout.path;
   const [first] = points;
   const curve = new THREE.CatmullRomCurve3([[first[0], layout.smallShed.maxZ - 0.02] as const, ...points].map(([x, z]) => new THREE.Vector3(x, 0, z)));
-  return curve.getSpacedPoints(110).filter(({ x }) => x < layout.terrace.minX + 0.3).map(({ x, z }) => ({ x, z }));
+  let line = curve.getSpacedPoints(110);
+  // Een paar punten in de map maken een scherpe bocht. Steeds het gemiddelde van de buren nemen maakt die rond.
+  for (let round = 0; round < 45; round++) line = line.map((p, i) => (line[i - 1] && line[i + 1] ? p.clone().add(line[i - 1]!).add(line[i + 1]!).divideScalar(3) : p));
+  return line.filter(({ x }) => x < layout.terrace.minX + 0.3).map(({ x, z }) => ({ x, z }));
 }
 
 /** Plekken waar aarde ligt in plaats van gras: van, tot, halve breedte en hoe ongelijk die is. */
@@ -158,11 +161,11 @@ export function buildGround(root: THREE.Group): void {
   const reach = (along: number, side: number) => layout.path.width / 2 + 0.055 * waves(along * 1.4, side * 3 + 1) + 0.02 * Math.sin(along * 23 + side);
   const gravel = new THREE.Color();
   const path = ribbon(root, 'pad', {
-    points: line, half: reach, look: 'grind', lift: 0.013, grain: 1.7,
+    points: line, half: reach, look: 'grind', lift: 0.013, grain: 2.3,
     tone: (inside, x, z) => {
       // In het midden is het platgelopen en stoffig, langs de rand ligt het los en is het donkerder.
       const light = 1.05 + 0.42 * THREE.MathUtils.smoothstep(inside, 0.02, 0.3) + 0.08 * waves(x * 2.7 - z * 1.7, 2);
-      return gravel.setRGB(light * 1.04, light, light * 0.9);
+      return gravel.setRGB(light, light * 1.01, light * 0.86);
     },
     within: { ...bounds, maxX: terrace.minX - 0.05 },
   });
@@ -205,7 +208,7 @@ export function buildGround(root: THREE.Group): void {
       { area: areaOf({ minX: -9, maxX: -6.2, minZ: -7, maxZ: -4.4 }), soft: 1.2, height: 0.062, dryness: 0.25 },
       { area: areaOf({ minX: -2.2, maxX: 3, minZ: -7, maxZ: -5.9 }), soft: 0.9, height: 0.05 },
     ],
-    flora: { trees: layout.trees, leaves: 0.55, clover: 0.1, daisies: 0.06 },
+    flora: { trees: layout.trees, leaves: 0.55, clover: 0.06, daisies: 0.035 },
     seed: 23,
   }));
 
@@ -213,10 +216,10 @@ export function buildGround(root: THREE.Group): void {
   function strew(parent: THREE.Object3D, along: readonly Point[], wide: (along: number, side: -1 | 1) => number): void {
     const place = new THREE.Object3D();
     const color = new THREE.Color();
-    const pebble = toned(new THREE.OctahedronGeometry(1, isRich() ? 1 : 0), 1);
+    const pebble = toned(new THREE.OctahedronGeometry(1, 0), 1);
     pebble.computeVertexNormals();
     pebble.setAttribute('normal', pebble.attributes.position!.clone());
-    const stones = new THREE.InstancedMesh(pebble, plain('#ffffff', 0.75, 0, { patches: 0.05 }), some(1100));
+    const stones = new THREE.InstancedMesh(pebble, plain('#ffffff', 0.75, 0, { patches: 0.05 }), some(700));
     for (let i = 0; i < stones.count; i++) {
       const at = Math.floor(random() * (along.length - 1));
       const [p, q] = [along[at]!, along[at + 1]!];
@@ -267,23 +270,23 @@ export function buildGround(root: THREE.Group): void {
     const tufts: Spot[] = [];
     const tuft = (x: number, z: number, size: number) => tufts.push({ at: new THREE.Vector3(x, terrain(x, z) + 0.004, z), spin: random() * 6.3, size, tint: new THREE.Color().setScalar(between(random, 0.75, 1.1)) });
     const edge = (count: number, x0: number, x1: number, z0: number, z1: number, size: number) => { for (let i = 0; i < some(count); i++) tuft(between(random, x0, x1), between(random, z0, z1), size * between(random, 0.6, 1.3)); };
-    edge(16, 3.3, 8.1, -0.385, -0.36, 0.3);
-    edge(20, 8.93, 8.96, -0.3, 6.9, 0.3);
-    edge(22, -3.1, 8.9, 6.9, 6.98, 0.42);
-    edge(18, dark.minX + 0.01, dark.minX + 0.03, 3.3, 6.9, 0.4);
-    edge(20, dark.minX, 3.55, dark.minZ + 0.01, dark.minZ + 0.03, 0.34);
-    edge(18, terrace.minX + 0.01, terrace.minX + 0.03, -0.3, 3.1, 0.34);
-    edge(16, bounds.minX + 0.05, bounds.minX + 0.14, -5.8, 0.2, 0.7);
-    edge(26, -2, 4.4, bounds.minZ + 0.04, bounds.minZ + 0.16, 0.8);
-    edge(12, 5.9, 8.8, bounds.minZ + 0.04, bounds.minZ + 0.2, 0.8);
-    edge(14, start.minX - 0.12, start.minX - 0.03, start.minZ, -0.5, 0.6);
-    edge(12, outbuilding.maxX + 0.03, outbuilding.maxX + 0.1, 2.3, 6.8, 0.6);
-    for (let i = 0; i < some(26); i++) {
+    edge(9, 3.3, 8.1, -0.385, -0.36, 0.3);
+    edge(11, 8.93, 8.96, -0.3, 6.9, 0.3);
+    edge(13, -3.1, 8.9, 6.9, 6.98, 0.42);
+    edge(9, dark.minX + 0.01, dark.minX + 0.03, 3.3, 6.9, 0.4);
+    edge(9, dark.minX, 3.55, dark.minZ + 0.01, dark.minZ + 0.03, 0.34);
+    edge(9, terrace.minX + 0.01, terrace.minX + 0.03, -0.3, 3.1, 0.34);
+    edge(10, bounds.minX + 0.05, bounds.minX + 0.14, -5.8, 0.2, 0.7);
+    edge(13, -2, 4.4, bounds.minZ + 0.04, bounds.minZ + 0.16, 0.8);
+    edge(7, 5.9, 8.8, bounds.minZ + 0.04, bounds.minZ + 0.2, 0.8);
+    edge(8, start.minX - 0.12, start.minX - 0.03, start.minZ, -0.5, 0.6);
+    edge(7, outbuilding.maxX + 0.03, outbuilding.maxX + 0.1, 2.3, 6.8, 0.6);
+    for (let i = 0; i < some(18); i++) {
       // In een kruispunt van voegen.
       const [column, row] = [1 + Math.floor(random() * 8), 1 + Math.floor(random() * 11)];
       tuft(terrace.minX + column * 0.6, terrace.minZ + (row * (terrace.maxZ - terrace.minZ)) / 12, between(random, 0.12, 0.26));
     }
-    parent.add(plants('grasrand', tufts));
+    parent.add(flat(plants('grasrand', tufts)));
   }
 }
 
@@ -317,7 +320,10 @@ function paving(parent: THREE.Object3D, { area, w, d, color, seed, gap, missing 
         .translate(x + between(random, -1, 1) * 0.0015, 0.017 - thick / 2 + between(random, -1, 1) * 0.0022, z + between(random, -1, 1) * 0.0015));
     }
   }
-  flat(put(parent, mergeGeometries(tiles), concrete())).name = 'tegels';
+  const floor = flat(put(parent, mergeGeometries(tiles), concrete()));
+  floor.name = 'tegels';
+  // Op zichzelf, want vanaf het gras kijk je er vaak met je rug naartoe.
+  floor.userData.apart = tiles.length > 80;
 }
 
 /** Een tegel die onder een stoelpoot gebroken is: twee stukken met een kiertje ertussen. */
@@ -404,12 +410,12 @@ function paveTerrace(root: THREE.Group): void {
       }
     }
   };
-  grow(terrace, 0.6, 0.6, 420);
-  grow(dark, 0.4, 0.38, 520, pond);
+  grow(terrace, 0.6, 0.6, 320);
+  grow(dark, 0.4, 0.38, 420, pond);
   if (!cushions.length) return;
-  const moss = new THREE.InstancedMesh(cushion, surface('mos', { relief: 0.5 }), cushions.length);
-  cushions.forEach((matrix, i) => moss.setMatrixAt(i, matrix));
-  moss.receiveShadow = true;
-  moss.name = 'mos';
-  root.add(moss);
+  const mounds = new THREE.InstancedMesh(cushion, moss(), cushions.length);
+  cushions.forEach((matrix, i) => mounds.setMatrixAt(i, matrix));
+  mounds.receiveShadow = true;
+  mounds.name = 'mos';
+  root.add(mounds);
 }

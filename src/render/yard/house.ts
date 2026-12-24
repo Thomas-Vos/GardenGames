@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 import { yardLayout } from '../../maps/yardLayout';
-import { ivy } from '../climbers';
 import { wallLamp } from '../lamps';
 import { drum, inMetres, slab } from '../metric';
 import { buildWindow, type WindowOptions } from '../panes';
 import { plain, surface } from '../surface';
-import { CREAM, GREEN, around, block, bluestone, flat, group, iron, isRich, oldWood, paint, put, timber, toned, yellowBrick, zinc, type Hole } from './kit';
+import { CREAM, GREEN, around, block, bluestone, creeper, flat, group, iron, isRich, oldWood, paint, put, timber, toned, yellowBrick, zinc, type Hole } from './kit';
 import { downpipe, gutter, soldiers } from './sheds';
 import { coil } from './tools';
 
@@ -85,10 +84,8 @@ export function buildHouse(root: THREE.Object3D): void {
   coil(face, along(1.72), 1.32, 0.16, 0.0085, plain('#3f5b39', 0.5), 6);
 
   // --- Klimop in de schaduw ---
-  for (const [z, width, height, seed, coverage] of [[4.62, 0.72, 2.3, 6, 0.7], [7.75, 1.9, 2.9, 11, 0.85]] as const) {
-    const vine = ivy({ width, height, seed, coverage });
-    vine.position.set(along(z), 0.02, 0.012);
-    face.add(flat(vine));
+  for (const [z, width, height, seed, coverage] of [[4.62, 0.72, 2.2, 6, 0.6], [7.75, 1.5, 2.7, 11, 0.66]] as const) {
+    creeper(face, along(z), 0.02, 0.012, { width, height, seed, coverage });
   }
 
   buildRoof(face, long, eaves, ridge, depth);
@@ -130,11 +127,12 @@ function pantile(x: number): number {
 }
 const PAN = { wide: 0.22, tall: 0.33, wave: 0.042, step: 0.024 };
 
-/** Het dakvlak aan de tuinkant met echte golven, want je kijkt er schuin langs omhoog. */
-function tiledSlope(long: number, slope: number): THREE.BufferGeometry {
-  const spots = isRich() ? [0, 0.4, 0.64, 0.83, 0.95] : [0, 0.42, 0.83];
+/** Een stuk van het dakvlak aan de tuinkant met echte golven, want je kijkt er schuin langs omhoog. Op een telefoon is het vlak. */
+function tiledSlope(from: number, long: number, slope: number): THREE.BufferGeometry {
+  if (!isRich()) return inMetres(new THREE.PlaneGeometry(long, slope).rotateX(-Math.PI / 2).translate(from + long / 2, PAN.wave, -slope / 2), 'flat');
+  const spots = [0, 0.42, 0.72, 0.9];
   const columns = Math.ceil(long / PAN.wide);
-  const across = Array.from({ length: columns }, (_, i) => spots.map((x) => (i + x) * PAN.wide)).flat().concat(columns * PAN.wide);
+  const across = Array.from({ length: columns }, (_, i) => spots.map((x) => from + (i + x) * PAN.wide)).flat().concat(from + columns * PAN.wide);
   const rows = Math.ceil(slope / PAN.tall);
   const [positions, uvs, index]: [number[], number[], number[]] = [[], [], []];
   for (let row = 0; row < rows; row++) {
@@ -175,7 +173,9 @@ function buildRoof(face: THREE.Object3D, long: number, eaves: number, ridge: num
   /** Een vlak dat op het dak ligt: x langs de goot, -z langs het dak omhoog vanaf de goot, y eruit. */
   const plane = group(roof, 'dak', 0, ridge - (half + OVERHANG) * Math.tan(pitch) + 0.05, OVERHANG);
   plane.rotation.x = pitch;
-  flat(put(plane, tiledSlope(long + 0.5, slope), tiles, -0.25, 0.012, 0));
+  // In drie stukken, want van dichtbij zie je er hooguit één.
+  const part = Math.ceil((long + 0.5) / 3 / PAN.wide) * PAN.wide;
+  for (let i = 0; i < 3; i++) flat(put(plane, tiledSlope(i * part, Math.min(part, long + 0.5 - i * part), slope), tiles, -0.25, 0.012, 0)).userData.apart = true;
   // Het dakbeschot, en de achterkant van het huis die niemand ziet.
   put(plane, timber(long + 0.46, 0.05, slope, 'long'), oldWood(), long / 2, -0.03, -slope / 2 + 0.01);
   const gable = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(0, eaves), new THREE.Vector2(-depth, eaves), new THREE.Vector2(-half, ridge)]), { depth: long, bevelEnabled: false }).rotateY(-Math.PI / 2);

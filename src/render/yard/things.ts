@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Thing } from '../../maps/thing';
 import { yard } from '../../maps/yard';
 import { yardLayout } from '../../maps/yardLayout';
 import { groundPlants, yardThings } from '../../maps/yardThings';
 import { shrub, type ShrubKind } from '../bushes';
-import type { Spot } from '../foliage';
+import { clumpMaterial, type Spot } from '../foliage';
 import { hedgeBlock } from '../hedge';
 import { markLoose } from '../loose';
 import { drum, inMetres, slab } from '../metric';
@@ -14,7 +14,7 @@ import { brigStatue } from '../ship';
 import { plain, surface } from '../surface';
 import { tree, type TreeKind } from '../trees';
 import { birdWater, pond, type Pond } from '../water';
-import { between, block, bluestone, darkWood, flat, group, heads, iron, isRich, nailHead, oldWood, put, randomFrom, some, timber, toned, wood, yellowBrick } from './kit';
+import { between, block, bluestone, darkWood, flat, group, heads, iron, isRich, moss, nailHead, oldWood, put, randomFrom, shade, some, timber, toned, wood, yellowBrick } from './kit';
 import { clayPot } from './tools';
 
 /**
@@ -25,7 +25,13 @@ type Draw = (root: THREE.Group, thing: Thing, index: number) => void;
 
 const { layout, terrain } = { layout: yardLayout, terrain: yard.terrain };
 const TURN = Math.PI / 2;
-const stone = () => surface('natuursteen', { vertexColors: true });
+const stone = () => surface('natuursteen', { vertexColors: true, relief: 0.6 });
+/** Oude steen met fijnere putjes en korstmos dan op een groot beeld. */
+function hewn(shape: THREE.BufferGeometry, tone: Parameters<typeof toned>[1]): THREE.BufferGeometry {
+  const { uv } = shape.attributes;
+  for (let i = 0; i < uv!.count; i++) uv!.setXY(i, uv!.getX(i) * 1.7, uv!.getY(i) * 1.7);
+  return toned(shape, tone);
+}
 const teak = () => oldWood();
 
 /** Een gebogen lat: een stuk van een ring, met de nerf in de lengte. */
@@ -82,26 +88,30 @@ let planted = 0;
 const trunk: Draw = (root, { size = 1 }) => {
   const own = tree({ ...TREES[planted++ % TREES.length]!, size, fruit: 30 });
   root.scale.setScalar(1);
+  // De linde strooit zonnevlekken over het pad, daarvoor is de helft van zijn blad genoeg. Bij de andere twee geven de takken
+  // binnen in de kruin de schaduw. Die zijn elk één plaatje.
+  const isFirst = planted === 1;
+  own.children.filter((part) => part instanceof THREE.InstancedMesh).forEach((part, i) => { part.castShadow = isFirst ? part.castShadow && i !== 1 : part.material === clumpMaterial(); });
   root.add(own);
 };
 
 const SHRUBS: readonly { kind: ShrubKind; bloom?: string; high?: number }[] = [
-  { kind: 'hortensia', bloom: '#8f8fc4', high: 1.62 }, { kind: 'struik', high: 1.7 }, { kind: 'buxus', high: 1.5 }, { kind: 'laurier', bloom: '#f4f0e6', high: 1.7 },
-  { kind: 'hortensia', bloom: '#c98a9c', high: 1.6 }, { kind: 'struik', high: 1.66 }, { kind: 'roos', bloom: '#c47a88', high: 1.7 }, { kind: 'hortensia', bloom: '#a894c6', high: 1.65 },
+  { kind: 'hortensia', bloom: '#8f8fc4', high: 1.62 }, { kind: 'struik', high: 1.7 }, { kind: 'struik', bloom: '#e9e2d2', high: 1.5 }, { kind: 'laurier', bloom: '#f4f0e6', high: 1.7 },
+  { kind: 'struik', bloom: '#c98a9c', high: 1.6 }, { kind: 'struik', high: 1.66 }, { kind: 'roos', bloom: '#c47a88', high: 1.7 }, { kind: 'hortensia', bloom: '#a894c6', high: 1.65 },
 ];
 const bush: Draw = (root, { parts }, index) => {
   const { kind, bloom, high = 1.6 } = SHRUBS[index % SHRUBS.length]!;
   const [{ h }] = parts as unknown as [{ h: number }];
   const green = shrub({ kind, radius: h / 2, height: (h / 2) * high, seed: index + 3, ...(bloom && { bloom }) });
-  // De bloemen zitten bovenop het blad, dat zelf al schaduw geeft.
-  green.children.slice(3).forEach(flat);
+  // De kern onder het blad geeft de schaduw.
+  green.children.forEach((part) => part instanceof THREE.InstancedMesh && flat(part));
   root.add(green);
 };
 
 const hedge: Draw = (root) => {
   const { width, height, depth, hole } = layout.hedge;
   const green = hedgeBlock({ width, height, depth, hole, seed: 3 });
-  green.children.forEach((part) => part instanceof THREE.InstancedMesh && markLoose(part, 'leaves'));
+  green.children.forEach((part) => part instanceof THREE.InstancedMesh && markLoose(flat(part), 'leaves'));
   root.add(green);
 };
 
@@ -218,17 +228,24 @@ const lowWall: Draw = (root) => {
   put(root, toned(block(-0.118, 0.118, 0, 0.32, -1.3, 1.3), 0.94), yellowBrick());
   for (let i = 0; i < 5; i++) put(root, slab(0.3, 0.05, 0.512, 'flat', 0.007), bluestone(), between(random, -0.003, 0.003), 0.345, (i - 2) * 0.52).rotation.y = between(random, -0.006, 0.006);
   for (let i = 0; i < 4; i++) flat(put(root, slab(0.296, 0.03, 0.01, 'flat', 0.001), plain('#8d8778', 1), 0, 0.35, (i - 1.5) * 0.52));
-  mossOn(root, some(26), -0.15, 0.15, 0.369, -1.28, 1.28, random);
+  mossOn(root, some(16), -0.14, 0.14, 0.369, -1.28, 1.28, random);
 };
 
-/** Wat plukken mos op een vlak. Ze zijn hooguit twee centimeter hoog. */
+/** Mos op een vlak: plukken van kleine bolletjes langs de randen, hooguit een centimeter hoog. */
 function mossOn(root: THREE.Object3D, count: number, x0: number, x1: number, y: number, z0: number, z1: number, random: () => number): void {
   const tufts = Array.from({ length: count }, () => {
-    const size = between(random, 0.008, 0.03);
-    const x = random() < 0.5 ? (random() < 0.5 ? x0 : x1) * between(random, 0.86, 0.99) : between(random, x0, x1);
-    return inMetres(new THREE.SphereGeometry(1, 8, 4, 0, Math.PI * 2, 0, TURN).scale(size * between(random, 0.8, 1.6), between(random, 0.004, 0.011), size), 'flat', true).rotateY(random() * 6).translate(x, y - 0.0015, between(random, z0, z1));
+    const alongZ = random() < (z1 - z0) / (z1 - z0 + x1 - x0);
+    const near = (from: number, to: number) => (random() < 0.5 ? from : to);
+    const [x, z] = alongZ ? [near(x0, x1), between(random, z0, z1)] : [between(random, x0, x1), near(z0, z1)];
+    return Array.from({ length: 5 + Math.floor(random() * 9) }, (_, i) => {
+      const [turn, away] = [i * 2.4, 0.0075 * Math.sqrt(i) * between(random, 0.7, 1.4)];
+      const size = between(random, 0.005, 0.0125);
+      const [px, pz] = [x + Math.sin(turn) * away * (alongZ ? 1 : 2.4), z + Math.cos(turn) * away * (alongZ ? 2.4 : 1)];
+      return inMetres(new THREE.SphereGeometry(1, 7, 3, 0, Math.PI * 2, 0, TURN).scale(size, between(random, 0.35, 0.75) * size, size), 'flat', true)
+        .translate(THREE.MathUtils.clamp(px, x0, x1), y - 0.001, THREE.MathUtils.clamp(pz, z0, z1));
+    });
   });
-  flat(put(root, mergeGeometries(tufts), surface('mos', { relief: 0.5 })));
+  flat(put(root, mergeGeometries(tufts.flat()), moss()));
 }
 
 const doorstep: Draw = (root) => {
@@ -262,9 +279,10 @@ const planter: Draw = (root, { parts }, index) => {
   soil.computeVertexNormals();
   flat(put(root, inMetres(soil), surface('aarde'), 0, 0.352, 0));
   const kinds: readonly PlantKind[] = index % 2 ? ['lavendel', 'geranium', 'lavendel', 'tijm'] : ['geranium', 'lavendel', 'geranium', 'tijm'];
-  kinds.forEach((kind, k) => root.add(plants(kind, Array.from({ length: kind === 'tijm' ? 5 : 3 }, (_, i): Spot => ({
-    at: new THREE.Vector3(kind === 'tijm' ? -w / 2 + 0.07 : between(random, -0.09, 0.07), 0.35, ((i * 4 + k + 0.5) / 12 - 0.5) * (d - 0.24)), spin: random() * 6.3, size: between(random, 0.62, 0.85),
-  })))));
+  shade(root, 0, 0.46, 0, w, 0.36, d);
+  kinds.forEach((kind, k) => root.add(flat(plants(kind, Array.from({ length: kind === 'tijm' ? 5 : 3 }, (_, i): Spot => ({
+    at: new THREE.Vector3(kind === 'tijm' ? -w / 2 + 0.12 : between(random, -0.06, 0.06), 0.35, ((i * 4 + k + 0.5) / 12 - 0.5) * (d - 0.36)), spin: random() * 6.3, size: kind === 'tijm' ? 0.5 : between(random, 0.62, 0.85),
+  }))))));
 };
 
 /** Een eiken ton van losse duigen met ijzeren banden en een houten deksel. */
@@ -512,21 +530,27 @@ const pot: Draw = (root, _, index) => {
   const soil = new THREE.CircleGeometry(0.258, 28).rotateX(-TURN);
   put(root, inMetres(soil), surface('aarde'), 0, 0.342, 0);
   const kinds = (['geranium', 'lavendel', 'rozen'] as const)[index % 3]!;
-  const count = kinds === 'rozen' ? 3 : 5;
-  root.add(plants(kinds, Array.from({ length: count }, (_, i): Spot => {
+  const count = kinds === 'rozen' ? 2 : kinds === 'geranium' ? 4 : 5;
+  shade(root, 0, 0.5, 0, 0.6, 0.5);
+  root.add(flat(plants(kinds, Array.from({ length: count }, (_, i): Spot => {
     const [turn, off] = [i * 2.4 + random(), i ? 0.13 : 0];
     return { at: new THREE.Vector3(Math.sin(turn) * off, 0.335, Math.cos(turn) * off), grow: new THREE.Vector3(Math.sin(turn) * off * 2, 1, Math.cos(turn) * off * 2).normalize(), size: between(random, 0.8, 1.05) };
-  })));
-  root.add(plants('tijm', Array.from({ length: 5 }, (_, i): Spot => ({ at: new THREE.Vector3(Math.sin(i * 1.3) * 0.21, 0.34, Math.cos(i * 1.3) * 0.21), spin: i, size: 0.62 }))));
+  }))));
+  root.add(flat(plants('tijm', Array.from({ length: 5 }, (_, i): Spot => ({ at: new THREE.Vector3(Math.sin(i * 1.3) * 0.21, 0.34, Math.cos(i * 1.3) * 0.21), spin: i, size: 0.62 })))));
 };
 
+/** Een gedraaide zuil met een schaal erop, zoals ze uit een mal komen: strakke randen en een gladde schacht. */
 const birdBath: Draw = (root) => {
-  const outline = [[0, 0], [0.186, 0], [0.19, 0.012], [0.19, 0.045], [0.18, 0.056], [0.15, 0.066], [0.142, 0.078], [0.13, 0.1], [0.098, 0.118], [0.09, 0.14], [0.082, 0.22], [0.092, 0.3], [0.106, 0.34], [0.108, 0.36], [0.094, 0.385], [0.078, 0.43], [0.079, 0.47], [0.1, 0.5], [0.124, 0.516], [0.15, 0.528], [0.23, 0.56], [0.29, 0.6], [0.318, 0.636], [0.32, 0.65], [0.29, 0.65], [0, 0.63]].map(([r, y]) => new THREE.Vector2(r, y));
-  const body = new THREE.LatheGeometry(outline, isRich() ? 48 : 20).toNonIndexed();
+  const outline = [[0, 0], [0.19, 0], [0.19, 0.05], [0.178, 0.06], [0.16, 0.064], [0.158, 0.082], [0.146, 0.098], [0.116, 0.108], [0.106, 0.112], [0.104, 0.124], [0.092, 0.132], [0.089, 0.2], [0.083, 0.32], [0.078, 0.44], [0.079, 0.452], [0.096, 0.456], [0.103, 0.468], [0.096, 0.48], [0.088, 0.484], [0.1, 0.505], [0.15, 0.528], [0.23, 0.56], [0.285, 0.596], [0.306, 0.61], [0.32, 0.618], [0.325, 0.634], [0.32, 0.648], [0.29, 0.65], [0, 0.63]].map(([r, y]) => new THREE.Vector2(r, y));
+  const body = toCreasedNormals(new THREE.LatheGeometry(outline, isRich() ? 48 : 20), 0.6);
   const { position, uv } = body.attributes;
-  for (let i = 0; i < position!.count; i++) uv!.setXY(i, uv!.getX(i) * 1.1, position!.getY(i) + Math.hypot(position!.getX(i), position!.getZ(i)) * 0.6);
+  for (let i = 0; i < position!.count; i += 3) {
+    // De schaal is veel wijder dan de schacht, dus daar past het plaatje vaker omheen.
+    const around = Math.min(position!.getY(i), position!.getY(i + 1), position!.getY(i + 2)) > 0.482 ? 1.5 : 0.62;
+    for (let k = i; k < i + 3; k++) uv!.setXY(k, uv!.getX(k) * around, position!.getY(k) + Math.hypot(position!.getX(k), position!.getZ(k)) * 0.8);
+  }
   const damp = new THREE.Color();
-  put(root, toned(body, ({ x, y, z }) => {
+  put(root, hewn(body, ({ x, y, z }) => {
     const wet = THREE.MathUtils.clamp(1 - y / 0.14, 0, 1) + (y > 0.52 && y < 0.62 ? 0.35 * (0.5 + 0.5 * Math.sin(Math.atan2(x, z) * 5)) : 0);
     return damp.setRGB(0.95 - 0.35 * wet, 0.95 - 0.27 * wet, 0.9 - 0.42 * wet);
   }), stone());
@@ -544,7 +568,7 @@ const pedestal: Draw = (root) => {
     const run = high < foot - 0.05 ? 0.12 * Math.max(0, Math.sin(z * 31 + x * 17)) : 0;
     return weather.setRGB(0.98 - 0.4 * wet - run, 0.98 - 0.3 * wet - run, 0.93 - 0.46 * wet - run);
   };
-  const course = (w: number, h: number, d: number, y: number, bevel: number) => put(root, toned(slab(w, h, d, 'flat', bevel), worn(y)), rock, 0, y, 0);
+  const course = (w: number, h: number, d: number, y: number, bevel: number) => put(root, hewn(slab(w, h, d, 'flat', bevel), worn(y)), rock, 0, y, 0);
   course(0.56, 0.07, 1.06, 0.035, 0.012);
   course(0.52, 0.035, 1.01, 0.084, 0.014);
   course(0.42, foot - 0.17, 0.9, 0.1 + (foot - 0.17) / 2, 0.006);
@@ -567,24 +591,24 @@ const pedestal: Draw = (root) => {
     const cradle = new THREE.Shape([[-0.13, 0], [0.13, 0], [0.13, 0.085], [0.1, 0.08], [0.05, 0.042], [0, 0.028], [-0.05, 0.042], [-0.1, 0.08], [-0.13, 0.085]].map(([x, y]) => new THREE.Vector2(x, y)));
     put(root, toned(inMetres(new THREE.ExtrudeGeometry(cradle, { depth: 0.06, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: 1 }).translate(0, 0, -0.03), 'long'), 0.62), darkWood(), 0, foot, end * 0.3);
   }
-  mossOn(root, some(22), -0.255, 0.255, 0.07, -0.5, 0.5, randomFrom(6));
+  mossOn(root, some(12), -0.262, 0.262, 0.07, -0.51, 0.51, randomFrom(6));
 
   const { size } = layout.brig;
   const ship = put(root, brigStatue(), surface('brons', { vertexColors: true, side: THREE.DoubleSide, relief: 0.5, rough: 0.9 }), 0, foot + 0.03, 0);
   ship.name = 'brik';
   ship.scale.setScalar(size);
 };
-const course3 = (root: THREE.Object3D, rock: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number) => put(root, toned(slab(w, h, d, 'flat', 0.004), 0.92), rock, x, y, z);
+const course3 = (root: THREE.Object3D, rock: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number) => put(root, hewn(slab(w, h, d, 'flat', 0.004), 0.92), rock, x, y, z);
 
 const stoneBench: Draw = (root) => {
   const damp = new THREE.Color();
-  put(root, toned(slab(1.5, 0.078, 0.38, 'flat', 0.016), ({ y }) => (y < 0 ? 0.72 : 0.98)), stone(), 0, 0.381, 0);
+  put(root, hewn(slab(1.5, 0.078, 0.38, 'flat', 0.016), ({ y }) => (y < 0 ? 0.72 : 0.98)), stone(), 0, 0.381, 0);
   for (const side of [-1, 1]) {
     const console_ = new THREE.Shape([[-0.16, 0], [0.16, 0], [0.16, 0.05], [0.135, 0.075], [0.12, 0.15], [0.125, 0.23], [0.155, 0.29], [0.16, 0.342], [-0.16, 0.342], [-0.155, 0.29], [-0.125, 0.23], [-0.12, 0.15], [-0.135, 0.075], [-0.16, 0.05]].map(([x, y]) => new THREE.Vector2(x, y)));
     const shape = new THREE.ExtrudeGeometry(console_, { depth: 0.18, bevelEnabled: true, bevelSize: 0.006, bevelOffset: -0.006, bevelThickness: 0.006, bevelSegments: 2 }).translate(0, 0, -0.09).rotateY(TURN);
-    put(root, toned(inMetres(shape), ({ y }) => damp.setRGB(0.92 - 0.3 * (y < 0.06 ? 1 : 0), 0.93 - 0.22 * (y < 0.06 ? 1 : 0), 0.88 - 0.34 * (y < 0.06 ? 1 : 0))), stone(), side * 0.5, 0, 0);
+    put(root, hewn(inMetres(shape), ({ y }) => damp.setRGB(0.92 - 0.3 * (y < 0.06 ? 1 : 0), 0.93 - 0.22 * (y < 0.06 ? 1 : 0), 0.88 - 0.34 * (y < 0.06 ? 1 : 0))), stone(), side * 0.5, 0, 0);
   }
-  mossOn(root, some(16), -0.72, 0.72, 0.42, 0.06, 0.18, randomFrom(9));
+  mossOn(root, some(7), -0.73, 0.73, 0.419, -0.175, 0.175, randomFrom(9));
 };
 
 const wateringCan: Draw = (root) => {
@@ -673,6 +697,8 @@ export function placeWater(root: THREE.Group): Pond {
   const pool = pond({ shape: 'rect', width: basin.maxX - basin.minX, depth: basin.maxZ - basin.minZ, depthLook: 0.36, level: 0.014, seed: 8, weed: 0.2 });
   pool.position.set((basin.minX + basin.maxX) / 2, 0, (basin.minZ + basin.maxZ) / 2);
   root.add(pool);
+  // Het water zelf blijft apart, maar de stenen eromheen mogen bij de rest van de tuin.
+  for (const stone of pool.children.filter(({ name }) => name === 'vijverrand')) root.attach(stone);
   const bath = yardThings.find(({ name }) => name === 'vogelbad')!;
   root.add(birdWater(new THREE.Vector3(bath.x, terrain(bath.x, bath.z), bath.z)));
 
@@ -682,8 +708,8 @@ export function placeWater(root: THREE.Group): Pond {
   const reeds = [
     plants('riet', [spot(-1.78, 5.66, 0.62), spot(-1.5, 5.74, 0.5), spot(-1.86, 5.4, 0.52)]),
     plants('lisdodde', [spot(-1.62, 5.56, 0.72), spot(-1.88, 5.72, 0.8), spot(0.98, 4.5, 0.6)]),
-    plants('waterlelie', [spot(0.72, 5.52, 0.95, 0.016), spot(-0.88, 4.58, 1, 0.016)]),
-    plants('lelieblad', [spot(-0.75, 5.5, 0.95, 0.016), spot(0.05, 4.55, 0.8, 0.016), spot(0.95, 5.05, 0.75, 0.016), spot(-1.62, 4.62, 0.8, 0.016)]),
+    flat(plants('waterlelie', [spot(0.72, 5.52, 0.95, 0.016), spot(-0.88, 4.58, 1, 0.016)])),
+    flat(plants('lelieblad', [spot(-0.75, 5.5, 0.95, 0.016), spot(0.05, 4.55, 0.8, 0.016), spot(0.95, 5.05, 0.75, 0.016), spot(-1.62, 4.62, 0.8, 0.016)])),
   ];
   root.add(...reeds);
   const beside = root.children.filter(({ name, position: { x, z } }) => name === 'stapsteen' || name === 'brik' || (name === 'stenen bankje' && x < 0) || (name === 'bloempot' && z > 4));
@@ -709,14 +735,14 @@ export function plantBorders(root: THREE.Group): void {
     }
   };
   // Langs de schutting achterin.
-  border([-2, -6.85], [2.4, -6.85], [0, 0.25], [['varen', 0.62], ['hosta', 0.72], ['vingerhoedskruid', 0.75], ['ondergroei', 0.6], ['varen', 0.5]], 0.34);
-  border([-1.2, -6.5], [2.3, -6.5], [0, 0.12], [['tijm', 0.8], ['geranium', 0.7], ['grasrand', 0.8]], 0.42);
-  border([5.95, -6.85], [8.8, -6.85], [0, 0.16], [['varen', 0.6], ['ondergroei', 0.55], ['hosta', 0.6]], 0.4);
+  border([-2, -6.85], [2.4, -6.85], [0, 0.25], [['varen', 0.66], ['lavendel', 0.8], ['varen', 0.8], ['ondergroei', 0.7], ['siergras', 0.5]], 0.36);
+  border([-1.2, -6.5], [2.3, -6.5], [0, 0.12], [['tijm', 0.8], ['tijm', 0.9], ['geranium', 0.7]], 0.5);
+  border([5.95, -6.85], [8.8, -6.85], [0, 0.16], [['varen', 0.6], ['ondergroei', 0.65]], 0.44);
   // Langs de lange schuur: lavendel met geraniums.
-  border([3.0, -4.35], [3.0, -0.95], [-0.12, 0], [['lavendel', 0.8], ['lavendel', 0.7], ['geranium', 0.75], ['hosta', 0.6]], 0.3);
+  border([3.0, -4.35], [3.0, -0.95], [-0.12, 0], [['lavendel', 0.85], ['lavendel', 0.72], ['tijm', 0.9], ['geranium', 0.75]], 0.32);
   // Langs het bijgebouw en aan de voet van de grote heg.
-  border([-6.24, 2.5], [-6.24, 6.7], [0.14, 0], [['varen', 0.6], ['hosta', 0.62], ['ondergroei', 0.55]], 0.42);
-  border([-6, 6.82], [-3.5, 6.82], [0, -0.16], [['varen', 0.55], ['ondergroei', 0.6], ['hosta', 0.65]], 0.4);
+  border([-6.24, 2.5], [-6.24, 6.7], [0.14, 0], [['varen', 0.62], ['ondergroei', 0.65]], 0.45);
+  border([-6, 6.82], [-3.5, 6.82], [0, -0.16], [['varen', 0.58], ['ondergroei', 0.65]], 0.45);
   border([-8.85, -5.6], [-8.85, -3.3], [0.14, 0], [['varen', 0.62], ['ondergroei', 0.6]], 0.42);
   // Tussen de struiken.
   border([-5.75, -3], [-5.6, -1.2], [0.1, 0], [['ondergroei', 0.5], ['varen', 0.45]], 0.5);
