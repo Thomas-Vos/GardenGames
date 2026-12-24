@@ -48,6 +48,8 @@ export function bake(root: THREE.Object3D): THREE.Group {
   for (const [material, geometries] of byMaterial) {
     const mesh = new THREE.Mesh(mergeGeometries(alike(geometries)), material);
     mesh.receiveShadow = true;
+    // Blad geeft schaduw met gaten erin en heeft daar een eigen materiaal voor.
+    mesh.customDepthMaterial = (material.userData as { depth?: THREE.Material }).depth;
     baked.add(mesh);
   }
   return baked;
@@ -55,17 +57,53 @@ export function bake(root: THREE.Object3D): THREE.Group {
 
 const isInstanced = (mesh: THREE.Mesh): boolean => mesh instanceof THREE.InstancedMesh || mesh.geometry instanceof THREE.InstancedBufferGeometry;
 
+/** Een grotere groep blijft op zichzelf: die hoeft dan niet getekend te worden als hij uit beeld is. */
+const FEW = 400;
+
+/** Voegt kleine groepjes van dezelfde vorm samen, zoals het blad van alle struiken in een tuin. */
+function gather(meshes: readonly THREE.InstancedMesh[]): THREE.InstancedMesh[] {
+  const bins = new Map<string, THREE.InstancedMesh[]>();
+  for (const mesh of meshes) {
+    const { geometry, material, castShadow, userData: { loose } } = mesh;
+    const key = `${geometry.uuid} ${(material as THREE.Material).uuid} ${castShadow} ${String(loose)} ${mesh.instanceColor !== null}`;
+    bins.set(key, [...(bins.get(key) ?? []), mesh]);
+  }
+  const [matrix, color] = [new THREE.Matrix4(), new THREE.Color()];
+  return [...bins.values()].filter((bin) => bin.length > 1).map((bin) => {
+    const [first] = bin as [THREE.InstancedMesh];
+    const whole = new THREE.InstancedMesh(first.geometry, first.material, bin.reduce((sum, { count }) => sum + count, 0));
+    whole.castShadow = first.castShadow;
+    whole.receiveShadow = first.receiveShadow;
+    whole.customDepthMaterial = first.customDepthMaterial;
+    whole.userData = first.userData;
+    let at = 0;
+    for (const mesh of bin) {
+      for (let i = 0; i < mesh.count; i++, at++) {
+        mesh.getMatrixAt(i, matrix);
+        whole.setMatrixAt(at, matrix.premultiply(mesh.matrixWorld));
+        if (!mesh.instanceColor) continue;
+        mesh.getColorAt(i, color);
+        whole.setColorAt(at, color);
+      }
+      mesh.removeFromParent();
+    }
+    return whole;
+  });
+}
+
 /**
  * Hetzelfde voor een hele tuin. Wat schaduw geeft en waar je doorheen kunt blijft apart, en wat in `moving` zit
- * of al in één keer getekend wordt (InstancedMesh, grassprieten) blijft zoals het is, net als een groep met `userData.apart`.
+ * of al in één keer getekend wordt (een grote InstancedMesh, grassprieten) blijft zoals het is, net als een groep met `userData.apart`.
  */
 export function bakeGarden(root: THREE.Group, moving: readonly THREE.Object3D[]): void {
   root.updateMatrixWorld(true);
   const bins = new Map<string, { group: THREE.Group; castShadow: boolean; loose: unknown }>();
   const done: THREE.Mesh[] = [];
+  const groups: THREE.InstancedMesh[] = [];
   const collect = (object: THREE.Object3D): void => {
     if (moving.includes(object) || object.userData.apart) return;
     object.children.forEach(collect);
+    if (object instanceof THREE.InstancedMesh && object.count < FEW && !Array.isArray(object.material)) groups.push(object);
     if (!(object instanceof THREE.Mesh) || isInstanced(object) || Array.isArray(object.material)) return;
     const { castShadow, userData: { loose } } = object;
     const key = `${castShadow} ${String(loose)}`;
@@ -79,6 +117,7 @@ export function bakeGarden(root: THREE.Group, moving: readonly THREE.Object3D[])
   };
   collect(root);
   for (const mesh of done) mesh.removeFromParent();
+  for (const whole of gather(groups)) root.add(whole);
   for (const { group, castShadow, loose } of bins.values()) {
     const baked = bake(group);
     for (const mesh of baked.children) {

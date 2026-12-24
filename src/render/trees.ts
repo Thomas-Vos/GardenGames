@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Weave, barkMaterial, leafMaterial, limb, scatter, clumpMaterial, sprig, standing, withShadow, type Spot, type ClumpName, type SprigShape } from './foliage';
+import { markLoose } from './loose';
 import { quality } from './quality';
 import { plain } from './surface';
 import { seededRandom } from './textures';
-import { markLoose } from './things';
 
 /**
  * Bomen groeien hier echt: takken zoeken het licht in de vorm van de kruin, worden dikker naar de stam toe en dragen

@@ -13,7 +13,7 @@ export const CELLS = {
   liguster: [0, 6, 1, 1], buxus: [1, 6, 1, 1], roos: [2, 6, 1, 1], berk: [3, 6, 1, 1],
   spriet: [4, 6, 1, 1], smal: [5, 6, 1, 1], steel: [6, 6, 1, 1], twijg: [7, 6, 1, 1],
   hortensiabloem: [0, 7, 1, 1], wilderoos: [1, 7, 1, 1], geraniumbloem: [2, 7, 1, 1], rozenblaadje: [3, 7, 1, 1],
-  klokje: [4, 7, 1, 1], zonneblaadje: [5, 7, 1, 1], zonnehart: [6, 7, 1, 1], leliebloem: [7, 7, 1, 1],
+  zonnehart: [4, 7, 1, 1], zonneblaadje: [5, 7, 1, 1], klokje: [6, 7, 1, 1], leliebloem: [7, 7, 1, 1],
 } as const;
 
 export const SPRAYS = {
@@ -21,7 +21,7 @@ export const SPRAYS = {
   esdoorntwijg: [0, 0, 2, 2], beukentwijg: [2, 0, 2, 2], volletwijg: [4, 0, 2, 2], berkentwijg: [6, 0, 2, 2],
   dennentwijg: [0, 2, 2, 2], sparrentwijg: [2, 2, 2, 2], varenveer: [4, 2, 2, 4], ligustertwijg: [6, 2, 2, 2],
   kaletwijg: [0, 4, 2, 2], graspol: [2, 4, 2, 2], braam: [6, 4, 2, 2],
-  lavendelaar: [0, 6, 1, 2], bloemaar: [1, 6, 1, 2], strooisel: [2, 6, 2, 2], kruid: [4, 6, 2, 2], loof: [6, 6, 2, 2],
+  lavendelaar: [0, 6, 1, 2], bloemaar: [1, 6, 1, 2], strooisel: [2, 6, 2, 2], kruid: [4, 6, 2, 2],
 } as const;
 
 export const CLUMPS = {
@@ -65,10 +65,10 @@ void tissue(vec2 q, float rim, vec3 veins, Leaf k, float seed, inout Paint p) {
   c = mix(c, k.vein, clamp(max(veins.x * 0.5, veins.z * 0.85) + net * 0.09, 0.0, 1.0));
   // Naar de rand toe geler, met hier en daar een bruin plekje.
   c = mix(c, c * vec3(1.22, 1.1, 0.72), smoothstep(0.1, 0.0, rim) * 0.6);
-  float freckle = smoothstep(0.7, 0.8, grainy(q * 9.0 + seed * 53.0, 2)) * smoothstep(0.45, 0.7, tone);
-  c = mix(c, vec3(0.36, 0.27, 0.13), freckle * 0.55);
+  float freckle = smoothstep(0.73, 0.82, grainy(q * 9.0 + seed * 53.0, 2)) * smoothstep(0.45, 0.7, tone);
+  c = mix(c, vec3(0.36, 0.27, 0.13), freckle * 0.45);
   p.color = c;
-  p.height = 0.5 + k.bulge * 0.2 * veins.y - 0.24 * veins.z - 0.05 * veins.x + 0.05 * fine + 0.05 * net;
+  p.height = 0.5 + k.bulge * 0.2 * veins.y - 0.24 * veins.z - 0.05 * veins.x + 0.03 * fine + 0.02 * net;
   p.rough = clamp(k.gloss + 0.16 * (fine - 0.5) + 0.12 * veins.x + freckle * 0.3, 0.2, 1.0);
   p.ao = 1.0 - 0.2 * veins.z;
 }`;
@@ -156,7 +156,7 @@ const leaves: Recipe = {
       else if (id == 2) pinnate(wavy, 0.55, 0.62, 0.075, 26.0, 7.0, 0.42, Leaf(hex(0x434f22), hex(0x6b7d3c), hex(0xa9b675), 0.46, 0.9), seed, p);
       else if (id == 3) // klimop
         palmate(vec2(wavy.x * 0.5, wavy.y), vec2(0.0, 0.24), vec4(0.0, 1.02, 2.1, 2.8), vec4(0.75, 0.52, 0.34, 0.2), vec4(0.27, 0.2, 0.18, 0.12), 0.95, 0.0,
-          Leaf(hex(0x283a1b), hex(0x465c2a), hex(0xa7b684), 0.34, 0.6), seed, p);
+          Leaf(hex(0x283a1b), hex(0x465c2a), hex(0xa7b684), 0.44, 0.6), seed, p);
       else if (id == 4) { // hosta, met een lichte rand en nerven die van voet naar punt lopen
         float w = wide(wavy.y, 0.42, 0.78);
         float notch = abs(wavy.x) - 1.2 * (0.1 - wavy.y);
@@ -168,7 +168,7 @@ const leaves: Recipe = {
         float cream = smoothstep(0.1, 0.03, 1.0 - lane - 0.16 * grainy(vec2(wavy.y * 7.0, sign(q.x) * 4.0), 3));
         tissue(wavy, inside, veins, Leaf(mix(hex(0x3b5f3a), hex(0xc2c27e), cream), mix(hex(0x5f8450), hex(0xdcd9a0), cream), hex(0x8ea56e), 0.42, 1.3), seed, p);
       }
-      else if (id == 5) pinnate(wavy, 0.5, 0.74, 0.085, 19.0, 7.0, 0.36, Leaf(hex(0x465a2a), hex(0x738643), hex(0xa8b876), 0.5, 1.1), seed, p);
+      else if (id == 5) pinnate(wavy, 0.5, 0.74, 0.085, 19.0, 7.0, 0.36, Leaf(hex(0x3f5528), hex(0x667c3d), hex(0x9cae6c), 0.5, 1.1), seed, p);
       else if (id == 6) { // kool: blauwgroen, met dikke witte nerven en een gekrulde rand
         float curl = 0.05 * sin(wavy.y * 31.0 + sign(q.x)) + 0.05 * (grainy(q * 9.0, 2) - 0.5);
         float inside = (q.y < 0.0 || q.y > 1.0 ? -0.2 : wide(q.y, 0.34, 0.36) * 0.97 - abs(q.x) + curl);
@@ -217,7 +217,7 @@ const leaves: Recipe = {
         float lane = (wavy.y - 0.3 * abs(wavy.x)) * 7.0 + (q.x > 0.0 ? 0.4 : 0.0);
         float slot = abs(fract(lane) - 0.5) * 2.0;
         float cut = smoothstep(0.34, 0.5, abs(wavy.x) / max(w, 0.05)) * step(0.9, floor(lane)) * step(floor(lane), 5.1);
-        float inside = min(min(w - abs(wavy.x), abs(wavy.x) - 1.4 * (0.1 - wavy.y)), mix(1.0, 0.16 * (0.86 - slot * 1.02) + 0.02, cut));
+        float inside = min(min(w - abs(wavy.x), abs(wavy.x) - 1.4 * (0.1 - wavy.y)), mix(1.0, 0.3 * (0.74 - slot), cut));
         vec3 veins = feather(vec2(wavy.x, wavy.y - 0.5 / 7.0), 7.0, 0.3, 0.05);
         p.alpha = cover(inside);
         tissue(wavy, inside * 2.0, veins, Leaf(hex(0x2a441f), hex(0x47652d), hex(0x89a55c), 0.3, 0.8), seed, p);
@@ -245,7 +245,7 @@ const leaves: Recipe = {
       }
       else {
         vec2 c = (f - 0.5) * 2.08;
-        if (id == 20) bloom(c, 4, 0.55, 0.32, 0.66, vec3(0.93, 0.95, 0.8), vec3(0.93, 0.95, 0.86), vec3(0.93, 0.92, 0.94), 0.05, p);
+        if (id == 20) bloom(c, 4, 0.8, 0.3, 0.6, vec3(0.72, 0.78, 0.6), vec3(0.8, 0.84, 0.74), vec3(0.97, 0.95, 0.97), 0.05, p);
         else if (id == 21) bloom(c, 5, 0.7, 0.28, 0.47, vec3(0.86, 0.68, 0.2), vec3(0.99, 0.99, 0.95), vec3(0.97, 0.95, 0.95), 0.0, p);
         else if (id == 22) bloom(c, 5, 0.75, 0.34, 0.5, vec3(0.75, 0.25, 0.28), vec3(0.72, 0.6, 0.62), vec3(0.95, 0.93, 0.93), 0.08, p);
         else if (id == 23) { // één blaadje van een roos
@@ -256,7 +256,7 @@ const leaves: Recipe = {
           p.height = 0.5 + 0.12 * streak + 0.2 * smoothstep(0.1, 0.0, inside);
           p.rough = 0.62;
         }
-        else if (id == 24) { // de buis van een klokje, van de voet (onder) naar de mond (boven)
+        else if (id == 26) { // de buis van een klokje, van de voet (onder) naar de mond (boven)
           float mouth = smoothstep(0.55, 1.0, f.y);
           float dot1 = smoothstep(0.42, 0.25, cells(vec2(f.x * 9.0, f.y * 9.0) + 40.0, FREE, 0.9).x) * mouth * smoothstep(0.32, 0.18, abs(f.x - 0.5));
           float streak = grainy(vec2(f.x * 26.0, f.y * 3.0), 3);
@@ -273,7 +273,7 @@ const leaves: Recipe = {
           p.height = 0.5 + 0.3 * groove;
           p.rough = 0.6;
         }
-        else if (id == 26) { // zonnebloemhart: zaadjes in spiralen
+        else if (id == 24) { // zonnebloemhart: zaadjes in spiralen
           float r = length(c);
           float best = 9.0, which = 0.0;
           float around = r * r * 420.0;
@@ -302,7 +302,7 @@ const leaves: Recipe = {
       }
       // Nooit tot in het vak van de buurman.
       vec2 border = min(f, 1.0 - f);
-      if (id != 18 && id != 19 && id != 24) p.alpha *= smoothstep(0.0, 0.012, min(border.x, border.y));
+      if (id != 18 && id != 19 && id != 26) p.alpha *= smoothstep(0.0, 0.012, min(border.x, border.y));
     }`,
 };
 
@@ -537,31 +537,6 @@ const sprays: Recipe = {
         p.alpha = cover(inside);
       }
       else if (id == 14) leafy(f, 26, 0.15, 0.42, 0.45, 0.5, 0.12, 4.0, 1.4, Leaf(hex(0x43682a), hex(0x7da146), hex(0xa8bd70), 0.5, 1.0), 71.0, p);
-      else if (id == 15) { // fijn geveerd loof, zoals van een wortel
-        p.color = hex(0x55782c);
-        for (int i = 0; i < 15; i++) {
-          float t = float(i) / 15.0;
-          float side = i % 2 == 0 ? 1.0 : -1.0;
-          vec2 from = vec2(0.5 + 0.02 * sin(t * 6.0), 0.2 + 0.62 * t);
-          float angle = i == 14 ? 0.0 : side * (1.05 - 0.4 * t);
-          vec2 axis = vec2(sin(angle), cos(angle));
-          float size = 0.36 * (1.0 - 0.6 * t);
-          vec2 r = f - from;
-          float along = dot(r, axis) / size, aside = dot(r, vec2(axis.y, -axis.x)) / size;
-          float c = (along - abs(aside) * 0.9) * 9.0;
-          float reach = 0.34 * wide(clamp(along * 0.8 + 0.1, 0.0, 1.0), 0.5, 0.8);
-          float tooth = 0.3 + 0.2 * sin(abs(aside) * 60.0);
-          float f1 = along < 0.0 || along > 1.05 ? -0.1 : max(min((tooth - abs(fract(c) - 0.5)) / 9.0, reach - abs(aside)), 0.02 - abs(aside)) * size;
-          if (f1 > 0.0) {
-            p.color = mix(hex(0x4a6d27), hex(0x86a747), hash(vec2(i, floor(c)))) * (0.7 + 0.4 * along);
-            p.height = 0.3 + 0.03 * float(i);
-          }
-          inside = max(inside, f1);
-        }
-        stick(f, vec2(0.5, 0.01), vec2(0.5, 0.85), 0.011, hex(0x7f9a48), p, inside);
-        p.rough = 0.6;
-        p.alpha = cover(inside);
-      }
       else p.alpha = 0.0;
       vec2 border = min(f, 1.0 - f);
       p.alpha *= smoothstep(0.0, 0.012, min(border.x, border.y));

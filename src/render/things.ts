@@ -1,8 +1,12 @@
 import * as THREE from 'three';
 import type { Part, Thing } from '../maps/thing';
+import { bloomOf, foliageOf, growBlooms, growBush, type Bud } from './bushes';
+import { markLoose } from './loose';
 import { drum, inMetres, slab } from './metric';
 import { lumpy } from './shapes';
 import { grainOf } from './surface';
+
+export { markLoose };
 
 /** Bij elke naam uit de map hoort een materiaal. */
 export type Looks<Look extends string> = Record<Look, THREE.Material>;
@@ -39,16 +43,31 @@ export function geometryOf(part: Part, look: THREE.Material): THREE.BufferGeomet
   }
 }
 
-/** Tekent een voorwerp uit de map. `ground` is de hoogte van het gras eronder. */
+/**
+ * Tekent een voorwerp uit de map. `ground` is de hoogte van het gras eronder. Een `bush` waarvan het uiterlijk met
+ * `leafy` of `blooming` is gemaakt, wordt een echte struik of bloem.
+ */
 export function buildThing<Look extends string>(thing: Thing<Look>, looks: Looks<Look>, ground = 0): THREE.Group {
   const group = new THREE.Group();
   group.name = thing.name;
   group.position.set(thing.x, ground + (thing.raise ?? 0), thing.z);
   group.rotation.y = thing.turn ?? 0;
   group.scale.setScalar(thing.size ?? 1);
-  for (const part of thing.parts) {
-    if (part.hidden) continue;
+  const buds: Bud[] = [];
+  thing.parts.forEach((part, index) => {
+    if (part.hidden) return;
     const look = looks[part.look];
+    if (part.shape === 'bush' && bloomOf(look)) {
+      buds.push({ look, at: new THREE.Vector3(part.at[0], part.at[1] + part.r, part.at[2]), radius: part.r });
+      return;
+    }
+    if (part.shape === 'bush' && foliageOf(look)) {
+      const bush = growBush(look, part.r, index + Math.round(Math.abs(thing.x * 7 + thing.z * 13)));
+      bush.position.set(part.at[0], part.at[1] + part.r, part.at[2]);
+      if (part.loose) bush.traverse((object) => object instanceof THREE.Mesh && markLoose(object, part.loose!));
+      group.add(bush);
+      return;
+    }
     const mesh = new THREE.Mesh(geometryOf(part, look), part.open || part.shape === 'shell' ? bothSides(look) : look);
     const [x, y, z] = part.at;
     mesh.position.set(x, y + part.h / 2, z);
@@ -58,12 +77,7 @@ export function buildThing<Look extends string>(thing: Thing<Look>, looks: Looks
     mesh.castShadow = !(look instanceof THREE.MeshBasicMaterial);
     if (part.loose) markLoose(mesh, part.loose);
     group.add(mesh);
-  }
+  });
+  for (const flowers of growBlooms(buds)) group.add(flowers);
   return group;
-}
-
-/** Voor beeld dat niet uit de map komt en waar je bewust doorheen kunt. De reden staat in src/maps/loose.ts. */
-export function markLoose<T extends THREE.Object3D>(object: T, why: NonNullable<Part['loose']>): T {
-  object.userData.loose = why;
-  return object;
 }

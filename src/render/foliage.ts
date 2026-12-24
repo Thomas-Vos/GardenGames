@@ -329,6 +329,28 @@ export class Weave {
     return this;
   }
 
+  /** Een buis die overal zijn eigen dikte heeft. `rings` is een rij van [hoogte, straal], van onder naar boven. */
+  tube(name: LeafName, at: THREE.Vector3, turn: THREE.Quaternion, rings: readonly (readonly [number, number])[], sides: number, tint = WHITE, loose = 0): this {
+    const [cx, cy, cw, ch] = CELLS[name];
+    const first = this.position.length / 3;
+    const [p, n] = [new THREE.Vector3(), new THREE.Vector3()];
+    rings.forEach(([y, radius], i) => {
+      const [before, after] = [rings[Math.max(0, i - 1)]!, rings[Math.min(rings.length - 1, i + 1)]!];
+      const v = 0.03 + 0.94 * (i / (rings.length - 1));
+      for (let s = 0; s <= sides; s++) {
+        const angle = (s / sides) * Math.PI * 2;
+        p.set(Math.sin(angle) * radius, y, Math.cos(angle) * radius).applyQuaternion(turn).add(at);
+        n.set(Math.sin(angle) * (after[0] - before[0]), before[1] - after[1], Math.cos(angle) * (after[0] - before[0])).normalize().applyQuaternion(turn);
+        this.point(p, n, (cx + cw * (0.03 + 0.94 * (s / sides))) / 8, (cy + ch * v) / 8, tint, undefined, loose * v);
+        if (i < rings.length - 1 && s < sides) {
+          const a = first + i * (sides + 1) + s;
+          this.index.push(a, a + 1, a + sides + 1, a + 1, a + sides + 2, a + sides + 1);
+        }
+      }
+    });
+    return this;
+  }
+
   /** Naait een andere vorm erbij, op zijn eigen plek. */
   add(source: THREE.BufferGeometry, place: THREE.Matrix4, tint = WHITE): this {
     const { position, normal, uv, color, leaf } = source.attributes as Record<string, THREE.BufferAttribute>;
@@ -459,7 +481,8 @@ export function sprig(shape: SprigShape): THREE.BufferGeometry {
       at: at(t).addScaledVector(along, leafLength * 0.1), along, up, heel, rows, tint, outward,
       length: leafLength * size, width: leafWidth * size * between(0.88, 1.1),
       foot: tint.clone().multiplyScalar(0.72),
-      fold: isRich ? between(0.12, 0.42) : 0,
+      // Een heel klein blaadje is gewoon plat: dat scheelt de helft van de driehoeken.
+      fold: isRich && leafLength > 0.05 ? between(0.12, 0.42) : 0,
       droop: between(droop * 0.4, droop * 1.6), loose: leafLength * 0.09,
     });
   }

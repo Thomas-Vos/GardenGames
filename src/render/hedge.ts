@@ -328,7 +328,7 @@ export interface HedgeBlock {
 const CLIPPED: Record<NonNullable<HedgeBlock['kind']>, { sprig: Omit<SprigShape, 'seed'>; every: number; inner: number }> = {
   liguster: { sprig: { leaf: 'liguster', leaves: 9, twig: 0.075, leafLength: 0.044, leafWidth: 0.021, paired: true, open: 1.15, soft: 0.4, droop: 0.4 }, every: 0.062, inner: 0.34 },
   beuk: { sprig: { leaf: 'beuk', leaves: 7, twig: 0.09, leafLength: 0.06, leafWidth: 0.04, open: 1.2, soft: 0.4, droop: 0.4 }, every: 0.075, inner: 0.42 },
-  buxus: { sprig: { leaf: 'buxus', leaves: 13, twig: 0.05, leafLength: 0.021, leafWidth: 0.012, paired: true, open: 1.1, soft: 0.45, droop: 0.2 }, every: 0.043, inner: 0.16 },
+  buxus: { sprig: { leaf: 'buxus', leaves: 11, twig: 0.052, leafLength: 0.024, leafWidth: 0.014, paired: true, open: 1.1, soft: 0.45, droop: 0.2 }, every: 0.05, inner: 0.16 },
 };
 
 /**
@@ -406,6 +406,6 @@ export function hedgeBlock({ width, height, depth, hole, kind = 'liguster', seed
     side(hole.width, depth, new THREE.Vector3(0, -1, 0), (a, b) => new THREE.Vector3(a - hole.width / 2, high, b - d));
   }
   root.add(scatter(card(kind === 'beuk' ? 'beukentros' : 'ligustertwijg', kind === 'beuk'), kind === 'beuk' ? clumpMaterial() : sprayMaterial(), full, false));
-  short.forEach((spots, i) => root.add(scatter(sprig({ ...shape, seed: i + 1 }), leafMaterial(), spots)));
+  short.forEach((spots, i) => root.add(scatter(sprig({ ...shape, seed: i + 1 }), leafMaterial(), spots, i === 0)));
   return root;
 }
