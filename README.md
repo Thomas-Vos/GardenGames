@@ -32,11 +32,13 @@ Door de schuurtjestuin lopen kan op http://localhost:5173/tuin.html, en door de 
 
 Alles staat in [src/render](src/render). Een materiaal vraag je met `surface('baksteenRood')` uit [surface.ts](src/render/surface.ts); de namen staan in [surfaces](src/render/surfaces). Vormen uit [metric.ts](src/render/metric.ts) hebben al de goede maat voor zo'n materiaal. Wat stilstaat, voeg je aan het eind samen met `bakeGarden`, anders wordt het traag.
 
+Binnen valt er geen licht door de muren. [rooms.ts](src/render/rooms.ts) rekent één keer uit hoeveel licht er in elke kamer komt; waar de ramen en lampen zitten staat in [houseRooms.ts](src/render/houseRooms.ts). De bouwdelen voor meubels staan in [interior.ts](src/render/interior.ts).
+
 Met `npm run foto -- --meet tuin-start` maak je een foto en zie je hoe lang één beeld duurt. Zet er `--vraag "beeld=laag"` bij om te zien wat een telefoon krijgt.
 
 ## Een voorwerp toevoegen
 
-Zet het in [src/maps/gardenThings.ts](src/maps/gardenThings.ts) (of voor de keuken in [src/maps/houseThings.ts](src/maps/houseThings.ts)). Het beeld en de botsvorm komen allebei uit die beschrijving, dus het is vanzelf solide:
+Zet het in [src/maps/gardenThings.ts](src/maps/gardenThings.ts) (of voor de keuken in [src/maps/houseThings.ts](src/maps/houseThings.ts)). Het beeld en de botsvorm komen allebei uit die beschrijving, dus het is vanzelf solide. Alleen de spullen in huis tekenen we zelf, op naam: in [kitchen.ts](src/render/kitchen.ts) en [hideHouse.ts](src/render/hideHouse.ts).
 
 ```ts
 const crate: Thing<GardenLook> = {
