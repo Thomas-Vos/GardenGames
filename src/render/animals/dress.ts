@@ -170,7 +170,7 @@ export function wingRow(coat: Coat, row: WingRow, wings: readonly [number, numbe
     const cell = typeof row.cell === 'function' ? row.cell(a) : row.cell;
     for (const [k, joint] of wings.entries()) {
       const turned = (line: readonly Spine[]) => (k === 1 ? line : line.map(({ at, along, up }) => ({ at: flipX(at), along: flipX(along), up: flipX(up) })));
-      const tone = 0.95 + random() * 0.1;
+      const tone = 0.9 + random() * 0.2;
       coat.vane(turned(fold), {
         cell, width: row.width(a), camber, taper, columns, blend, loose, mirror: k === 0, level, open: turned(open),
         dab: (t) => ({ ...row.dab(a, t), open: (row.dab(a, t).open ?? 1) * tone }), pull: still > 0 ? [[joint, 1 - still], [body, still]] : [[joint, 1]],

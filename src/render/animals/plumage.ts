@@ -2,9 +2,29 @@ import * as THREE from 'three';
 import { ABOVE_SHADOW } from '../groundShadow';
 import { quality } from '../quality';
 import { surface } from '../surface';
+import { CELLS, PLUMAGE_GRID } from '../surfaces/plumage';
 import type { BirdShape } from './coat';
 
 let material: THREE.MeshStandardMaterial | null = null;
+
+/** Zoveel omgevingsschaduw mag de nabewerking nog toevoegen. Veerpunten langs de rand zijn te dun om te meten en werden zwart. */
+const SHADE_SHARE = 0.25;
+
+/**
+ * Alfa zegt hier hoeveel van een beeldpunt een veer bedekt. Daarna is alfa ergens anders voor nodig, en dat hangt af van waar het
+ * beeld naartoe gaat. Op een doorzichtige foto mengt een zachte rand met wat er al staat. In het spel kan dat niet, want de lucht
+ * en het gras achter een veer zijn dan nog niet getekend.
+ */
+function blendFor(this: THREE.Material, renderer: THREE.WebGLRenderer): void {
+  const isPhoto = renderer.getClearAlpha() < 1;
+  this.blendSrc = isPhoto ? THREE.SrcAlphaFactor : THREE.OneFactor;
+  this.blendDst = isPhoto ? THREE.OneMinusSrcAlphaFactor : THREE.ZeroFactor;
+  if (isPhoto) [this.blendSrcAlpha, this.blendDstAlpha] = [THREE.OneFactor, THREE.OneMinusSrcAlphaFactor];
+  // De nabewerking leest alfa zoals bij `shadeShare`.
+  else if (renderer.getRenderTarget()) [this.blendSrcAlpha, this.blendDstAlpha, this.blendAlpha] = [THREE.ConstantAlphaFactor, THREE.ZeroFactor, SHADE_SHARE];
+  // Rechtstreeks op de pagina blijft het beeld dicht.
+  else [this.blendSrcAlpha, this.blendDstAlpha] = [THREE.ZeroFactor, THREE.OneFactor];
+}
 
 /** Het ene materiaal voor alles van alle vogels: veren, poten, snavel, kam en ogen. */
 export function plumageMaterial(): THREE.MeshStandardMaterial {
@@ -38,6 +58,11 @@ export function plumageMaterial(): THREE.MeshStandardMaterial {
             vec3 film = vLook.x > 0.0
               ? mix( vec3( 0.13, 0.035, 0.12 ), vec3( 0.02, 0.13, 0.07 ), smoothstep( 0.3, 0.8, facing - ( 1.0 - vLook.x ) * 0.9 ) )
               : mix( vec3( 0.026, 0.023, 0.042 ), vec3( 0.014, 0.042, 0.027 ), smoothstep( 0.25, 0.75, facing ) );
+            // Tussen de baarden zit lucht: een gewone veer spiegelt veel minder dan een snavel, een oog of blote huid.
+            if ( vMapUv.y < ${(CELLS.skin[0] / (PLUMAGE_GRID[0] * PLUMAGE_GRID[1])).toFixed(2)} ) {
+              material.specularColor *= 0.45;
+              material.specularF90 = 0.2;
+            }
             float amount = min( 1.0, abs( vLook.x ) * 1.4 ) * ( 1.0 - 0.4 * quill.b );
             material.specularColor = material.specularColorBlended = mix( material.specularColor, film, amount );
             material.roughness = mix( material.roughness, 0.42, amount * 0.7 );
@@ -58,10 +83,8 @@ export function plumageMaterial(): THREE.MeshStandardMaterial {
   });
   material.alphaTest = 0.4;
   material.alphaToCoverage = true;
-  // De zachte rand van een veer mengt met wat er al staat. Zonder dit schijnt in het menu de pagina door het dier heen.
   material.blending = THREE.CustomBlending;
-  material.blendSrcAlpha = THREE.OneFactor;
-  material.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
+  material.onBeforeRender = blendFor;
   return material;
 }
 

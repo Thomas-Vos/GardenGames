@@ -137,7 +137,9 @@ function plumageOf(body: Flesh, look: Plumage): Style {
     const part = above > 0.5 && z > -0.075 ? look.back : look.breast;
     const base = blendOf([[look.back.base, above * (breast + rump) * smooth(-0.09, -0.06, z)], [look.breast.base, (1 - above * smooth(-0.09, -0.06, z)) * (breast + rump) + crop], [look.fluff.base, low * 0.6 + 0.001], [look.hackle.low, isRooster ? 0 : collar * 0.7]]);
     const width = lerp(0.0245, 0.0185, crop);
-    const contour: Contour = { cell: isRooster ? 'laced' : part.cell, length: width * 1.85, width, lift: 0.0018 + width * 0.11 * (1 - winged), dab: { ...dabOf(part), base }, rows: 2, columns: 2 };
+    // Vlak voor de vleugel staan ze wat op, zodat je de wortels van de veren daarachter niet ziet.
+    const bow = smooth(0.045, 0.07, Math.abs(x)) * smooth(-0.15, -0.125, z) * smooth(-0.072, -0.086, z);
+    const contour: Contour = { cell: isRooster ? 'laced' : part.cell, length: width * (1.85 + bow * 0.7), width, lift: 0.0018 + width * 0.11 * (1 - winged) + bow * 0.01, dab: { ...dabOf(part), base }, rows: 2, columns: 2 };
     return contour;
   };
 }
@@ -176,7 +178,7 @@ function wingRows(body: Flesh, look: Plumage): WingRow[] {
     wing.coverts(14, -0.086, [0.2, 0.88], 0.032, 0.019, 0.0075, -0.02, plain(bow), { cell: bow.cell }),
     ...wing.lining(-0.028, 0.08, 0.034, mix(secondary.base, look.fluff.base, 0.6)),
     // De veren van de borst vallen over de boeg van de vleugel heen, en de kraag over de schouder.
-    ...[0, 1].map((row) => wing.overlap(14, (a, length) => wing.shut(lerp(0.05, 0.98, a), -0.095 - row * 0.01 + 0.012 * a, -0.12, length, 2, -0.001, 0.0145 - row * 0.004), {
+    ...[0, 1].map((row) => wing.overlap(14, (a, length) => wing.shut(lerp(0.05, 0.98, a), -0.095 - row * 0.01 + 0.012 * a, -0.12, length, 2, -0.004, 0.0145 - row * 0.004), {
       cell: breast.cell, length: () => 0.042, width: () => 0.022,
       // Bovenaan horen ze bij de rug, onderaan bij de borst.
       dab: (a) => {

@@ -57,9 +57,11 @@ function plumageOf(body: Flesh): Style {
     // Onder de dichte vleugel liggen de veren plat en is het donker.
     const winged = smooth(0.06, 0.085, Math.abs(x)) * smooth(0.155, 0.175, y) * smooth(-0.09, -0.07, z) * smooth(0.13, 0.1, z);
     const low = thigh > 0.35 || (y < 0.14 && trunk > 0.5);
+    // Vlak voor de vleugel staan ze wat op, zodat je de wortels van de veren daarachter niet ziet.
+    const bow = trunk * smooth(0.04, 0.06, Math.abs(x)) * smooth(-0.145, -0.125, z) * smooth(-0.08, -0.094, z);
     const contour: Contour = {
       cell: head + neck > 0.6 ? 'tiny' : low ? 'downy' : 'plain',
-      length: width * (head > 0.5 ? 1.7 : 1.9), width, lift: 0.0018 + width * 0.09 * (1 - winged),
+      length: width * (head > 0.5 ? 1.7 : 1.9), width, lift: 0.0018 + width * 0.09 * (1 - winged) + bow * 0.006,
       dab: { base, sheen: smooth(0.45, 0.1, head) * (neck * 0.95 + crop * 0.6 + breast * smooth(-0.06, -0.12, z) * 0.35), open: body.openness(at, normal) * (1 - winged * 0.35), soft: 0.35 },
       rows: head > 0.5 ? 1 : 2, columns: head + neck > 0.5 ? 1 : 2,
     };
@@ -113,7 +115,7 @@ function wingRows(body: Flesh): WingRow[] {
     wing.coverts(15, -0.094, [0.24, 0.86], 0.032, 0.018, 0.0075, -0.02, small, { fold: (a, long) => wing.shut(lerp(0.24, 0.86, a), -0.094, lerp(-0.08, 0.14, a), long, 2, 0.001, 0.0085) }),
     ...wing.lining(-0.03, 0.08, 0.034, COLORS.under),
     // De veren van de borst vallen over de boeg van de vleugel heen.
-    ...[0, 1].map((row) => wing.overlap(15, (a, length) => wing.shut(lerp(0.16, 0.95, a), -0.102 - row * 0.009 + 0.012 * a, -0.12, length, 2, -0.001, 0.0145 - row * 0.004), {
+    ...[0, 1].map((row) => wing.overlap(15, (a, length) => wing.shut(lerp(0.16, 0.95, a), -0.102 - row * 0.009 + 0.012 * a, -0.12, length, 2, -0.004, 0.0145 - row * 0.004), {
       cell: 'plain', length: () => 0.036, width: () => 0.019,
       dab: (a) => ({ base: mix(COLORS.crop, COLORS.breast, smooth(0.2, 0.9, a) * 0.6 + 0.2), sheen: 0.45 * (1 - a * 0.6), soft: 0.35 }),
     })),

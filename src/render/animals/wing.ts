@@ -43,9 +43,9 @@ export class Wing {
     };
   }
 
-  /** De onderkant, die je alleen bij een open vleugel ziet. */
+  /** De onderkant, die je alleen bij een open vleugel ziet. In een dichte vleugel ligt hij midden onder de andere veren. */
   lining(z: number, long: number, width: number, base: Rgb): WingRow[] {
-    return [0, 1].map((row) => this.coverts(12, z - row * long * 0.38, [0.1, 0.9], long * (1 - row * 0.38), width, 0.002 + row * 0.001, 0, () => ({ base, open: 0.95 }), {
+    return [0, 1].map((row) => this.coverts(12, z, [0.32, 0.8], long * (1 - row * 0.38), width, 0.002 + row * 0.001, 0, () => ({ base, open: 0.95 }), {
       loose: true, open: (a, length) => this.open(lerp(0.02, 0.95, a), row * -0.014, -0.006 - row * 0.003, length, 2, DOWN),
     }));
   }
