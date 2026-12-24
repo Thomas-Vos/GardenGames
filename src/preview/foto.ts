@@ -9,10 +9,11 @@ import type { GameMap } from '../maps/types';
 import { yard } from '../maps/yard';
 import { bakeAll } from '../render/baker';
 import { drum, inMetres, slab } from '../render/metric';
+import { animalPortraits } from '../render/portraits';
 import { SceneView, type AnimalView } from '../render/scene';
 import { grainOf, surface } from '../render/surface';
 import { recipes, type SurfaceName } from '../render/surfaces';
-import type { AnimalKind } from '../sim/animals';
+import { ANIMALS, type AnimalKind } from '../sim/animals';
 import { groundHeight } from '../sim/pigeon';
 
 type Place = readonly [x: number, y: number, z: number];
@@ -137,6 +138,8 @@ const camera = view['camera'] as THREE.PerspectiveCamera;
 const scene = view['scene'] as THREE.Scene;
 let shown: Shot | null = null;
 let stage: THREE.Object3D | null = null;
+const PORTRAITS = 'portretten';
+let grid: HTMLElement | null = null;
 
 /** Eén beeld van deze plek. */
 function draw(shot: Shot, dt: number, time: number): void {
@@ -160,11 +163,25 @@ function draw(shot: Shot, dt: number, time: number): void {
   camera.updateProjectionMatrix();
 }
 
+/** Alle plaatjes uit het menu naast elkaar, op dezelfde kleur als daar. */
+function showPortraits(): HTMLElement {
+  const grid = document.createElement('div');
+  grid.style.cssText = 'position: fixed; inset: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); place-content: center; justify-items: center; background: #efe6d6';
+  const portraits = animalPortraits();
+  grid.append(...ANIMALS.map(({ kind }) => portraits.canvas(kind)));
+  for (const picture of grid.children) (picture as HTMLElement).style.cssText = 'width: 300px; height: auto';
+  document.body.append(grid);
+  return grid;
+}
+
 const api = {
   view,
-  names: Object.keys(SHOTS).filter((name) => !/^(oppervlak|dichtbij)-/.test(name)),
+  names: [...Object.keys(SHOTS).filter((name) => !/^(oppervlak|dichtbij)-/.test(name)), PORTRAITS],
   /** Zet een plek klaar: alle dieren zijn geland en alles is geladen. */
   async show(name: string): Promise<void> {
+    grid?.remove();
+    grid = name === PORTRAITS ? showPortraits() : null;
+    if (grid) return;
     const shot = SHOTS[name];
     if (!shot) throw new Error(`Er is geen plek "${name}". Kies uit: ${Object.keys(SHOTS).join(', ')}`);
     shown = null;
