@@ -2,12 +2,13 @@
 // of alle foto's tegelijk maken met `npm run foto`. Deze pagina zit niet in de versie voor spelers.
 import * as THREE from 'three';
 import { falcon } from '../maps/falcon';
-import { garden } from '../maps/garden';
+import { garden, layout } from '../maps/garden';
 import { hideHouse } from '../maps/hideHouse';
 import { orchard } from '../maps/orchard';
 import type { GameMap } from '../maps/types';
 import { yard } from '../maps/yard';
 import { bakeAll } from '../render/baker';
+import { candle, pendantLamp, standingLamp, wallLamp } from '../render/lamps';
 import { drum, inMetres, slab } from '../render/metric';
 import { buildWindow, type WindowOptions } from '../render/panes';
 import { animalPortraits } from '../render/portraits';
@@ -60,6 +61,25 @@ function windows(turn: number): THREE.Object3D {
   put({ width: 0.72, height: 0.84, bars: [2, 2], seed: 3, style: 'schuur', curtains: 0, color: '#3d4b35' }, 2.05, 1.45);
   stage.position.set(turn ? 2.2 : 0.4, 0, turn ? 1 : -0.6);
   stage.rotation.y = turn;
+  return stage;
+}
+/** Een tafel met de lampen die op, boven en naast iets horen. */
+function lamps(): THREE.Object3D {
+  const stage = new THREE.Group();
+  const put = (object: THREE.Object3D, x: number, y: number, z: number) => {
+    object.position.set(x, y, z);
+    object.traverse((part) => { if (part instanceof THREE.Mesh && !part.castShadow) part.receiveShadow = true; });
+    stage.add(object);
+  };
+  const block = (w: number, h: number, d: number) => new THREE.Mesh(slab(w, h, d), surface('baksteenGeel'));
+  put(block(2.6, 1.9, 0.2), 0, 0.95, -0.5);
+  put(block(1.5, 0.6, 0.5), -0.3, 0.3, -0.1);
+  put(wallLamp(), -0.62, 1.15, -0.4);
+  put(pendantLamp({ drop: 0.6 }), 0.1, 1.75, -0.1);
+  put(standingLamp(), -0.75, 0.6, -0.05);
+  put(standingLamp({ height: 1.45, shade: { top: 0.1, bottom: 0.19, height: 0.24 }, foot: 0.13 }), 0.85, 0, -0.1);
+  put(candle({ radius: 0.03, height: 0.12, seed: 3 }), 0.25, 0.6, 0.05);
+  stage.position.set(0.2, 0, 1);
   return stage;
 }
 /** Een rijtje dieren van dichtbij, schuin van voren. */
@@ -124,6 +144,10 @@ export const SHOTS: Record<string, Shot> = {
   'raam-zon': { map: garden, from: [0.9, 1.35, 3], to: [0.2, 1.3, -0.6], animals: [], inGarden: true, stage: () => windows(0) },
   'raam-dichtbij': { map: garden, from: [-0.55, 1.45, 0.75], to: [0.15, 1.42, -0.6], animals: [], inGarden: true, stage: () => windows(0) },
   'raam-schaduw': { map: garden, from: [-1, 0.9, 2.2], to: [2.2, 1.35, 0.6], animals: [], inGarden: true, stage: () => windows(-Math.PI / 2) },
+  'raam-binnen': { map: hideHouse, from: [11.9, 1.4, -2.9], to: [11.2, 1.45, -5], animals: [] },
+  'lampen-schutting': { map: garden, from: [-5.1, 1.55, 0.55], to: [-5.95, 1.62, -0.35], animals: [] },
+  'lampen-lantaarn': { map: garden, from: [layout.lanterns[0]!.x + 0.55, 0.5, layout.lanterns[0]!.z + 0.55], to: [layout.lanterns[0]!.x, 0.25, layout.lanterns[0]!.z], animals: [] },
+  'lampen-huis': { map: garden, from: [0.3, 1.15, 2.75], to: [0.15, 1, 0.8], animals: [], inGarden: true, stage: lamps },
   'dieren-vogels': portrait('pigeon', 'chicken-brown', 'rooster'),
   'dieren-kippen': portrait('chicken-white', 'chicken-black'),
   'dieren-konijnen': portrait('rabbit-brown', 'rabbit-dutch', 'rabbit-lop', 'rabbit-white'),

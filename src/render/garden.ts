@@ -8,6 +8,7 @@ import { buildHouse } from './house';
 import { CLOSED_DOOR } from './kitchen';
 import { Lawn } from './lawn';
 import { areaOf, growsAround } from './lawnMap';
+import { lightLantern, stringLights } from './lamps';
 import { PALETTE } from './palette';
 import { buildPlant } from './plants';
 import { featherShape } from './puff';
@@ -157,16 +158,8 @@ export function buildGarden(): GardenView {
   const fence = tiled(fenceTexture, depth / 0.72, 1);
   add(box(0.1, FENCE_HEIGHT, depth), fence, minX - 0.05, FENCE_HEIGHT / 2, 0);
   add(box(0.18, 0.07, depth + 0.1), wood, minX - 0.05, FENCE_HEIGHT + 0.03, 0);
-  const bulb = new THREE.IcosahedronGeometry(0.04, 0);
-  const cord: THREE.Vector3[] = [];
-  for (let i = 0; i <= 40; i++) {
-    const t = i / 8;
-    const sag = Math.sin((t % 1) * Math.PI) * 0.26;
-    const point = new THREE.Vector3(minX + 0.1, FENCE_HEIGHT - 0.05 - sag, minZ + (i * depth) / 40);
-    cord.push(point);
-    if (i % 2) markLoose(add(bulb, glow, point.x, point.y - 0.05, point.z), 'cords').castShadow = false;
-  }
-  root.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(cord), new THREE.LineBasicMaterial({ color: '#2d2a26' })));
+  const hooks = Array.from({ length: 6 }, (_, i) => new THREE.Vector3(minX + 0.1, FENCE_HEIGHT - 0.05, minZ + (i * depth) / 5));
+  root.add(stringLights(hooks, { wall: new THREE.Vector3(-0.1, 0, 0) }));
 
   // --- Schuur en poort achteraan ---
   const gateWidth = 2.2;
@@ -237,6 +230,7 @@ export function buildGarden(): GardenView {
   const bowlGlow = new BowlGlow();
   for (const thing of gardenThings) {
     const built = buildThing(thing, looks, garden.terrain(thing.x, thing.z));
+    if (thing.name.startsWith('lantaarn')) lightLantern(built, { flame: glow, wax: frame }, thing.x);
     root.add(built);
     for (const [id, { x, z }] of Object.entries(layout.bowls)) if (thing.x === x && thing.z === z) bowlGlow.add(id, built);
     if (thing.shadow) spot(thing.x, thing.z, thing.shadow[0] * (thing.size ?? 1), thing.shadow[1] * (thing.size ?? 1));
