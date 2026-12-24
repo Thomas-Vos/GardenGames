@@ -57,6 +57,8 @@ const RESTART_TIME = 0.6;
 
 /** Hierna zie je de tuin altijd, ook als er nog iets ontbreekt. */
 const LONGEST_VEIL = 5;
+/** Zoveel nieuwe materialen komen er achter de sluier per beeld bij. */
+const NEW_PER_FRAME = 4;
 
 interface Animal {
   kind: AnimalKind;
@@ -126,6 +128,12 @@ export class SceneView {
   private frames = 0;
   /** Zoveel seconden mag de sluier nog blijven. */
   private veil = 0;
+  /** Hoe ver de browser is met de shaders van deze tuin. */
+  private shaders: 'nieuw' | 'bezig' | 'klaar' = 'nieuw';
+  /** Materialen die nog nooit getekend zijn, met wat ervan gemaakt is. Die komen achter de sluier een paar tegelijk aan de beurt. */
+  private unseen: [THREE.Material, THREE.Object3D[]][] | null = null;
+  /** Wat achter de sluier ook getekend wordt als het buiten beeld staat. */
+  private uncropped: THREE.Object3D[] = [];
 
   constructor(private readonly canvas: HTMLCanvasElement, private map: GameMap) {
     const { tier } = quality();
@@ -187,6 +195,11 @@ export class SceneView {
   /** Een tuin waar de oppervlakken nog niet van klaar zijn, blijft even achter een sluier. */
   private unveil(ready: boolean): void {
     this.veil = ready ? 0 : LONGEST_VEIL;
+    this.unseen?.forEach(([material]) => { material.visible = true; });
+    this.unseen = null;
+    this.uncropped.forEach((object) => { object.frustumCulled = true; });
+    this.uncropped = [];
+    if (!ready) this.shaders = 'nieuw';
     this.canvas.classList.toggle('veiled', !ready);
   }
 
@@ -431,11 +444,55 @@ export class SceneView {
     return { x: (point.x * 0.5 + 0.5) * this.canvas.clientWidth, y: (0.5 - point.y * 0.5) * this.canvas.clientHeight };
   }
 
-  render(dt: number): void {
-    bakeSome();
+  /**
+   * Laat de browser de shaders van deze tuin vertalen, en zegt of dat klaar is. Wie eerder tekent, wacht op elke shader
+   * apart, en dan staat de hele pagina stil.
+   */
+  private hasShaders(): boolean {
+    if (this.shaders === 'nieuw') {
+      this.shaders = 'bezig';
+      const { map } = this;
+      const done = this.post ? this.post.translate(this.scene, this.camera) : this.renderer.compileAsync(this.scene, this.camera);
+      void done.then(() => { if (map === this.map) this.shaders = 'klaar'; });
+    }
+    return this.shaders === 'klaar';
+  }
+
+  /**
+   * De videokaart maakt een materiaal pas echt klaar als hij het voor het eerst tekent. Voor een hele tuin ineens duurt dat
+   * seconden, en al die tijd reageert ook het menu niet. Daarom hier een paar per beeld. Zegt of alles geweest is.
+   */
+  private rehearse(): boolean {
+    if (!this.unseen) {
+      const all = new Map<THREE.Material, THREE.Object3D[]>();
+      this.scene.traverseVisible((object) => {
+        const { material } = object as Partial<THREE.Mesh>;
+        for (const one of Array.isArray(material) ? material : material ? [material] : []) if (one.visible) all.set(one, [...(all.get(one) ?? []), object]);
+      });
+      this.unseen = [...all];
+      this.unseen.forEach(([material]) => { material.visible = false; });
+      return false;
+    }
+    for (const [material, objects] of this.unseen.splice(0, NEW_PER_FRAME)) {
+      material.visible = true;
+      // Ook wat achter je staat: anders hapert het als je je voor het eerst omdraait.
+      for (const object of objects) if (object.frustumCulled) {
+        object.frustumCulled = false;
+        this.uncropped.push(object);
+      }
+    }
+    return this.unseen.length === 0;
+  }
+
+  /** Met `hurry` wordt er nergens op gewacht: dan is dit beeld meteen af, hoe lang het ook duurt. */
+  render(dt: number, hurry = false): void {
+    // Achter de sluier merk je niet dat het maken van oppervlakken een beeld kost.
+    bakeSome(this.veil > 0 ? 14 : undefined);
+    if (hurry) this.unveil(true);
     if (this.veil > 0) {
       this.veil -= dt;
-      if (this.veil <= 0 || !isBaking()) this.unveil(true);
+      if (this.veil > 0 && !this.hasShaders()) return;
+      if (this.veil <= 0 || (this.rehearse() && !isBaking())) this.unveil(true);
     }
     if (this.sharpness.frame(dt)) this.post?.use(this.sharpness.step);
     this.resize();

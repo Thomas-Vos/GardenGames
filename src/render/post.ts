@@ -186,6 +186,22 @@ export class Post {
     target.dispose();
   }
 
+  /** Laat de browser alle shaders vast vertalen, naast het spel. Klaar als het eerste beeld daar niet meer op hoeft te wachten. */
+  async translate(scene: THREE.Scene, camera: THREE.PerspectiveCamera): Promise<void> {
+    const { renderer, quad, flat, target, look, calm, blur, down, up, develop } = this;
+    const before = renderer.getRenderTarget();
+    // Waar je op tekent, telt mee in de shader.
+    renderer.setRenderTarget(target);
+    const jobs: Promise<unknown>[] = [renderer.compileAsync(scene, camera)];
+    for (const material of [look, calm, blur, down, up, develop]) {
+      if (material === develop) renderer.setRenderTarget(null);
+      quad.material = material;
+      jobs.push(renderer.compileAsync(quad, flat));
+    }
+    renderer.setRenderTarget(before);
+    await Promise.all(jobs);
+  }
+
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
     const { renderer, size, target, glow, air, soft, view, develop } = this;
     renderer.getDrawingBufferSize(size);

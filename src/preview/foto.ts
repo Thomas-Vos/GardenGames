@@ -365,7 +365,7 @@ function draw(shot: Shot, dt: number, time: number, acts = false): void {
     camera.fov = shot.view;
     camera.updateProjectionMatrix();
   }
-  view.render(time);
+  view.render(time, true);
   camera.fov = before;
   camera.updateProjectionMatrix();
 }
