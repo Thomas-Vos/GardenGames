@@ -55,10 +55,7 @@ const oldBrick = () => (old ??= surface('baksteenRood', {
       diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.5, 0.58, 0.4 ) + vec3( 0.006, 0.011, 0.002 ), damp * 0.8 );
       float soot = smoothstep( 1.75, 2.75, vPlace.y + ( runs - 0.5 ) * 1.3 );
       diffuseColor.rgb *= 1.0 - 0.34 * soot;
-      diffuseColor.rgb *= 1.0 - 0.26 * smoothstep( 0.62, 0.86, runs ) * smoothstep( 0.4, 1.2, vPlace.y );
-      // Hier en daar slaat zout uit de muur, het meest uit de voegen.
-      float salt = smoothstep( 0.66, 0.9, placeNoise( vPlace * 1.35 + 31.0 ) + ( placeNoise( vPlace * 23.0 ) - 0.5 ) * 0.3 );
-      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.34, 0.31, 0.28 ), salt * 0.24 );`);
+      diffuseColor.rgb *= 1.0 - 0.26 * smoothstep( 0.62, 0.86, runs ) * smoothstep( 0.4, 1.2, vPlace.y );`);
   },
 }));
 

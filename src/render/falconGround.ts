@@ -165,7 +165,7 @@ export function buildGround(root: THREE.Object3D): void {
         lay(stones, wide * w - 0.014, deep * d - 0.014, terrace.minX + (c + wide / 2) * w, terrace.minZ + (r + deep / 2) * d, 0, 0.019, 4, new THREE.Color(1.3 + warm, 1.2, 1.06 - warm).multiplyScalar(between(0.8, 1.2)));
       }
     }
-    flat(mergeGeometries(stones), surface('hardsteen', { vertexColors: true, patches: 0.25 }));
+    flat(mergeGeometries(stones), surface('hardsteen', { vertexColors: true, patches: 0.25, relief: 0.35 }));
 
     const bricks: THREE.BufferGeometry[] = [];
     const [long, thin] = [0.2, 0.1];

@@ -84,7 +84,10 @@ export function hollowLog({ add, between }: Craft): void {
       const at = broken(angle, end, deep);
       return point(angle, lerp(outside(angle, end * at), inside(angle, end * at), deep), end * at, isBuried(s));
     });
-    add(toned(inMetres(rim), (px, y, z) => {
+    // De nerf loopt naar buiten toe, zoals bij hout dat afgescheurd is.
+    const { position, uv } = rim.attributes;
+    for (let i = 0; i < uv!.count; i++) uv!.setXY(i, uv!.getX(i) * 0.16 + position!.getX(i) * 0.6, uv!.getY(i) * 2 * (Math.PI - GAP) * radius);
+    add(toned(rim, (px, y, z) => {
       const worn = 0.5 + 0.5 * noise(y * 21, px * 6, z * 21);
       return tone.set('#c9a878').lerp(old, 0.25 + 0.55 * worn).multiplyScalar(1.45 + 0.6 * noise(y * 60, 1, z * 60) ** 2);
     }), wood);

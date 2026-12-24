@@ -310,6 +310,11 @@ export const SHOTS: Record<string, Shot> = {
   'valk-hout-kop': { map: falcon, from: [-4, 1.25, 5.95], to: [-4.68, 1.2, 5.58], view: 38, animals: [] },
   'valk-hout-rug': { map: falcon, from: [-5.75, 0.8, 4.9], to: [-4.7, 0.85, 5.55], view: 58, animals: [] },
   'valk-bosrand': { map: falcon, from: [-6.6, 0.75, 1.6], to: [-9.6, 1.05, -2.4], animals: crowd([[-8, 0.6, 2.2]]) },
+  'valk-poort': { map: falcon, from: [6.9, 0.75, 3.6], to: [9.5, 0.6, 4.6], animals: crowd([[8.4, 4.9, -1.2]]) },
+  'valk-tegels': { map: falcon, from: [0.9, 0.5, -0.9], to: [1.5, 0.05, -2.3], animals: [] },
+  'valk-border': { map: falcon, from: [0.35, 0.55, 0.9], to: [-1.5, 0.35, 0.1], animals: [] },
+  'valk-achterin': { map: falcon, from: [-6.9, 0.7, -4], to: [-8.7, 0.45, -7], animals: crowd([[-7.6, -5.9, 2.2]]) },
+  'valk-hakblok': { map: falcon, from: [-7.2, 0.72, 0.4], to: [-8.9, 0.35, -1.3], animals: [] },
   'valk-pad': { map: falcon, from: [-1.6, 0.42, 3.5], to: [-3.4, 0, 4.7], animals: [animal('frog', -2.6, 4.3, 0.6)] },
   // Gras van dichtbij: tegen de zon in, met de zon mee, langs een rand, en recht naar beneden.
   'gras-tegen-zon': { map: garden, from: [-3.6, 0.6, -0.9], to: [-1.6, 0.05, 1.9], animals: [animal('frog', -2.7, 0.75, 0.6), animal('chicken-white', -1.7, 1.3, 2.2)] },
