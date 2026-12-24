@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { orchard, orchardLayout } from '../maps/orchard';
+import { Lawn } from './lawn';
+import { growsAround } from './lawnMap';
 import { box, lambert, lumpy } from './shapes';
 import * as tex from './textures';
 import { seededRandom } from './textures';
@@ -45,12 +47,6 @@ export function buildOrchard(): OrchardView {
     copy.needsUpdate = true;
     return lambert(color, copy);
   };
-  const drape = (shape: THREE.BufferGeometry, lift: number) => {
-    const points = shape.attributes.position!;
-    for (let i = 0; i < points.count; i++) points.setY(i, points.getY(i) + terrain(points.getX(i), points.getZ(i)) + lift);
-    shape.computeVertexNormals();
-    return shape;
-  };
   const spotMaterial = new THREE.MeshBasicMaterial({ map: tex.contactShadow(), transparent: true, opacity: 0.55, depthWrite: false });
   const spot = (x: number, z: number, w: number, d = w) => {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), spotMaterial);
@@ -58,7 +54,6 @@ export function buildOrchard(): OrchardView {
     root.add(mesh);
   };
 
-  const grass = tex.grass();
   const fenceTexture = tex.planks('fence');
   const leafTexture = tex.leaves();
   const leaf = lambert('#ffffff', leafTexture);
@@ -70,48 +65,14 @@ export function buildOrchard(): OrchardView {
   straw.color.set('#ffdf8e');
   const soil = lambert('#4b3a2b');
 
-  // --- Grond ---
-  const outside = add(new THREE.PlaneGeometry(110, 110).rotateX(-Math.PI / 2), tiled(grass, 44, 44), 0, -0.03, 0);
-  const lawnShape = new THREE.PlaneGeometry(width, depth, width * 5, depth * 5).rotateX(-Math.PI / 2);
-  const colors: number[] = [];
-  const points = lawnShape.attributes.position!;
-  for (let i = 0; i < points.count; i++) {
-    const [x, z] = [points.getX(i), points.getZ(i)];
-    const dry = 0.5 + 0.5 * Math.sin(x * 0.7 + Math.sin(z * 0.6) * 1.7) * Math.cos(z * 0.9 + x * 0.3);
-    const light = 0.88 + random() * 0.08;
-    colors.push(light * (0.9 + dry * 0.14), light, light * (0.95 - dry * 0.14));
-  }
-  lawnShape.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  const lawnMaterial = tiled(grass, 8, 6.4);
-  lawnMaterial.vertexColors = true;
-  const lawn = add(drape(lawnShape, 0), lawnMaterial, 0, 0, 0);
-  outside.castShadow = lawn.castShadow = false;
-
-  // Graspollen, niet door water, bedden en andere voorwerpen heen.
-  const covered = (x: number, z: number) =>
-    Math.hypot(x - layout.pond.x, z - layout.pond.z) < layout.pond.radius + 0.15 ||
-    orchard.colliders.some((c) => c.base === undefined && (c.kind === 'circle'
-      ? Math.hypot(x - c.x, z - c.z) < c.r + 0.1
-      : Math.abs(x - c.x) < c.halfW + 0.1 && Math.abs(z - c.z) < c.halfD + 0.1));
-  const tufts = new THREE.InstancedMesh(new THREE.ConeGeometry(0.009, 0.12, 3).translate(0, 0.05, 0), lambert('#ffffff'), 9000);
-  const blades = ['#5f6e42', '#70804d', '#4f5f33', '#86875a'].map((color) => new THREE.Color(color));
-  const place = new THREE.Object3D();
-  for (let i = 0; i < tufts.count; i += 6) {
-    const x = minX + 0.1 + random() * (width - 0.2);
-    const z = minZ + 0.1 + random() * (depth - 0.2);
-    const hidden = covered(x, z);
-    for (let j = 0; j < 6; j++) {
-      place.position.set(x + (random() - 0.5) * 0.08, 0, z + (random() - 0.5) * 0.08);
-      place.position.y = hidden ? -1 : terrain(place.position.x, place.position.z);
-      place.rotation.set((random() - 0.5) * 0.7, random() * 3, (random() - 0.5) * 0.7);
-      place.scale.setScalar(0.7 + random() * 0.9);
-      place.updateMatrix();
-      tufts.setMatrixAt(i + j, place.matrix);
-      tufts.setColorAt(i + j, blades[Math.floor(random() * blades.length)]!);
-    }
-  }
-  tufts.receiveShadow = true;
-  root.add(markLoose(tufts, 'grass'));
+  // --- Grond en gras ---
+  root.add(new Lawn({
+    bounds: layout.bounds,
+    terrain,
+    bare: [{ kind: 'circle', x: layout.pond.x, z: layout.pond.z, r: layout.pond.radius + 0.12 }],
+    obstacles: orchard.colliders.filter(growsAround),
+    seed: 11,
+  }));
 
   // --- Schutting rondom ---
   const { shed } = layout;

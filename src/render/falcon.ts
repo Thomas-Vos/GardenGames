@@ -5,6 +5,8 @@ import { falconThings, groundPlants, type FalconLook } from '../maps/falconThing
 import { isOver } from '../sim/shape';
 import { bakeGarden } from './bake';
 import { WILD_HEDGE, buildHedge } from './hedge';
+import { Lawn } from './lawn';
+import { areaOf, growsAround } from './lawnMap';
 import { buildPlant } from './plants';
 import { box, lambert, lumpy } from './shapes';
 import { falconStatue } from './statue';
@@ -81,7 +83,6 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
     return mesh;
   };
 
-  const grass = tex.grass();
   const fenceTexture = tex.planks('fence');
   const boards = tex.planks('gate');
   const signBoards = tex.planks('sign');
@@ -178,26 +179,6 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
   }
 
   function buildGround(): void {
-    // Bosgrond buiten de tuin.
-    flat(add(new THREE.PlaneGeometry(110, 110).rotateX(-Math.PI / 2), tiled(grass, 44, 44, '#9a8d6a'), 0, -0.03, 0));
-    const lawn = new THREE.PlaneGeometry(width, depth, width * 5, depth * 5).rotateX(-Math.PI / 2);
-    const points = lawn.attributes.position!;
-    const colors: number[] = [];
-    for (let i = 0; i < points.count; i++) {
-      const [x, z] = [points.getX(i), points.getZ(i)];
-      points.setY(i, terrain(x, z));
-      const dry = 0.5 + 0.5 * Math.sin(x * 0.8 + Math.sin(z * 0.7) * 1.7) * Math.cos(z * 0.9 + x * 0.3);
-      // Langs de bosrand groeit het gras in de schaduw.
-      const edge = Math.min(1, 0.72 + 0.28 * Math.min(maxZ - z, x - minX, maxX - x));
-      const light = (0.88 + random() * 0.08) * edge;
-      colors.push(light * (0.88 + dry * 0.14), light, light * (0.95 - dry * 0.14));
-    }
-    lawn.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-    lawn.computeVertexNormals();
-    const lawnMaterial = tiled(grass, 7.6, 6);
-    lawnMaterial.vertexColors = true;
-    flat(add(lawn, lawnMaterial, 0, 0, 0));
-
     /** Kale grond met een golvende rand, die de heuvels volgt. */
     const earth = (material: THREE.Material, y: number, rows: number, columns: number, spot: (u: number, v: number) => readonly [number, number]) => {
       const shape = new THREE.PlaneGeometry(1, 1, columns, rows);
@@ -261,7 +242,6 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
     pathShape.setAttribute('uv', new THREE.Float32BufferAttribute(grains, 2));
     pathShape.computeVertexNormals();
     flat(add(pathShape, new THREE.MeshStandardMaterial({ color: '#c2b89e', map: grain, vertexColors: true, flatShading: true, side: THREE.DoubleSide }), 0, 0, 0));
-    const onPath = (x: number, z: number) => line.some((p) => Math.hypot(p.x - x, p.z - z) < layout.path.width / 2 + 0.02);
 
     // Tegels: licht op het terras en voor de garage, donker in de doorgang.
     const joint = lambert('#4b4943', grain);
@@ -288,30 +268,22 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
     paving.receiveShadow = true;
     root.add(paving);
 
-    // Graspollen, niet door pad, tegels en voorwerpen heen. Op kale grond staat er hier en daar een.
-    const onStrip = (x: number, z: number) => x < strip.maxX && z < strip.maxZ - 0.3 && x > strip.minX + Math.max(0, z - left.maxZ) * 0.4;
-    const tufts = new THREE.InstancedMesh(new THREE.ConeGeometry(0.009, 0.12, 3).translate(0, 0.05, 0), lambert('#ffffff'), 7800);
-    const blades = ['#5f6e42', '#70804d', '#4f5f33', '#86875a'].map((color) => new THREE.Color(color));
-    const solid = falcon.colliders.filter((c) => c.base === undefined);
-    const covered = (x: number, z: number) => areas.some(([area]) => isIn(area, x, z, 0.05)) || isIn(start, x, z, 0.05) || onPath(x, z) || solid.some((c) => isOver(c, x, z, 0.08));
-    for (let i = 0; i < tufts.count; i += 6) {
-      let [x, z, hidden] = [0, 0, true];
-      for (let attempt = 0; hidden && attempt < 4; attempt++) {
-        [x, z] = [minX + 0.1 + random() * (width - 0.2), minZ + 0.1 + random() * (depth - 0.2)];
-        hidden = covered(x, z) || ((onStrip(x, z) || beds.some((bed) => isIn(bed, x, z))) && random() > 0.12);
-      }
-      for (let j = 0; j < 6; j++) {
-        const [px, pz] = [x + (random() - 0.5) * 0.08, z + (random() - 0.5) * 0.08];
-        place.position.set(px, hidden ? -1 : terrain(px, pz), pz);
-        place.rotation.set((random() - 0.5) * 0.7, random() * 3, (random() - 0.5) * 0.7);
-        place.scale.setScalar(0.7 + random() * 0.9);
-        place.updateMatrix();
-        tufts.setMatrixAt(i + j, place.matrix);
-        tufts.setColorAt(i + j, blades[Math.floor(random() * blades.length)]!);
-      }
-    }
-    tufts.receiveShadow = true;
-    root.add(markLoose(tufts, 'grass'));
+    // Gras, niet door pad, tegels en voorwerpen heen. Op kale grond staat er hier en daar een spriet.
+    const solid = falcon.colliders.filter(growsAround);
+    const thin = { density: 0.1, height: 0.045, dryness: 0.35 };
+    root.add(new Lawn({
+      bounds: layout.bounds,
+      terrain,
+      bare: [...areas.map(([area]) => areaOf(area)), areaOf(start), { kind: 'line', points: line, width: layout.path.width }],
+      obstacles: solid,
+      patches: [
+        // De strook loopt schuin uit in het gras.
+        { ...thin, area: areaOf({ ...strip, maxZ: left.maxZ }), soft: 0.3 },
+        { ...thin, area: areaOf({ minX: strip.minX + 0.3, maxX: strip.maxX - 0.9, minZ: left.maxZ - 0.5, maxZ: strip.maxZ + 0.2 }), soft: 0.8 },
+        ...beds.map((bed) => ({ ...thin, area: areaOf(bed), soft: 0.2 })),
+      ],
+      seed: 37,
+    }));
 
     // Dor blad uit het bos, vooral op de strook.
     const litter = new THREE.InstancedMesh(new THREE.CircleGeometry(0.035, 5).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#ffffff', side: THREE.DoubleSide }), 420);

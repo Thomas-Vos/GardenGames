@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { yard } from '../maps/yard';
 import { yardLayout } from '../maps/yardLayout';
 import { groundPlants, yardThings, type YardLook } from '../maps/yardThings';
-import { isOver } from '../sim/shape';
 import { buildHedge } from './hedge';
+import { Lawn } from './lawn';
+import { areaOf, growsAround } from './lawnMap';
 import { buildPlant } from './plants';
 import { box, lambert, lumpy } from './shapes';
 import { brigStatue } from './ship';
@@ -32,7 +33,7 @@ export function buildYard(): YardView {
   const root = new THREE.Group();
   const layout = yardLayout;
   const { minX, maxX, minZ, maxZ } = layout.bounds;
-  const [width, depth] = [maxX - minX, maxZ - minZ];
+  const width = maxX - minX;
   const { terrain } = yard;
   const random = seededRandom(277);
   const { start, outbuilding, smallShed, house, pond, terrace, dark, hedge } = layout;
@@ -58,7 +59,6 @@ export function buildYard(): YardView {
     return mesh;
   };
 
-  const grass = tex.grass();
   const fenceTexture = tex.planks('fence');
   const boards = tex.planks('gate');
   const leafTexture = tex.leaves();
@@ -103,24 +103,6 @@ export function buildYard(): YardView {
   ship.rotation.y = brig.turn;
   ship.scale.setScalar(brig.size);
 
-  // --- Gras ---
-  flat(add(new THREE.PlaneGeometry(110, 110).rotateX(-Math.PI / 2), tiled(grass, 44, 44), 0, -0.03, 0));
-  const lawn = new THREE.PlaneGeometry(width, depth, width * 5, depth * 5).rotateX(-Math.PI / 2);
-  const points = lawn.attributes.position!;
-  const colors: number[] = [];
-  for (let i = 0; i < points.count; i++) {
-    const [x, z] = [points.getX(i), points.getZ(i)];
-    points.setY(i, terrain(x, z));
-    const dry = 0.5 + 0.5 * Math.sin(x * 0.8 + Math.sin(z * 0.7) * 1.7) * Math.cos(z * 0.9 + x * 0.3);
-    const light = 0.88 + random() * 0.08;
-    colors.push(light * (0.88 + dry * 0.14), light, light * (0.95 - dry * 0.14));
-  }
-  lawn.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  lawn.computeVertexNormals();
-  const lawnMaterial = tiled(grass, 7.2, 5.6);
-  lawnMaterial.vertexColors = true;
-  flat(add(lawn, lawnMaterial, 0, 0, 0));
-
   // --- Het lichte pad: een slingerend lint over de heuvels ---
   const curve = new THREE.CatmullRomCurve3(layout.path.points.map(([x, z]) => new THREE.Vector3(x, 0, z)));
   const line = curve.getSpacedPoints(70);
@@ -153,7 +135,6 @@ export function buildYard(): YardView {
   pathShape.computeVertexNormals();
   const gravel = new THREE.MeshStandardMaterial({ color: '#c2b89e', map: grain, vertexColors: true, flatShading: true, side: THREE.DoubleSide });
   flat(add(pathShape, gravel, 0, 0, 0));
-  const onPath = (x: number, z: number) => line.some((p) => Math.hypot(p.x - x, p.z - z) < layout.path.width / 2 + 0.02);
 
   // --- Tegels: licht op het terras, donker eronder ---
   const place = new THREE.Object3D();
@@ -198,24 +179,14 @@ export function buildYard(): YardView {
     blade.scale.y = 0.6 + random() * 0.6;
   }
 
-  // --- Graspollen, niet door pad, tegels en voorwerpen heen ---
-  const tufts = new THREE.InstancedMesh(new THREE.ConeGeometry(0.009, 0.12, 3).translate(0, 0.05, 0), lambert('#ffffff'), 7800);
-  const blades = ['#5f6e42', '#70804d', '#4f5f33', '#86875a'].map((color) => new THREE.Color(color));
-  for (let i = 0; i < tufts.count; i += 6) {
-    const [x, z] = [minX + 0.1 + random() * (width - 0.2), minZ + 0.1 + random() * (depth - 0.2)];
-    const hidden = isIn(terrace, x, z, 0.05) || isIn(dark, x, z, 0.05) || isIn(start, x, z, 0.05) || onPath(x, z) || yard.colliders.some((c) => c.base === undefined && isOver(c, x, z, 0.08));
-    for (let j = 0; j < 6; j++) {
-      const [px, pz] = [x + (random() - 0.5) * 0.08, z + (random() - 0.5) * 0.08];
-      place.position.set(px, hidden ? -1 : terrain(px, pz), pz);
-      place.rotation.set((random() - 0.5) * 0.7, random() * 3, (random() - 0.5) * 0.7);
-      place.scale.setScalar(0.7 + random() * 0.9);
-      place.updateMatrix();
-      tufts.setMatrixAt(i + j, place.matrix);
-      tufts.setColorAt(i + j, blades[Math.floor(random() * blades.length)]!);
-    }
-  }
-  tufts.receiveShadow = true;
-  root.add(markLoose(tufts, 'grass'));
+  // --- Gras, niet door pad, tegels en voorwerpen heen ---
+  root.add(new Lawn({
+    bounds: layout.bounds,
+    terrain,
+    bare: [areaOf(terrace), areaOf(dark), areaOf(start), { kind: 'line', points: line, width: layout.path.width - 0.04 }],
+    obstacles: yard.colliders.filter(growsAround),
+    seed: 23,
+  }));
 
   // --- Hosta's en varens in de volle grond ---
   const species = [buildPlant(0), buildPlant(1)].map(({ leaves }) => leaves);
@@ -398,9 +369,8 @@ export function buildYard(): YardView {
 
   /** Wat je over de schutting en de heg heen ziet. Daar komt niemand. */
   function buildSurroundings(): void {
-    // Het rechte pad achter de tuin, en het gazon van de buren links.
+    // Het rechte pad achter de tuin.
     flat(wall(lambert('#8b7a63', grain), -45, 45, -0.03, 0.0, minZ - 3.6, minZ - 1.1));
-    flat(wall(tiled(grass, 5, 6, '#c7e08f'), -26, minX - 4.5, -0.03, 0.004, minZ - 0.6, 12));
     // Het lage dak van de buren achter de heg, met zonnepanelen.
     const shed = { minX: -6, maxX: 3.4, minZ: maxZ + 2, maxZ: maxZ + 6 };
     wall(brick(9, 2.4), shed.minX, shed.maxX, 0, 2.4, shed.minZ, shed.maxZ);

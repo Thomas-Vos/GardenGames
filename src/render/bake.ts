@@ -53,9 +53,11 @@ export function bake(root: THREE.Object3D): THREE.Group {
   return baked;
 }
 
+const isInstanced = (mesh: THREE.Mesh): boolean => mesh instanceof THREE.InstancedMesh || mesh.geometry instanceof THREE.InstancedBufferGeometry;
+
 /**
  * Hetzelfde voor een hele tuin. Wat schaduw geeft en waar je doorheen kunt blijft apart, en wat in `moving` zit
- * of al in één keer getekend wordt (InstancedMesh) blijft zoals het is.
+ * of al in één keer getekend wordt (InstancedMesh, grassprieten) blijft zoals het is.
  */
 export function bakeGarden(root: THREE.Group, moving: readonly THREE.Object3D[]): void {
   root.updateMatrixWorld(true);
@@ -64,7 +66,7 @@ export function bakeGarden(root: THREE.Group, moving: readonly THREE.Object3D[])
   const collect = (object: THREE.Object3D): void => {
     if (moving.includes(object)) return;
     object.children.forEach(collect);
-    if (!(object instanceof THREE.Mesh) || object instanceof THREE.InstancedMesh || Array.isArray(object.material)) return;
+    if (!(object instanceof THREE.Mesh) || isInstanced(object) || Array.isArray(object.material)) return;
     const { castShadow, userData: { loose } } = object;
     const key = `${castShadow} ${String(loose)}`;
     const bin = bins.get(key) ?? { group: new THREE.Group(), castShadow, loose };
