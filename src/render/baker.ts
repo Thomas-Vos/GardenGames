@@ -276,8 +276,13 @@ class Oven {
     const { gl } = this;
     const programs = list.map(({ recipe }) => this.start(`${library(recipe)}\n${recipe.glsl}\n${PAINT_MAIN}`));
     list.forEach((item, i) => {
-      const program = this.link(programs[i]!, item.name);
-      this.make(item, program);
+      const program = programs[i]!;
+      try {
+        this.make(item, this.link(program, item.name));
+      } catch (error) {
+        // Eén kapot recept mag de rest niet tegenhouden: dit oppervlak blijft effen.
+        console.error(error);
+      }
       gl.deleteProgram(program);
     });
   }

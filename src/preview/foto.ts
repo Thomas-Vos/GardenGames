@@ -73,10 +73,13 @@ export const SHOTS: Record<string, Shot> = {
   'dieren-klein': portrait('hedgehog', 'frog'),
 };
 
-/** Eén oppervlak op een vloer, een muur, een bol, een balk en een paal. Alles op ware grootte. */
+/**
+ * Eén oppervlak op een vloer, een muur, een bol, een balk en een paal. Alles op ware grootte.
+ * Met een tint bekijken kan ook: `npm run foto -- --vraag tint=5a875e oppervlak-keramiek`.
+ */
 function samples(name: SurfaceName): THREE.Object3D {
   const stage = new THREE.Group();
-  const material = surface(name);
+  const material = surface(name, { tint: `#${new URLSearchParams(location.search).get('tint') ?? 'ffffff'}` });
   const grain = grainOf(material);
   const show = (shape: THREE.BufferGeometry, x: number, y: number, z: number) => {
     const mesh = new THREE.Mesh(shape, material);
