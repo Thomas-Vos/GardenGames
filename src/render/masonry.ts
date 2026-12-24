@@ -67,7 +67,7 @@ export function wornRect(w: number, d: number, random: () => number, cuts = 0, w
 }
 
 /** Stenen uit de oven: dezelfde vier kleuren als `baksteenRood`, maar dan als tint van `gebakkenKlei`. */
-const FIRED = ['#7d5146', '#a5654f', '#b8775c', '#c08a70', '#6b4b46'].map((c) => new THREE.Color(c));
+const FIRED = ['#7c5a50', '#9c6a57', '#ab7a65', '#b38a76', '#6a504b'].map((c) => new THREE.Color(c));
 export const firedTone = (random: () => number): THREE.Color => FIRED[Math.floor(random() * FIRED.length)]!.clone().multiplyScalar(0.8 + 0.3 * random());
 
 export const clay = () => surface('gebakkenKlei', { vertexColors: true });

@@ -3,10 +3,9 @@ import { falcon } from '../maps/falcon';
 import { falconLayout } from '../maps/falconLayout';
 import { falconThings, groundPlants, type FalconLook } from '../maps/falconThings';
 import { bakeGarden } from './bake';
+import { buildGround } from './falconGround';
 import { buildHouse } from './falconHouse';
 import { WILD_HEDGE, buildHedge } from './hedge';
-import { Lawn } from './lawn';
-import { areaOf, growsAround } from './lawnMap';
 import { plants } from './plants';
 import { box, lambert, lumpy } from './shapes';
 import { falconStatue } from './statue';
@@ -45,7 +44,7 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
   const depth = maxZ - minZ;
   const { terrain } = falcon;
   const random = seededRandom(613);
-  const { start, house, passage, terrace, apron, strip, beds, log } = layout;
+  const { house, log } = layout;
   const { left, back, right } = house;
 
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = root) => {
@@ -55,29 +54,11 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
     parent.add(mesh);
     return mesh;
   };
-  /** Een blok tussen twee hoeken. `scale` is hoeveel meter één herhaling van de texture is, opzij en omhoog. */
-  const wall = (material: THREE.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, scale?: readonly [number, number]) => {
-    const [w, h, d] = [x1 - x0, y1 - y0, z1 - z0];
-    const shape = box(w, h, d);
-    if (scale) {
-      const uv = shape.attributes.uv!;
-      const sides = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]] as const;
-      for (let i = 0; i < uv.count; i++) {
-        const [across, up] = sides[Math.floor(i / 4)]!;
-        uv.setXY(i, (uv.getX(i) * across) / scale[0], (uv.getY(i) * up) / scale[1]);
-      }
-    }
-    return add(shape, material, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-  };
   const tiled = (texture: THREE.Texture, x: number, y: number, color = '#ffffff') => {
     const copy = texture.clone();
     copy.repeat.set(x, y);
     copy.needsUpdate = true;
     return lambert(color, copy);
-  };
-  const flat = (mesh: THREE.Mesh) => {
-    mesh.castShadow = false;
-    return mesh;
   };
 
   const fenceTexture = tex.planks('fence');
@@ -120,7 +101,7 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
   buildBirdBath();
   buildStatues();
   buildLog();
-  buildGround();
+  buildGround(root);
   buildPlants();
   const hinges = buildHouse(root);
   buildBorders();
@@ -178,115 +159,6 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
     for (const end of [-1, 1]) add(new THREE.RingGeometry(hollow + 0.04, radius, 11, 1, ...arc).rotateY((end * Math.PI) / 2), looks.plank, (end * length) / 2, 0, 0, trunk);
     // Mos bovenop.
     for (let i = 0; i < 9; i++) markLoose(add(new THREE.IcosahedronGeometry(0.09, 0), leaf, (random() - 0.5) * (length - 0.3), radius - 0.02, (random() - 0.5) * 0.3, trunk), 'leaves').scale.set(1.3, 0.35, 1);
-  }
-
-  function buildGround(): void {
-    /** Kale grond met een golvende rand, die de heuvels volgt. */
-    const earth = (material: THREE.Material, y: number, rows: number, columns: number, spot: (u: number, v: number) => readonly [number, number]) => {
-      const shape = new THREE.PlaneGeometry(1, 1, columns, rows);
-      const { position, uv } = shape.attributes;
-      const tones: number[] = [];
-      for (let i = 0; i < position!.count; i++) {
-        const [x, z] = spot((i % (columns + 1)) / columns, Math.floor(i / (columns + 1)) / rows);
-        position!.setXYZ(i, x, terrain(x, z) + y, z);
-        uv!.setXY(i, x * 0.8, z * 0.8);
-        const patch = 0.9 + 0.12 * Math.sin(x * 1.9 + Math.sin(z * 1.3) * 2) * Math.cos(z * 1.1 - x * 0.6) + (random() - 0.5) * 0.16;
-        tones.push(patch, patch * 0.98, patch * 0.95);
-      }
-      shape.setAttribute('color', new THREE.Float32BufferAttribute(tones, 3));
-      shape.computeVertexNormals();
-      flat(add(shape, material, 0, 0, 0));
-    };
-    const bare = (color: string) => new THREE.MeshStandardMaterial({ color, map: grain, vertexColors: true, flatShading: true });
-    earth(bare('#926650'), 0.012, 60, 20, (u, v) => {
-      const z = strip.minZ + v * (strip.maxZ + 0.5 - strip.minZ);
-      const past = Math.max(0, z - left.maxZ + 0.1);
-      const from = strip.minX + past * 0.35;
-      const to = strip.maxX - past ** 2 * 0.75 + (past ? Math.sin(z * 5) * 0.1 : 0);
-      const x = from + u * (to - from);
-      return [x, z + v ** 8 * Math.sin(x * 3.1) * 0.25];
-    });
-    const soil = bare('#5b4635');
-    for (const bed of beds) {
-      earth(soil, 0.009, 20, 6, (u, v) => {
-        const wave = Math.sin(v * 17 + bed.minX) * 0.07;
-        const [from, to] = [bed.minX + (bed.minX > left.maxX ? wave : 0), bed.maxX - wave];
-        return [from + u * (to - from), bed.minZ + v * (bed.maxZ - bed.minZ)];
-      });
-    }
-
-    // Het lichte pad: een slingerend lint over de heuvels.
-    const curve = new THREE.CatmullRomCurve3(layout.path.points.map(([x, z]) => new THREE.Vector3(x, 0, z)));
-    const line = curve.getSpacedPoints(80);
-    const [ribbon, tones, grains]: [number[], number[], number[]] = [[], [], []];
-    const rows = line.map((p, i) => {
-      const ahead = line[Math.min(line.length - 1, i + 1)]!.clone().sub(line[Math.max(0, i - 1)]!).normalize();
-      return [-1, -0.4, 0.4, 1].map((side) => {
-        const reach = side * (layout.path.width / 2 + (Math.abs(side) === 1 ? (random() - 0.5) * 0.08 : 0));
-        const [x, z] = [p.x - ahead.z * reach, p.z + ahead.x * reach];
-        return [x, terrain(x, z) + 0.017, z] as const;
-      });
-    });
-    for (let i = 0; i < rows.length - 1; i++) {
-      for (let s = 0; s < 3; s++) {
-        const [a, b, c, d] = [rows[i]![s]!, rows[i]![s + 1]!, rows[i + 1]![s]!, rows[i + 1]![s + 1]!];
-        const light = 0.86 + random() * 0.14;
-        for (const corner of [a, c, b, b, c, d]) {
-          ribbon.push(...corner);
-          grains.push(corner[0] * 1.6, corner[2] * 1.6);
-          tones.push(light, light, light);
-        }
-      }
-    }
-    const pathShape = new THREE.BufferGeometry();
-    pathShape.setAttribute('position', new THREE.Float32BufferAttribute(ribbon, 3));
-    pathShape.setAttribute('color', new THREE.Float32BufferAttribute(tones, 3));
-    pathShape.setAttribute('uv', new THREE.Float32BufferAttribute(grains, 2));
-    pathShape.computeVertexNormals();
-    flat(add(pathShape, new THREE.MeshStandardMaterial({ color: '#c2b89e', map: grain, vertexColors: true, flatShading: true, side: THREE.DoubleSide }), 0, 0, 0));
-
-    // Tegels: licht op het terras en voor de garage, donker in de doorgang.
-    const joint = lambert('#4b4943', grain);
-    const lane = { minX: left.minX - 0.25, maxX: terrace.minX, minZ: passage.minZ, maxZ: passage.maxZ };
-    const areas: readonly (readonly [Rect, number, string])[] = [[terrace, 0.5, '#c3b49c'], [apron, 0.6, '#b5afa2'], [lane, 0.4, '#8f8578']];
-    const tiles = areas.flatMap(([area, size, color]) => {
-      const [columns, lines] = [Math.round((area.maxX - area.minX) / size), Math.round((area.maxZ - area.minZ) / size)];
-      const [stepX, stepZ] = [(area.maxX - area.minX) / columns, (area.maxZ - area.minZ) / lines];
-      // Donkere voegen.
-      flat(wall(joint, area.minX, area.maxX, -0.02, 0.006, area.minZ, area.maxZ));
-      return Array.from({ length: columns * lines }, (_, i) => ({
-        x: area.minX + ((i % columns) + 0.5) * stepX, z: area.minZ + (Math.floor(i / columns) + 0.5) * stepZ, w: stepX - 0.018, d: stepZ - 0.018, color,
-      }));
-    });
-    const paving = new THREE.InstancedMesh(box(1, 0.03, 1), lambert('#ffffff', grain), tiles.length);
-    tiles.forEach(({ x, z, w, d, color }, i) => {
-      place.position.set(x, 0.001, z);
-      place.rotation.set(0, 0, 0);
-      place.scale.set(w, 1, d);
-      place.updateMatrix();
-      paving.setMatrixAt(i, place.matrix);
-      paving.setColorAt(i, tone.set(color).multiplyScalar(0.84 + random() * 0.16));
-    });
-    paving.receiveShadow = true;
-    root.add(paving);
-
-    // Gras, niet door pad, tegels en voorwerpen heen. Op kale grond staat er hier en daar een spriet.
-    const thin = { density: 0.1, height: 0.045, dryness: 0.35 };
-    root.add(new Lawn({
-      bounds: layout.bounds,
-      terrain,
-      bare: [...areas.map(([area]) => areaOf(area)), areaOf(start), { kind: 'line', points: line, width: layout.path.width }],
-      obstacles: falcon.colliders.filter(growsAround),
-      patches: [
-        // De strook loopt schuin uit in het gras.
-        { ...thin, area: areaOf({ ...strip, maxZ: left.maxZ }), soft: 0.3 },
-        { ...thin, area: areaOf({ minX: strip.minX + 0.3, maxX: strip.maxX - 0.9, minZ: left.maxZ - 0.5, maxZ: strip.maxZ + 0.2 }), soft: 0.8 },
-        ...beds.map((bed) => ({ ...thin, area: areaOf(bed), soft: 0.2 })),
-      ],
-      // Uit het bos waait dor blad aan, vooral op de strook.
-      flora: { trees: layout.trees, litter: [{ ...strip, count: 340 }, { minX, maxX, minZ: maxZ - 1.6, maxZ: maxZ - 0.1, count: 90 }] },
-      seed: 37,
-    }));
   }
 
   function buildPlants(): void {
