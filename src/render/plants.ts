@@ -6,7 +6,7 @@ import { markLoose } from './loose';
 import { inMetres } from './metric';
 import { quality } from './quality';
 import { merge } from './shapes';
-import { plain } from './surface';
+import { plain, surface } from './surface';
 import { seededRandom } from './textures';
 
 /**
@@ -226,14 +226,14 @@ const GROW: Record<PlantKind, (beds: Beds) => void> = {
     const { path, tip } = arch(new THREE.Vector3(), heading, 0.02, 0.12, between(1.35, 1.6), 8);
     leaf.stem(path, 0.015, 0.0095, tone(0.95, 0.98, 0.85), 'steel', 8, 0.01);
     const curve = new THREE.CatmullRomCurve3(path);
-    const count = 11;
+    const count = 15;
     for (let i = 0; i < count; i++) {
       const t = lerp(0.1, 0.92, i / (count - 1));
       const side = i * 2.4 + between(-0.3, 0.3);
       const stalk = arch(curve.getPoint(t), side, 0.75, 1.35, lerp(0.14, 0.05, t), 3);
       leaf.stem(stalk.path, 0.0045, 0.0032, tone(1, 1, 0.85), 'steel', 5);
       const isOld = i === 0;
-      const size = lerp(0.27, 0.11, Math.abs(t - 0.4) * 1.5) * between(0.9, 1.1);
+      const size = lerp(0.33, 0.13, Math.abs(t - 0.4) * 1.5) * between(0.85, 1.12);
       leaf.leaf('hartblad', { at: stalk.tip, along: stalk.along, up: stalk.up, heel: 0.1, length: size, width: size * 0.82, rows: spanned(5), fold: 0.2, droop: 1.15, wave: 0.06, tint: isOld ? tone(1.45, 1.05, 0.7) : mixed(between, 0.95), foot: mixed(between, 0.7), loose: 0.014 });
     }
     // De hals buigt, zodat de bloem naar voren kijkt.
@@ -277,7 +277,7 @@ const GROW: Record<PlantKind, (beds: Beds) => void> = {
       const [heading, lean] = onBall(i, some(40), 0.52);
       spray.card('kruid', { at: foot(heading, 0.02 * lean), along: toward(heading, lean), up: above(heading, lean).applyAxisAngle(toward(heading, lean), between(-1, 1)), length: between(0.08, 0.13), width: 0.05, rows: 2, droop: 0.7, fold: 0.3, tint: tone(0.8, 0.86, 0.95, between(0.75, 1.1)), outward: toward(heading, lean).multiplyScalar(0.4), loose: 0.004 });
     }
-    for (let i = 0; i < 14; i++) leaf.disc('geraniumbloem', { at: toward(i * 2.4, 0.2 + i * 0.07).multiplyScalar(0.11), up: toward(i * 2.4, 0.5), radius: 0.006, tint: tone(0.85, 0.65, 0.9), sides: 5 });
+    for (let i = 0; i < 24; i++) leaf.disc('geraniumbloem', { at: toward(i * 2.4, 0.15 + i * 0.045).multiplyScalar(between(0.075, 0.095)), up: toward(i * 2.4, 0.5), radius: between(0.004, 0.0065), tint: tone(0.85, 0.65, 0.9), sides: 5 });
   },
 
   /** Een stevige krop met grote, blauwgroene buitenbladeren. */
@@ -508,7 +508,7 @@ export function buildPlant(index: number): { tub: THREE.Mesh; leaves: THREE.Grou
     [bottom - 0.02, 0], [bottom - 0.006, 0.003], [bottom, 0.015], [top - 0.035, height - lip - 0.012], [top - 0.006, height - lip - 0.004], [top, height - lip + 0.006], [top, height - 0.01],
     [top - 0.004, height - 0.002], [top - 0.01, height], [top - 0.032, height], [top - 0.04, height - 0.006], [top - 0.05, SOIL - 0.03],
   ].map(([x, y]) => new THREE.Vector2(x, y)), isRich() ? 40 : 18);
-  const pot = withShadow(new THREE.Mesh(inMetres(wall), plain('#7f8587', 0.62, 0, { patches: 0.35, grime: 0.5 })));
+  const pot = withShadow(new THREE.Mesh(inMetres(wall), surface('beton', { tint: '#b9bec0', relief: 0.6, grime: 0.5 })));
   pot.name = 'plant';
   const random = seededRandom(index * 13 + 1);
   const earth = new THREE.CircleGeometry(top - 0.042, 28, 0).rotateX(-Math.PI / 2);
