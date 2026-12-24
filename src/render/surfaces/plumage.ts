@@ -161,13 +161,10 @@ export const plumage = {
           p.height = 0.7 - scale * 0.5 + fine * 0.2;
           p.rough = 0.86;
         } else if (cell == 25) {
-          // Kam en lellen: dicht op elkaar staande bobbeltjes.
-          vec3 c = cells(at * vec2(24.0, 48.0), vec2(4096.0), 0.8);
-          vec3 d = cells(at * vec2(11.0, 22.0) + 4.0, vec2(4096.0), 0.9);
-          float bump = 1.0 - smoothstep(0.1, 0.62, c.x);
-          light = 0.75 * (0.8 + 0.22 * bump + (fine - 0.5) * 0.22 + (d.z - 0.5) * 0.12);
-          p.height = 0.25 + bump * 0.45 + (1.0 - d.x) * 0.2;
-          p.rough = 0.44 + 0.16 * (1.0 - bump);
+          // Kam en lellen: vlekkerig. De bobbeltjes maakt de shader, die weet hoe groot het echt is.
+          float spots = fbm(at * vec2(7.0, 5.0), vec2(4096.0), 3);
+          light = 0.75 * (0.82 + 0.3 * (spots - 0.4) + (fine - 0.5) * 0.12);
+          p.rough = 0.5;
         } else if (cell == 26 || cell == 27) {
           // Poten: grote, overlappende platen van voren en fijne schubjes van achteren.
           bool isToe = cell == 27;
@@ -208,9 +205,9 @@ export const plumage = {
           p.rough = 0.04;
         } else if (cell == 30) {
           // Kale huid op de kop: plooitjes en poriën.
-          float folds = ridged(at * vec2(9.0, 18.0) + 2.0, vec2(4096.0), 3);
-          light = 0.75 * (0.8 + 0.22 * folds + (fine - 0.5) * 0.3);
-          p.height = 0.3 + folds * 0.45 + fine * 0.2;
+          float folds = fbm(at * vec2(8.0, 16.0) + 2.0, vec2(4096.0), 3);
+          light = 0.75 * (0.8 + 0.3 * (folds - 0.4) + (fine - 0.5) * 0.3);
+          p.height = 0.3 + folds * 0.3 + fine * 0.2;
           p.rough = 0.6;
         }
         p.color = pow(vec3(light, mark, 0.0), vec3(1.0 / 2.2));

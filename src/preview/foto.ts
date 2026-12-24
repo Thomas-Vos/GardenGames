@@ -23,7 +23,7 @@ import { GREEN } from './groen';
 type Place = readonly [x: number, y: number, z: number];
 interface Spot { kind: AnimalKind; x: number; z: number; yaw: number; speed?: number; act?: Act }
 /** Wat een dier op de foto doet. */
-interface Act { pecks?: number; attacks?: number; head?: number; emote?: Emote; carries?: boolean; up?: number }
+interface Act { pecks?: number; attacks?: number; head?: number; emote?: Emote; carries?: boolean; up?: number; dead?: boolean }
 
 interface Shot {
   map: GameMap;
@@ -105,7 +105,7 @@ const views = (kind: AnimalKind): Shot => ({
 });
 /** Dezelfde vogel terwijl hij loopt, springt en pikt. */
 const moves = (kind: AnimalKind): Shot => ({
-  map: garden, from: [0, 0.5, 3.95], to: [0, 0.3, 2.3], view: 34, freeze: 0.215,
+  map: garden, from: [0, 0.5, 4.05], to: [0, 0.32, 2.3], view: 35, freeze: 0.215,
   animals: [
     animal(kind, -0.58, 2.3, Math.PI / 2 + 0.25, 1.7),
     { ...animal(kind, 0, 2.3, Math.PI - 0.7), act: { up: 0.22 } },
@@ -118,7 +118,22 @@ const face = (kind: AnimalKind, y: number): Shot => ({
 });
 
 /** Wat een speler de hele tijd ziet: de rug van zijn eigen dier. */
-const back = (kind: AnimalKind): Shot => ({ map: garden, from: [0.32, 0.72, 3.5], to: [0, 0.24, 2.3], view: 24, animals: [animal(kind, 0, 2.3, 0)] });
+const back = (kind: AnimalKind): Shot => ({ map: garden, from: [0.32, 0.76, 3.6], to: [0, 0.27, 2.3], view: 25, animals: [animal(kind, 0, 2.3, 0)] });
+
+/** De bewegingen die je minder vaak ziet: zwaaien met een blaadje in de bek, aanvallen en iemand aankijken. */
+const tricks = (kind: AnimalKind): Shot => ({
+  map: garden, from: [0, 0.5, 4.05], to: [0, 0.25, 2.3], view: 35, freeze: 0.35,
+  animals: [
+    { ...animal(kind, -0.62, 2.3, Math.PI - 0.5), act: { emote: 1, carries: true } },
+    { ...animal(kind, 0, 2.3, Math.PI / 2 + 0.4), act: { attacks: 1 } },
+    { ...animal(kind, 0.62, 2.3, Math.PI / 2 - 0.3), act: { head: 1.3 } },
+  ],
+});
+
+/** Alle beelden van één vogel, met zijn ogen op hoogte `y`. */
+const bird = (name: string, kind: AnimalKind, y: number): Record<string, Shot> => ({
+  [`vogel-${name}`]: views(kind), [`vogel-${name}-doet`]: moves(kind), [`vogel-${name}-kop`]: face(kind, y), [`vogel-${name}-rug`]: back(kind), [`vogel-${name}-kunst`]: tricks(kind),
+});
 
 export const SHOTS: Record<string, Shot> = {
   'tuin-start': { map: garden, follow: { pitch: 0.16, side: 1 }, animals: [animal('pigeon', 0, 3.3, 0), ...crowd([[-1.2, 1.9, 0.6], [1.5, 1.7, -0.5], [-2.2, 0.9, 1.4], [0.7, 1.2, 2.6], [-0.6, 0.9, -2], [2.9, 1.6, 1]])] },
@@ -180,10 +195,16 @@ export const SHOTS: Record<string, Shot> = {
   'dieren-kippen': portrait('chicken-white', 'chicken-black'),
   'dieren-konijnen': portrait('rabbit-brown', 'rabbit-dutch', 'rabbit-lop', 'rabbit-white'),
   'dieren-klein': portrait('hedgehog', 'frog'),
-  'vogel-duif': views('pigeon'),
-  'vogel-duif-doet': moves('pigeon'),
-  'vogel-duif-kop': face('pigeon', 0.37),
-  'vogel-duif-rug': back('pigeon'),
+  ...bird('duif', 'pigeon', 0.37),
+  ...bird('kip-bruin', 'chicken-brown', 0.425),
+  ...bird('kip-wit', 'chicken-white', 0.425),
+  ...bird('kip-zwart', 'chicken-black', 0.425),
+  ...bird('haan', 'rooster', 0.425),
+  'vogel-zandbad': { map: garden, from: [2.3, 0.62, 3.05], to: [2.85, 0.12, 1.65], view: 34, animals: [animal('chicken-brown', 2.6, 1.75, 2.2), animal('chicken-white', 3.1, 1.6, 0.6)] },
+  'vogel-om': {
+    map: garden, from: [0, 0.6, 4.05], to: [0, 0.12, 2.3], view: 35, freeze: 1.4,
+    animals: (['pigeon', 'chicken-black', 'rooster'] as const).map((kind, i) => ({ ...animal(kind, (i - 1) * 0.6, 2.3, 2.2 - i * 0.6), act: { dead: true } })),
+  },
 };
 
 /**
@@ -242,8 +263,8 @@ let grid: HTMLElement | null = null;
 function draw(shot: Shot, dt: number, time: number, acts = false): void {
   const poses = shot.animals.map(({ kind, x, z, yaw, speed = 0, act = {} }, id): AnimalView => {
     const y = groundHeight(x, z, shot.map.terrain(x, z) + 0.02, shot.map);
-    const pose = { id, kind, x, z, yaw, speed, y, pecks: 0, emotes: 0, head: act.head, carries: act.carries };
-    return acts ? { ...pose, y: y + (act.up ?? 0), pecks: act.pecks ?? 0, attacks: act.attacks ?? 0, ...(act.emote && { emote: act.emote, emotes: 1 }) } : pose;
+    const pose = { id, kind, x, z, yaw, speed, y, pecks: 0, attacks: 0, emotes: 0, head: act.head, carries: act.carries };
+    return acts ? { ...pose, y: y + (act.up ?? 0), pecks: act.pecks ?? 0, attacks: act.attacks ?? 0, dead: act.dead, ...(act.emote && { emote: act.emote, emotes: 1 }) } : pose;
   });
   view.updateAnimals(poses, dt);
   const [first] = poses;

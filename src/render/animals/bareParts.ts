@@ -189,7 +189,7 @@ export function comb(coat: Coat, { line, height, points, thick, dab, pull }: Com
   const edge = (s: number) => {
     const tooth = Math.abs(Math.sin(Math.PI * (s * points + 0.06))) ** 0.8;
     const whole = Math.sin(Math.PI * clamp(0.1 + s * 0.86)) ** 0.7;
-    return height * whole * (0.42 + 0.58 * tooth * (0.8 + 0.2 * Math.sin(s * 9)));
+    return height * whole * (0.5 + 0.5 * tooth * (0.8 + 0.2 * Math.sin(s * 9)));
   };
   coat.sheet({
     size: isNear ? [points * 14, 7] : [points * 4, 2], cell: 'comb', dab: (u, v) => dab(u, v), pull, level,

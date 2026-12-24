@@ -1,6 +1,6 @@
 import type { Cell } from '../surfaces/plumage';
-import type { Coat, Dab, Level, Pull, Spine } from './coat';
-import { add, clamp, cross, dot, lerp, minus, spin, unit, type Flesh, type Skin, type V3 } from './flesh';
+import type { Coat, Dab, Level, Pull, Rgb, Spine } from './coat';
+import { add, clamp, cross, dot, lerp, minus, spin, times, unit, type Flesh, type Skin, type V3 } from './flesh';
 
 /** Een plek op de huid waar een veer in zit. */
 export interface Pore { at: V3; normal: V3 }
@@ -11,19 +11,19 @@ export function scatter(flesh: Flesh, { positions, index }: { positions: readonl
   const grid = new Map<number, V3[]>();
   const key = (x: number, y: number, z: number) => (x + 512) * 1048576 + (y + 512) * 1024 + z + 512;
   const corner = (i: number): V3 => [positions[i * 3]!, positions[i * 3 + 1]!, positions[i * 3 + 2]!];
-  const triangles: { a: V3; b: V3; c: V3; tries: number }[] = [];
+  // Per hoekpunt van de huid één keer opzoeken hoe dicht de veren er staan.
+  const spaces = Array.from({ length: positions.length / 3 }, (_, i) => gap(corner(i)));
+  const triangles: { a: V3; b: V3; c: V3; space: number; tries: number }[] = [];
   for (let i = 0; i < index.length; i += 3) {
     const [a, b, c] = [corner(index[i]!), corner(index[i + 1]!), corner(index[i + 2]!)];
-    const space = gap(a);
-    if (space > 0) triangles.push({ a, b, c, tries: Math.hypot(...cross(minus(b, a), minus(c, a))) / 2 / space ** 2 });
+    const space = Math.max(spaces[index[i]!]!, spaces[index[i + 1]!]!, spaces[index[i + 2]!]!);
+    if (space > 0) triangles.push({ a, b, c, space, tries: Math.hypot(...cross(minus(b, a), minus(c, a))) / 2 / space ** 2 });
   }
-  for (let round = 0; round < 7; round++) for (const { a, b, c, tries } of triangles) {
+  for (let round = 0; round < 7; round++) for (const { a, b, c, space, tries } of triangles) {
     for (let left = tries + random(); left >= 1; left--) {
       let [u, v] = [random(), random()];
       if (u + v > 1) [u, v] = [1 - u, 1 - v];
       const at = add(add(a, minus(b, a), u), minus(c, a), v);
-      const space = gap(at);
-      if (space <= 0) continue;
       const [x, y, z] = [Math.floor(at[0] / most), Math.floor(at[1] / most), Math.floor(at[2] / most)];
       let free = true;
       for (let i = 0; i < 27 && free; i++) {
@@ -88,6 +88,17 @@ export function hug(flesh: Flesh, { at, normal }: Pore, { length, lift, base = -
   return line;
 }
 
+/** Mengt kleuren naar hoe zwaar ze meetellen. */
+export function blendOf(colors: readonly (readonly [Rgb, number])[]): Rgb {
+  let sum: V3 = [0, 0, 0];
+  let total = 0;
+  for (const [color, weight] of colors) {
+    sum = add(sum, color, weight);
+    total += weight;
+  }
+  return times(sum, 1 / total);
+}
+
 /** Wat er op een plek van het lijf groeit, of null waar het kaal is of iets anders zit. */
 export type Style = (at: V3, normal: V3) => Contour | null;
 
@@ -96,7 +107,7 @@ export type Style = (at: V3, normal: V3) => Contour | null;
  * van het lijf en ligt met zijn punt over het begin van de volgende.
  */
 export function dress(coat: Coat, flesh: Flesh, skin: Skin, style: Style, pull: (at: V3) => Pull, level: Level, coarse: number, random: () => number): void {
-  const cover = 0.47 * coarse;
+  const cover = 0.49 * coarse;
   const gap = (at: V3) => (style(at, [0, 1, 0])?.width ?? 0) * cover;
   for (const pore of scatter(flesh, skin, gap, 0.02 * coarse, random)) {
     flesh.distance(...pore.at);

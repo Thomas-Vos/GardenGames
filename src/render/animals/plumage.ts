@@ -12,32 +12,42 @@ export function plumageMaterial(): THREE.MeshStandardMaterial {
   material = surface('veren', {
     vertexColors: true, side: THREE.DoubleSide, patches: 0, key: 'veren', extend: (shader) => {
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec3 accent;\nattribute vec4 look;\nvarying vec3 vAccent;\nvarying vec4 vLook;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAccent = accent;\nvLook = look;');
+        .replace('#include <common>', '#include <common>\nattribute vec3 accent;\nattribute vec4 look;\nvarying vec3 vAccent;\nvarying vec4 vLook;\nvarying vec3 vRest;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;\nvAccent = accent;\nvLook = look;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vAccent;\nvarying vec4 vLook;')
+        .replace('#include <common>', '#include <common>\nvarying vec3 vAccent;\nvarying vec4 vLook;\nvarying vec3 vRest;')
         .replace('#include <map_fragment>', `vec4 quill = texture2D( map, vMapUv );
           diffuseColor = vec4( mix( vColor.rgb, vAccent, quill.g ) * quill.r * 1.3333 * vLook.w, quill.a );`)
         .replace('#include <color_fragment>', '')
         // Een veer die op het lijf ligt, houdt van beide kanten het licht van het lijf.
         .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ?', 'gl_FrontFacing || vLook.z < 0.5 ?'))
-        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        .replace('#include <lights_physical_fragment>', `float bare = smoothstep( 0.8, 0.95, vLook.y );
+          if ( bare > 0.0 ) {
+            // Een kale kop, kam en lellen zitten vol kleine bobbels.
+            float bumps = placeNoise( vRest * 700.0 ) * 0.65 + placeNoise( vRest * 1500.0 + 7.0 ) * 0.35;
+            vec3 right = dFdx( - vViewPosition ), down = dFdy( - vViewPosition );
+            vec3 a = cross( down, normal ), b = cross( normal, right );
+            float turned = dot( right, a );
+            normal = normalize( abs( turned ) * normal - sign( turned ) * bare * 0.0011 * ( dFdx( bumps ) * a + dFdy( bumps ) * b ) );
+            diffuseColor.rgb *= mix( 1.0, 0.62 + 0.75 * bumps, bare );
+          }
+          #include <lights_physical_fragment>
           {
             // Laagjes in de baarden weerkaatsen een andere kleur als je er schuiner op kijkt.
             float facing = saturate( dot( normal, normalize( vViewPosition ) ) );
             vec3 film = vLook.x > 0.0
               ? mix( vec3( 0.13, 0.035, 0.12 ), vec3( 0.02, 0.13, 0.07 ), smoothstep( 0.3, 0.8, facing - ( 1.0 - vLook.x ) * 0.9 ) )
-              : mix( vec3( 0.05, 0.05, 0.17 ), vec3( 0.02, 0.15, 0.09 ), smoothstep( 0.25, 0.75, facing ) );
+              : mix( vec3( 0.026, 0.023, 0.042 ), vec3( 0.014, 0.042, 0.027 ), smoothstep( 0.25, 0.75, facing ) );
             float amount = min( 1.0, abs( vLook.x ) * 1.4 ) * ( 1.0 - 0.4 * quill.b );
             material.specularColor = material.specularColorBlended = mix( material.specularColor, film, amount );
             material.roughness = mix( material.roughness, 0.42, amount * 0.7 );
           }`)
         .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
           #if NUM_DIR_LIGHTS > 0
-            // Zonlicht dringt een stukje in dons en in een kam door, dus de overgang naar de schaduw is zacht en warm.
+            // Zonlicht dringt een stukje in dons en in een kam door, dus de overgang naar de schaduw is zacht. In een kam is hij ook warm.
             float sunny = dot( geometryNormal, directionalLights[ 0 ].direction );
             float sunk = saturate( ( sunny + vLook.y ) / ( 1.0 + vLook.y ) ) - saturate( sunny );
-            reflectedLight.directDiffuse += directLight.color * sunk * RECIPROCAL_PI * diffuseColor.rgb * mix( vec3( 1.0 ), vec3( 1.5, 0.75, 0.6 ), vLook.y );
+            reflectedLight.directDiffuse += directLight.color * sunk * RECIPROCAL_PI * diffuseColor.rgb * mix( vec3( 1.0 ), vec3( 1.5, 0.75, 0.6 ), bare );
           #endif`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
           #if NUM_DIR_LIGHTS > 0

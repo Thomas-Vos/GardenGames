@@ -87,7 +87,7 @@ export abstract class Bird extends AnimalModel {
   }
 
   /** Verdeelt de houding die nu in `neck` staat over de hele hals, zodat die buigt in plaats van knikt. */
-  protected curlNeck(low = 0.34, middle = 0.36): void {
+  protected curlNeck(low = 0.34, middle = 0.35): void {
     const { x, y, z } = this.neck.rotation;
     const high = 1 - low - middle;
     this.neck.rotation.set(x * low, y * low, z * low);

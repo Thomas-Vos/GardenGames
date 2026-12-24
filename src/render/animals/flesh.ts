@@ -140,7 +140,16 @@ export class Flesh {
     const size = [0, 1, 2].map((k) => Math.ceil((max[k]! - min[k]!) / cell) + 1) as unknown as V3;
     const [nx, ny, nz] = size;
     const values = new Float32Array(nx * ny * nz);
-    for (let z = 0, i = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, i++) values[i] = this.distance(min[0] + x * cell, min[1] + y * cell, min[2] + z * cell);
+    // Eerst grof meten: ver van de huid is alleen van belang of je binnen of buiten bent.
+    const BLOCK = 5;
+    const reach = BLOCK * cell * 1.1;
+    for (let bz = 0; bz < nz; bz += BLOCK) for (let by = 0; by < ny; by += BLOCK) for (let bx = 0; bx < nx; bx += BLOCK) {
+      const middle = this.distance(min[0] + (bx + BLOCK / 2) * cell, min[1] + (by + BLOCK / 2) * cell, min[2] + (bz + BLOCK / 2) * cell);
+      const isFar = Math.abs(middle) > reach;
+      for (let z = bz; z < Math.min(nz, bz + BLOCK); z++) for (let y = by; y < Math.min(ny, by + BLOCK); y++) for (let x = bx; x < Math.min(nx, bx + BLOCK); x++) {
+        values[x + y * nx + z * nx * ny] = isFar ? middle : this.distance(min[0] + x * cell, min[1] + y * cell, min[2] + z * cell);
+      }
+    }
 
     // In elk blokje waar de huid doorheen loopt komt één punt, en om elke doorsneden ribbe een vierkantje.
     const steps = [1, nx, nx * ny] as const;
