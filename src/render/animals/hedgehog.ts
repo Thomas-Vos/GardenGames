@@ -6,7 +6,8 @@ import { AnimalModel, type Motion } from './animal';
 import { Clay, apart, mix, smooth, type Point } from './clay';
 import { eyeMaterial, eyeShape } from './eyes';
 import { furMaterial, skinMaterial, thinCoat, type Coat } from './fur';
-import { Pelt, dress, skeletonOf, type Look, type Spot } from './pelt';
+import { Pelt, dress, skeletonOf, type Layer, type Look, type Spot } from './pelt';
+import { Gradual, pour, type Steps } from './steps';
 
 /** Iets groter dan echt, zodat een egel even goed te zien is als de andere dieren. */
 const SIZE = 1.15;
@@ -124,7 +125,7 @@ const coat = (under: THREE.Color, stubble: number) => ({ x, y, z, normal, pull }
  * `up` loopt van 0 bij de huid naar 1 op de punt, voor de lichte en donkere banden. Bij haar loopt het van 2 naar 3.
  * `bulging` stekels zijn in het midden het dikst, de andere zijn gewone kegeltjes. Een haar is een plat sprietje van één driehoek.
  */
-function spines(clay: Clay, tries: number, thick: number, bulging: boolean): THREE.BufferGeometry {
+function* spines(clay: Clay, tries: number, thick: number, bulging: boolean): Steps<THREE.BufferGeometry> {
   const random = seededRandom(83);
   const data = { position: [] as number[], normal: [] as number[], color: [] as number[], up: [] as number[], skinIndex: [] as number[], skinWeight: [] as number[] };
   const index: number[] = [];
@@ -162,6 +163,7 @@ function spines(clay: Clay, tries: number, thick: number, bulging: boolean): THR
   const loose = (size: number) => out.set(random() - 0.5, random() - 0.5, random() - 0.5).multiplyScalar(size);
 
   for (let i = 0; i < tries; i++) {
+    if (i % 32 === 0) yield;
     // Gelijkmatig verdeeld over een bol, en dan naar de huid geschoven.
     const height = 1 - ((i + 0.5) / tries) * 1.25;
     const around = i * 2.39996 + random() * 0.6;
@@ -189,6 +191,7 @@ function spines(clay: Clay, tries: number, thick: number, bulging: boolean): THR
 
   // Grof haar dat onder de stekels uit over de flanken hangt.
   for (let i = 0; i < tries * 0.4; i++) {
+    if (i % 32 === 0) yield;
     const around = random() * Math.PI * 2;
     root.set(Math.cos(around) * 0.105, 0.075 - random() * 0.02, 0.02 + Math.sin(around) * 0.15);
     for (let step = 0; step < 3; step++) {
@@ -202,10 +205,11 @@ function spines(clay: Clay, tries: number, thick: number, bulging: boolean): THR
   }
 
   const shape = new THREE.BufferGeometry();
-  for (const [name, size] of [['position', 3], ['normal', 3], ['color', 3], ['up', 1], ['skinWeight', 4]] as const) shape.setAttribute(name, new THREE.Float32BufferAttribute(data[name], size));
-  shape.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(data.skinIndex, 4));
-  shape.setIndex(index);
+  for (const [name, size] of [['position', 3], ['normal', 3], ['color', 3], ['up', 1], ['skinWeight', 4]] as const) shape.setAttribute(name, new THREE.BufferAttribute(yield* pour(new Float32Array(data[name].length), data[name]), size));
+  shape.setAttribute('skinIndex', new THREE.BufferAttribute(yield* pour(new Uint8Array(data.skinIndex.length), data.skinIndex), 4));
+  shape.setIndex(new THREE.BufferAttribute(yield* pour(new Uint16Array(index.length), index), 1));
   shape.computeBoundingSphere();
+  yield;
   shape.computeBoundingBox();
   return shape;
 }
@@ -256,44 +260,52 @@ function addClawsAndWhiskers(pelt: Pelt): void {
   }
 }
 
-function createParts() {
-  const [fine, coarse] = [sculpt(true), sculpt(false)];
-  const [near, far] = [new Pelt(), new Pelt()];
-  const bare = (x: number, y: number, z: number) => Math.max(0.0148 - apart(Math.abs(x), y, z, eyeSpot), 0.0155 - apart(x, y, z, noseSpot), 0.0225 - apart(Math.abs(x), y, z, earSpot));
-  const paw = (y: number) => 0.021 - y;
-  const face = (z: number) => -0.108 - z;
-  // Van ver staan er minder stekels. Daar vult stug haar in dezelfde kleur de rug.
-  const [dense, sparse] = [coat(C.under, 0), coat(C.thinly, 0.011)];
-  near.cast('under', fine.cast({ cell: 0.026, within: (x, y, z) => Math.min(mantle(x, y, z) - 0.02, -face(z)) }, 0.012), dense);
-  near.cast('hair', fine.cast({ cell: 0.0175, within: (x, y, z) => Math.min(0.02 - mantle(x, y, z), -paw(y), -face(z), -bare(x, y, z)) }, 0.012), dense);
-  near.cast('hair', fine.cast({ cell: 0.0108, within: (x, y, z) => Math.min(face(z), -bare(x, y, z), -paw(y)) }, 0.012), dense);
-  near.cast('fine', fine.cast({ cell: 0.0034, within: bare, box: [[-0.07, 0.045, -0.24], [0.07, 0.14, -0.09]] }, 0.012), dense);
-  near.cast('skin', fine.cast({ cell: 0.0068, within: (_x, y) => paw(y), box: [[-0.1, -0.01, -0.13], [0.1, 0.034, 0.14]] }, 0.008), dense);
-  addClawsAndWhiskers(near);
-  far.cast('under', coarse.cast({ cell: 0.034, within: (x, y, z) => mantle(x, y, z) - 0.02 }, 0.012), sparse);
-  far.cast('hair', coarse.cast({ cell: 0.0178, within: (x, y, z) => Math.min(0.02 - mantle(x, y, z), apart(x, y, z, noseSpot) - 0.013) }, 0.012), sparse);
-  far.cast('nose', fine.cast({ cell: 0.0062, within: (x, y, z) => 0.0145 - apart(x, y, z, noseSpot), box: [[-0.03, 0.04, -0.25], [0.03, 0.1, -0.18]] }, 0.012), sparse);
-  near.scale(SIZE);
-  far.scale(SIZE);
-  const skin = skinMaterial(COAT);
-  const horn = spineMaterial();
-  return {
-    near: [
-      { shape: near.shape(), material: skin },
-      { shape: near.shape(['hair'], 7), material: furMaterial(7, COAT) },
-      { shape: near.shape(['fine'], 3), material: furMaterial(3, COAT) },
-      { shape: spines(coarse, 3400, 0.0015, true), material: horn },
-    ],
-    far: [
-      { shape: far.shape(), material: skinMaterial(thinCoat(COAT, 0.0026)) },
-      { shape: far.shape(['under', 'hair'], 2), material: furMaterial(2, thinCoat(COAT, 0.0026)) },
-      { shape: spines(coarse, 900, 0.003, false), material: horn },
-    ],
-    eyes: eyeShape(EYE.at, EYE.radius, EYE.gaze, 0.5),
-  };
+const bare = (x: number, y: number, z: number) => Math.max(0.0148 - apart(Math.abs(x), y, z, eyeSpot), 0.0155 - apart(x, y, z, noseSpot), 0.0225 - apart(Math.abs(x), y, z, earSpot));
+const paw = (y: number) => 0.021 - y;
+const face = (z: number) => -0.108 - z;
+
+function* nearLayers(fine: Clay, coarse: Clay, horn: THREE.Material): Steps<Layer[]> {
+  const [pelt, look] = [new Pelt(), coat(C.under, 0)];
+  yield* pelt.castSteps('under', yield* fine.castSteps({ cell: 0.026, within: (x, y, z) => Math.min(mantle(x, y, z) - 0.02, -face(z)) }, 0.012), look);
+  yield* pelt.castSteps('hair', yield* fine.castSteps({ cell: 0.0175, within: (x, y, z) => Math.min(0.02 - mantle(x, y, z), -paw(y), -face(z), -bare(x, y, z)) }, 0.012), look);
+  yield* pelt.castSteps('hair', yield* fine.castSteps({ cell: 0.0108, within: (x, y, z) => Math.min(face(z), -bare(x, y, z), -paw(y)) }, 0.012), look);
+  yield* pelt.castSteps('fine', yield* fine.castSteps({ cell: 0.0034, within: bare, box: [[-0.07, 0.045, -0.24], [0.07, 0.14, -0.09]] }, 0.012), look);
+  yield* pelt.castSteps('skin', yield* fine.castSteps({ cell: 0.0068, within: (_x, y) => paw(y), box: [[-0.1, -0.01, -0.13], [0.1, 0.034, 0.14]] }, 0.008), look);
+  addClawsAndWhiskers(pelt);
+  yield;
+  pelt.scale(SIZE);
+  return [
+    { shape: yield* pelt.shapeSteps(), material: skinMaterial(COAT) },
+    { shape: yield* pelt.shapeSteps(['hair'], 7), material: furMaterial(7, COAT) },
+    { shape: yield* pelt.shapeSteps(['fine'], 3), material: furMaterial(3, COAT) },
+    { shape: yield* spines(coarse, 3400, 0.0015, true), material: horn },
+  ];
 }
 
-let parts: ReturnType<typeof createParts> | null = null;
+function* farLayers(fine: Clay, coarse: Clay, horn: THREE.Material): Steps<Layer[]> {
+  // Van ver staan er minder stekels. Daar vult stug haar in dezelfde kleur de rug.
+  const [pelt, look, thin] = [new Pelt(), coat(C.thinly, 0.011), thinCoat(COAT, 0.0026)];
+  yield* pelt.castSteps('under', yield* coarse.castSteps({ cell: 0.034, within: (x, y, z) => mantle(x, y, z) - 0.02 }, 0.012), look);
+  yield* pelt.castSteps('hair', yield* coarse.castSteps({ cell: 0.0178, within: (x, y, z) => Math.min(0.02 - mantle(x, y, z), apart(x, y, z, noseSpot) - 0.013) }, 0.012), look);
+  yield* pelt.castSteps('nose', yield* fine.castSteps({ cell: 0.0062, within: (x, y, z) => 0.0145 - apart(x, y, z, noseSpot), box: [[-0.03, 0.04, -0.25], [0.03, 0.1, -0.18]] }, 0.012), look);
+  pelt.scale(SIZE);
+  return [
+    { shape: yield* pelt.shapeSteps(), material: skinMaterial(thin) },
+    { shape: yield* pelt.shapeSteps(['under', 'hair'], 2), material: furMaterial(2, thin) },
+    { shape: yield* spines(coarse, 900, 0.003, false), material: horn },
+  ];
+}
+
+export const hedgehogParts = new Gradual(function* () {
+  const [fine, coarse, horn] = [sculpt(true), sculpt(false), spineMaterial()];
+  return {
+    // Op een zwak apparaat zie je de versie voor ver weg ook van dichtbij.
+    near: quality().tier === 'laag' ? null : yield* nearLayers(fine, coarse, horn),
+    far: yield* farLayers(fine, coarse, horn),
+    eyes: eyeShape(EYE.at, EYE.radius, EYE.gaze, 0.5),
+  };
+});
+
 /** Hoe de gewrichten staan als de egel gewoon staat. */
 const resting: THREE.Matrix4[] = [];
 /** Verder weg dan dit volstaat een egel met minder, dikkere stekels. In meters. */
@@ -308,7 +320,7 @@ export class HedgehogModel extends AnimalModel {
 
   constructor() {
     super(0.42, 0.55);
-    const p = (parts ??= createParts());
+    const p = hedgehogParts.get();
     const pivot = (parent: THREE.Object3D, { x, y, z }: { x: number; y: number; z: number }) => {
       const group = new THREE.Group();
       group.position.set(x, y, z);
@@ -322,7 +334,7 @@ export class HedgehogModel extends AnimalModel {
     this.legs = LEGS.map((place) => pivot(this.stand, place));
     const skeleton = skeletonOf(this.root, [this.body, this.head, ...this.legs], resting);
     const lod = new THREE.LOD();
-    if (quality().tier === 'laag') lod.addLevel(dress(p.far, skeleton));
+    if (!p.near) lod.addLevel(dress(p.far, skeleton));
     else lod.addLevel(dress(p.near, skeleton)).addLevel(dress(p.far, skeleton), FAR, 0.08);
     this.root.add(lod);
     this.part(this.head, p.eyes, eyeMaterial('bead'));

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ABOVE_SHADOW } from '../groundShadow';
 import type { Cast, Point } from './clay';
+import { atOnce, pour, type Steps } from './steps';
 
 /** Hoe de huid er op één plek uitziet. */
 export interface Look {
@@ -67,15 +68,22 @@ export class Pelt {
   }
 
   /** Een geboetseerd stuk. */
-  cast(layer: string, { positions, normals, index, bones, weights }: Cast, look: (spot: Spot) => Look): void {
+  cast(layer: string, cast: Cast, look: (spot: Spot) => Look): void {
+    atOnce(this.castSteps(layer, cast, look));
+  }
+
+  *castSteps(layer: string, { positions, normals, index, bones, weights }: Cast, look: (spot: Spot) => Look): Steps<void> {
     const start = this.data.position.length / 3;
     for (let i = 0; i * 3 < positions.length; i++) {
       const [x, y, z] = [positions[i * 3]!, positions[i * 3 + 1]!, positions[i * 3 + 2]!];
       const normal: Point = [normals[i * 3]!, normals[i * 3 + 1]!, normals[i * 3 + 2]!];
-      const own = bones.slice(i * 4, i * 4 + 4);
-      const shares = weights.slice(i * 4, i * 4 + 4);
-      const pull = (bone: number) => own.reduce((sum, other, j) => sum + (other === bone ? shares[j]! : 0), 0);
-      this.point([x, y, z], normal, look({ x, y, z, normal, pull }), own, shares);
+      const pull = (bone: number) => {
+        let sum = 0;
+        for (let j = i * 4; j < i * 4 + 4; j++) if (bones[j] === bone) sum += weights[j]!;
+        return sum;
+      };
+      this.point([x, y, z], normal, look({ x, y, z, normal, pull }), bones.slice(i * 4, i * 4 + 4), weights.slice(i * 4, i * 4 + 4));
+      if (i % 64 === 0) yield;
     }
     this.triangle(layer, index.map((corner) => corner + start));
   }
@@ -140,27 +148,40 @@ export class Pelt {
     return this;
   }
 
-  private attributes(): Record<string, THREE.BufferAttribute> {
-    return (this.built ??= Object.fromEntries(NAMES.map((name) => {
+  private *attributes(): Steps<Record<string, THREE.BufferAttribute>> {
+    if (this.built) return this.built;
+    const built: Record<string, THREE.BufferAttribute> = {};
+    for (const name of NAMES) {
       const values = this.data[name];
-      return [name, name === 'skinIndex' ? new THREE.BufferAttribute(new Uint8Array(values), 4) : new THREE.BufferAttribute(new Float32Array(values), SIZES[name])];
-    })));
+      built[name] = new THREE.BufferAttribute(yield* pour(name === 'skinIndex' ? new Uint8Array(values.length) : new Float32Array(values.length), values), SIZES[name]);
+    }
+    return (this.built = built);
   }
 
   /** Deze lagen als vorm. Alle vormen van één huid delen hun punten op de videokaart. Met `shells` wordt het een vacht van zoveel laagjes. */
-  shape(layers: readonly string[] = [...this.layers.keys()], shells?: number): THREE.BufferGeometry {
+  shape(layers?: readonly string[], shells?: number): THREE.BufferGeometry {
+    return atOnce(this.shapeSteps(layers, shells));
+  }
+
+  *shapeSteps(layers: readonly string[] = [...this.layers.keys()], shells?: number): Steps<THREE.BufferGeometry> {
     const shape = shells === undefined ? new THREE.BufferGeometry() : new THREE.InstancedBufferGeometry();
     if (shape instanceof THREE.InstancedBufferGeometry) shape.instanceCount = shells!;
-    for (const [name, attribute] of Object.entries(this.attributes())) shape.setAttribute(name, attribute);
-    let index = layers.flatMap((layer) => this.layers.get(layer) ?? []);
-    if (shells !== undefined) {
-      // Op kale huid hoeft geen vacht.
-      const { fur } = this.data;
-      const isHairy = (corner: number) => fur[corner * 4 + 3]! > 0.0005;
-      index = index.filter((_, i) => index.slice(i - (i % 3), i - (i % 3) + 3).some(isHairy));
+    for (const [name, attribute] of Object.entries(yield* this.attributes())) shape.setAttribute(name, attribute);
+    // Op kale huid hoeft geen vacht.
+    const { fur } = this.data;
+    const isHairy = (corner: number) => shells === undefined || fur[corner * 4 + 3]! > 0.0005;
+    const index: number[] = [];
+    for (const layer of layers) {
+      const corners = this.layers.get(layer) ?? [];
+      for (let i = 0; i < corners.length; i += 3) {
+        const a = corners[i]!, b = corners[i + 1]!, c = corners[i + 2]!;
+        if (isHairy(a) || isHairy(b) || isHairy(c)) index.push(a, b, c);
+      }
+      yield;
     }
-    shape.setIndex(new THREE.BufferAttribute(new Uint16Array(index), 1));
+    shape.setIndex(new THREE.BufferAttribute(yield* pour(new Uint16Array(index.length), index), 1));
     shape.computeBoundingSphere();
+    yield;
     shape.computeBoundingBox();
     return shape;
   }

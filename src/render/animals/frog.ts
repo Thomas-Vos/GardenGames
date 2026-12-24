@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { quality } from '../quality';
 import { finish } from '../surface';
 import { AnimalModel, hopPhase, type Motion } from './animal';
-import { Clay, apart, mix, smooth, toLine, type Cast, type Point } from './clay';
+import { Clay, apart, mix, smooth, toLine, type NetOptions, type Point } from './clay';
 import { eyeMaterial, eyeShape } from './eyes';
 import { SUN_THROUGH, hairs } from './fur';
 import { Pelt, dress, skeletonOf, type Look, type Spot } from './pelt';
+import { Gradual, type Steps } from './steps';
 
 /** Flink groter dan echt: een kikker mag niet veel moeilijker te raken zijn dan een kip. */
 const SIZE = 1.45;
@@ -220,25 +221,27 @@ function hideMaterial(): THREE.MeshPhysicalMaterial {
 }
 
 /** De hele huid. `fine` heeft fijne mazen rond de ogen en de tenen; de andere is voor ver weg. */
-function wrap(fine: boolean): THREE.BufferGeometry {
+function* wrap(fine: boolean): Steps<THREE.BufferGeometry> {
   const pelt = new Pelt();
   const { clay, folds } = torso();
   const look = hide(folds);
-  const paint = (cast: Cast) => pelt.cast('skin', cast, look);
+  const paint = function* (shape: Clay, options: NetOptions): Steps<void> {
+    yield* pelt.castSteps('skin', yield* shape.castSteps(options, 0.012), look);
+  };
   const cell = (near: number, far: number) => (fine ? near : far);
   const eyes = (x: number, y: number, z: number) => Math.max(EYE.radius + 0.0085 - apart(Math.abs(x), y, z, eyeSpot), 0.0145 - apart(Math.abs(x), y, z, EAR));
   const face = (z: number) => -0.052 - z;
   const hands = (x: number, y: number) => Math.min(0.02 - y, Math.abs(x) - 0.045);
   const rest = (x: number, y: number, z: number) => Math.min(fine ? -eyes(x, y, z) : 1, -hands(x, y));
-  const soft = 0.012;
-  if (fine) paint(clay.cast({ cell: 0.0036, within: eyes, box: [[-0.1, 0.075, -0.12], [0.1, 0.18, -0.01]] }, soft));
-  paint(clay.cast({ cell: cell(0.0048, 0.0105), within: (x, y, z) => Math.min(face(z), rest(x, y, z)) }, soft));
-  paint(clay.cast({ cell: cell(0.0072, 0.0165), within: (x, y, z) => Math.min(-face(z), rest(x, y, z)) }, soft));
-  paint(clay.cast({ cell: cell(0.0034, 0.0072), within: (x, y) => hands(x, y), box: [[-0.13, -0.01, -0.13], [0.13, 0.034, 0]] }, soft));
-  paint(shin().cast({ cell: cell(0.0072, 0.0135) }, soft));
-  paint(foot().cast({ cell: cell(0.0036, 0.0076) }, soft));
+  if (fine) yield* paint(clay, { cell: 0.0036, within: eyes, box: [[-0.1, 0.075, -0.12], [0.1, 0.18, -0.01]] });
+  yield* paint(clay, { cell: cell(0.0048, 0.0105), within: (x, y, z) => Math.min(face(z), rest(x, y, z)) });
+  yield* paint(clay, { cell: cell(0.0072, 0.0165), within: (x, y, z) => Math.min(-face(z), rest(x, y, z)) });
+  yield* paint(clay, { cell: cell(0.0034, 0.0072), within: (x, y) => hands(x, y), box: [[-0.13, -0.01, -0.13], [0.13, 0.034, 0]] });
+  yield* paint(shin(), { cell: cell(0.0072, 0.0135) });
+  yield* paint(foot(), { cell: cell(0.0036, 0.0076) });
   addWebs(pelt, fine ? 5 : 2);
-  return pelt.scale(SIZE).shape();
+  yield;
+  return yield* pelt.scale(SIZE).shapeSteps();
 }
 
 /** Eén meter lang; de animatie maakt hem korter. Aan het eind een kleverige knots. */
@@ -261,20 +264,18 @@ function unfold(side: number): THREE.Quaternion[] {
   return turns.map((turn, i) => (i ? turns[i - 1]!.clone().invert().multiply(turn) : turn.clone()));
 }
 
-function createParts() {
+export const frogParts = new Gradual(function* () {
   const material = hideMaterial();
-  const layers = (fine: boolean) => [{ shape: wrap(fine), material }];
   return {
-    near: quality().tier === 'laag' ? null : layers(true),
-    far: layers(false),
+    near: quality().tier === 'laag' ? null : [{ shape: yield* wrap(true), material }],
+    far: [{ shape: yield* wrap(false), material }],
     eyes: eyeShape(EYE.at, EYE.radius, EYE.gaze, 0.75),
     tongue: tongueShape(),
     wet: finish(new THREE.MeshPhysicalMaterial({ color: '#a5434d', roughness: 0.5, clearcoat: 0.8, clearcoatRoughness: 0.15 })),
     unfolding: [unfold(-1), unfold(1)],
   };
-}
+});
 
-let parts: ReturnType<typeof createParts> | null = null;
 /** Hoe de gewrichten staan als de kikker zit. */
 const resting: THREE.Matrix4[] = [];
 /** Verder weg dan dit zie je losse tenen toch niet. In meters. */
@@ -297,7 +298,7 @@ export class FrogModel extends AnimalModel {
 
   constructor() {
     super(0.46, 0.5);
-    const p = (parts ??= createParts());
+    const p = frogParts.get();
     const pivot = (parent: THREE.Object3D, [x, y, z]: Point, [px, py, pz]: Point = [0, 0, 0]) => {
       const group = new THREE.Group();
       group.position.set(x - px, y - py, z - pz);

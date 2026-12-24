@@ -1,11 +1,12 @@
 import type { AnimalKind } from '../../sim/animals';
 import type { AnimalModel } from './animal';
 import { ChickenModel, henShapes, roosterShape } from './chicken';
-import { FrogModel } from './frog';
-import { HedgehogModel } from './hedgehog';
+import { FrogModel, frogParts } from './frog';
+import { hairBlock } from './fur';
+import { HedgehogModel, hedgehogParts } from './hedgehog';
 import { PigeonModel, pigeonShape } from './pigeon';
 import { plumageMaterial } from './plumage';
-import { RabbitModel } from './rabbit';
+import { RabbitModel, rabbitParts } from './rabbit';
 import type { Gradual } from './steps';
 
 const MAKERS: Record<AnimalKind, () => AnimalModel> = {
@@ -24,8 +25,13 @@ const MAKERS: Record<AnimalKind, () => AnimalModel> = {
 
 export const createAnimal = (kind: AnimalKind): AnimalModel => MAKERS[kind]();
 
-/** Een vogel heeft duizenden veren, en die uitrekenen duurt even. Vooraan staat wat je het eerst ziet: iedereen begint als duif. */
-const SHAPES: readonly Gradual<unknown>[] = [pigeonShape, henShapes, roosterShape];
+/**
+ * Een vogel heeft duizenden veren en een konijn een geboetseerd lijf, en dat uitrekenen duurt even. Vooraan staat wat je
+ * het eerst ziet: iedereen begint als duif.
+ */
+const SHAPES: readonly Gradual<unknown>[] = [
+  pigeonShape, henShapes, roosterShape, hairBlock, rabbitParts.brown, rabbitParts.white, rabbitParts.dutch, rabbitParts.lop, hedgehogParts, frogParts,
+];
 /** Zoveel milliseconden van elk beeld gaan naar dieren die er nog niet zijn. */
 const BUDGET = 4;
 

@@ -3,10 +3,11 @@ import { order } from '../baker';
 import { quality } from '../quality';
 import { recipes } from '../surfaces';
 import { AnimalModel, hopPhase, type Motion } from './animal';
-import { Clay, apart, mix, smooth, type Cast, type Point } from './clay';
+import { Clay, apart, mix, smooth, type Point } from './clay';
 import { eyeMaterial, eyeShape, type EyeKind } from './eyes';
 import { furMaterial, skinMaterial, thinCoat, type Coat } from './fur';
 import { Pelt, dress, skeletonOf, type Layer, type Look, type Spot } from './pelt';
+import { Gradual, type Steps } from './steps';
 
 const HIP = { x: 0.078, y: 0.1, z: 0.11 };
 const SHOULDER = { x: 0.042, y: 0.12, z: -0.1 };
@@ -134,20 +135,22 @@ const short = (x: number, y: number, z: number) => Math.max(
   Math.min(0.05 - y, Math.abs(x) - 0.058),
 );
 
-let casts: { long: Cast; short: Cast; bare: Cast; far: Cast; farShort: Cast } | null = null;
-
 /** De netten zijn voor elk ras hetzelfde, alleen de kleur verschilt. */
-function castAll() {
-  if (casts) return casts;
-  const [near, far] = [sculpt(true), sculpt(false)];
-  return (casts = {
-    long: near.cast({ cell: 0.0195, within: (x, y, z) => -Math.max(short(x, y, z), bare(x, y, z)) }, 0.013),
-    short: near.cast({ cell: 0.008, within: (x, y, z) => Math.min(short(x, y, z), -bare(x, y, z)) }, 0.009),
-    bare: near.cast({ cell: 0.0024, within: bare, box: [[-0.07, 0.165, -0.265], [0.07, 0.245, -0.135]] }, 0.009),
-    far: far.cast({ cell: 0.03, within: (x, y, z) => -short(x, y, z) }, 0.013),
-    farShort: far.cast({ cell: 0.0192, within: short }, 0.009),
-  });
-}
+const nearCasts = new Gradual(function* () {
+  const clay = sculpt(true);
+  return {
+    long: yield* clay.castSteps({ cell: 0.0195, within: (x, y, z) => -Math.max(short(x, y, z), bare(x, y, z)) }, 0.013),
+    short: yield* clay.castSteps({ cell: 0.008, within: (x, y, z) => Math.min(short(x, y, z), -bare(x, y, z)) }, 0.009),
+    bare: yield* clay.castSteps({ cell: 0.0024, within: bare, box: [[-0.07, 0.165, -0.265], [0.07, 0.245, -0.135]] }, 0.009),
+  };
+});
+const farCasts = new Gradual(function* () {
+  const clay = sculpt(false);
+  return {
+    long: yield* clay.castSteps({ cell: 0.03, within: (x, y, z) => -short(x, y, z) }, 0.013),
+    short: yield* clay.castSteps({ cell: 0.0192, within: short }, 0.009),
+  };
+});
 
 /** Kleur, lengte en richting van het haar op één plek van het lijf. */
 function coat(breed: Breed): (spot: Spot) => Look {
@@ -215,7 +218,7 @@ function coat(breed: Breed): (spot: Spot) => Look {
 }
 
 /** Een oor: een vel dat onderaan een koker is en naar boven opengaat. De buitenkant is behaard, van binnen is het bijna kaal. */
-function addEar(pelt: Pelt, breed: Breed, side: number, columns: number, rows: number): void {
+function* addEar(pelt: Pelt, breed: Breed, side: number, columns: number, rows: number): Steps<void> {
   const lop = breed.lop === true;
   const base = lop ? LOP_EAR : EAR;
   const from = new THREE.Vector3(...onHead([base.x, base.y, base.z]));
@@ -261,6 +264,7 @@ function addEar(pelt: Pelt, breed: Breed, side: number, columns: number, rows: n
     const look: Look = { color: face.clone().lerp(color, smooth(0.2, 0.45, v)).lerp(brim, Math.max(smooth(0.72, 1, edge) * 0.35, smooth(0.82, 1, v) * 0.8)), thin: smooth(0.1, 0.3, v), fur: mix(0.007, lop ? 0.0068 : 0.0026, smooth(0.1, 0.4, v)), comb: toTip(v, 0.75) };
     return { look, ...hang(v) };
   });
+  yield;
   pelt.sheet('short', columns, rows, (u, v) => place(flip(u, false), v, true), (u, v) => {
     const edge = Math.abs(u * 2 - 1);
     // Van binnen kaal en roze, met donshaar langs de rand en onderin.
@@ -294,33 +298,54 @@ const VEINS = order('konijnenoor', recipes.konijnenoor);
 /** Verder weg dan dit zie je losse haren toch niet. In meters. */
 const FAR = 5;
 
-function createParts(breed: Breed) {
-  const casts = castAll();
-  const look = coat(breed);
-  const [near, far] = [new Pelt(), new Pelt()];
-  near.cast('long', casts.long, look);
-  near.cast('short', casts.short, look);
-  near.cast('fine', casts.bare, look);
-  far.cast('all', casts.far, look);
-  far.cast('all', casts.farShort, look);
+function* wearFur(pelt: Pelt, layers: readonly string[], shells: number, coat: Coat): Steps<Layer> {
+  return { shape: yield* pelt.shapeSteps(layers, shells), material: furMaterial(shells, coat) };
+}
+
+function* nearLayers(breed: Breed): Steps<Layer[]> {
+  const casts = yield* nearCasts.wait();
+  const [pelt, look] = [new Pelt(), coat(breed)];
+  yield* pelt.castSteps('long', casts.long, look);
+  yield* pelt.castSteps('short', casts.short, look);
+  yield* pelt.castSteps('fine', casts.bare, look);
   for (const side of [-1, 1]) {
-    addEar(near, breed, side, 9, 12);
-    addEar(far, breed, side, 4, 6);
+    yield* addEar(pelt, breed, side, 9, 12);
+    yield;
   }
-  addWhiskers(near, breed);
-  const skin = skinMaterial(breed, VEINS.color);
+  addWhiskers(pelt, breed);
+  yield;
+  return [
+    { shape: yield* pelt.shapeSteps(), material: skinMaterial(breed, VEINS.color) },
+    yield* wearFur(pelt, ['long'], breed.lop ? 8 : 10, breed),
+    yield* wearFur(pelt, ['short', 'fine'], 3, { ...breed, spacing: 0.0008 }),
+  ];
+}
+
+function* farLayers(breed: Breed, shells: number): Steps<Layer[]> {
+  const casts = yield* farCasts.wait();
+  const [pelt, look] = [new Pelt(), coat(breed)];
+  yield* pelt.castSteps('all', casts.long, look);
+  yield* pelt.castSteps('all', casts.short, look);
+  for (const side of [-1, 1]) {
+    yield* addEar(pelt, breed, side, 4, 6);
+    yield;
+  }
   const thin = thinCoat(breed, 0.0016);
-  // Op een zwak apparaat zie je deze versie ook van dichtbij.
+  return [{ shape: yield* pelt.shapeSteps(), material: skinMaterial(thin, VEINS.color) }, yield* wearFur(pelt, ['all', 'long', 'short'], shells, thin)];
+}
+
+function* createParts(breed: Breed) {
+  // Op een zwak apparaat zie je de versie voor ver weg ook van dichtbij.
   const isOnly = quality().tier === 'laag';
-  const fur = (pelt: Pelt, layers: readonly string[], shells: number, coat: Coat): Layer => ({ shape: pelt.shape(layers, shells), material: furMaterial(shells, coat) });
   return {
-    near: [{ shape: near.shape(), material: skin }, fur(near, ['long'], breed.lop ? 8 : 10, breed), fur(near, ['short', 'fine'], 3, { ...breed, spacing: 0.0008 })],
-    far: [{ shape: far.shape(), material: skinMaterial(thin, VEINS.color) }, fur(far, ['all', 'long', 'short'], isOnly ? 3 : 2, thin)],
+    near: isOnly ? null : yield* nearLayers(breed),
+    far: yield* farLayers(breed, isOnly ? 3 : 2),
     eyes: eyeShape(EYE.at, EYE.radius, EYE.gaze, isOnly ? 0.5 : 0.7),
   };
 }
 
-const cache = new Map<RabbitCoat, ReturnType<typeof createParts>>();
+const partsOf = (coat: RabbitCoat) => new Gradual(() => createParts(BREEDS[coat]));
+export const rabbitParts = { brown: partsOf('brown'), white: partsOf('white'), dutch: partsOf('dutch'), lop: partsOf('lop') } satisfies Record<RabbitCoat, unknown>;
 /** Hoe de gewrichten staan als het konijn gewoon zit. Gelijk voor alle konijnen met dezelfde oren. */
 const resting: Record<'lop' | 'upright', THREE.Matrix4[]> = { lop: [], upright: [] };
 
@@ -339,8 +364,7 @@ export class RabbitModel extends AnimalModel {
   constructor(coatName: RabbitCoat) {
     super(0.4, 0.62);
     const breed: Breed = BREEDS[coatName];
-    let parts = cache.get(coatName);
-    if (!parts) cache.set(coatName, (parts = createParts(breed)));
+    const parts = rabbitParts[coatName].get();
     const lop = (this.lop = breed.lop === true);
 
     const pivot = (parent: THREE.Object3D, x: number, y: number, z: number) => {
@@ -362,7 +386,7 @@ export class RabbitModel extends AnimalModel {
     const joints = [this.body, this.head, ...this.ears, ...this.hind, ...this.front, ...this.feet];
     const skeleton = skeletonOf(this.root, joints, lop ? resting.lop : resting.upright);
     const lod = new THREE.LOD();
-    if (quality().tier === 'laag') lod.addLevel(dress(parts.far, skeleton));
+    if (!parts.near) lod.addLevel(dress(parts.far, skeleton));
     else lod.addLevel(dress(parts.near, skeleton)).addLevel(dress(parts.far, skeleton), FAR, 0.08);
     this.root.add(lod);
     this.part(this.head, parts.eyes, eyeMaterial(breed.eye));

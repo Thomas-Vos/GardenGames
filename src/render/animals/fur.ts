@@ -2,35 +2,36 @@ import * as THREE from 'three';
 import { seededRandom } from '../textures';
 import { finish } from '../surface';
 import { blendFor } from './plumage';
+import { Gradual, type Steps } from './steps';
 
 /** Zijde van het blok met haren, in beeldpunten, en hoeveel haren daar in elke richting in passen. */
 const SIZE = 64;
 const HAIRS = 16;
 
-let block: THREE.Data3DTexture | null = null;
-
-/** Vloeiende ruis die aan alle kanten op zichzelf aansluit. */
-function drift(random: () => number, cells: number): (x: number, y: number, z: number) => number {
+/** Vloeiende ruis op alle punten van het blok, met `cells` golven langs elke zijde. Sluit aan alle kanten op zichzelf aan. */
+function* drift(random: () => number, cells: number): Steps<Float64Array> {
   const grid = Array.from({ length: cells ** 3 }, random);
-  const at = (x: number, y: number, z: number) => grid[(x % cells) + cells * ((y % cells) + cells * (z % cells))]!;
-  const ease = (t: number) => t * t * (3 - 2 * t);
   const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-  return (x, y, z) => {
-    const [i, j, k] = [Math.floor(x), Math.floor(y), Math.floor(z)];
-    const [u, v, w] = [ease(x - i), ease(y - j), ease(z - k)];
-    const plane = (l: number) => mix(mix(at(i, j, l), at(i + 1, j, l), u), mix(at(i, j + 1, l), at(i + 1, j + 1, l), u), v);
-    return mix(plane(k), plane(k + 1), w);
-  };
+  // Langs elke as is het voor elk punt hetzelfde: tussen welke golven het ligt en hoe ver.
+  const spots = Array.from({ length: SIZE }, (_, n) => {
+    const x = (n / SIZE) * cells;
+    const [i, t] = [Math.floor(x), x - Math.floor(x)];
+    return { low: i, high: (i + 1) % cells, t: t * t * (3 - 2 * t) };
+  });
+  const noise = new Float64Array(SIZE ** 3);
+  let n = 0;
+  for (const z of spots) {
+    for (const y of spots) for (const x of spots) {
+      const line = (row: number) => mix(grid[row + x.low]!, grid[row + x.high]!, x.t);
+      const plane = (k: number) => mix(line(cells * (y.low + cells * k)), line(cells * (y.high + cells * k)), y.t);
+      noise[n++] = mix(plane(z.low), plane(z.high), z.t);
+    }
+    yield;
+  }
+  return noise;
 }
 
-/**
- * Een blok vol haren. Elk haar is een bolletje, en waar de huid door het blok snijdt zie je een stip. Zo heeft een
- * vacht geen uitgevouwen huid nodig, en dus ook geen naden of uitgerekte haren.
- * Rood: hoe lang het haar hier is; op elke lengte is precies dat deel van de haren er nog. Groen: een willekeurig getal
- * per haar. Blauw en alfa: vloeiende ruis, om haren in lokken bij elkaar te zetten.
- */
-export function hairs(): THREE.Data3DTexture {
-  if (block) return block;
+function* growHairs(): Steps<THREE.Data3DTexture> {
   const random = seededRandom(97);
   const length = new Float32Array(SIZE ** 3);
   const data = new Uint8Array(SIZE ** 3 * 4);
@@ -41,27 +42,32 @@ export function hairs(): THREE.Data3DTexture {
     const [cx, cy, cz] = [i % HAIRS, Math.floor(i / HAIRS) % HAIRS, Math.floor(i / HAIRS ** 2)].map((c) => (c + random()) * step) as [number, number, number];
     const [tall, tone] = [0.45 + random() * 0.55, Math.floor(random() * 256)];
     for (let z = Math.ceil(cz - reach); z <= cz + reach; z++) for (let y = Math.ceil(cy - reach); y <= cy + reach; y++) for (let x = Math.ceil(cx - reach); x <= cx + reach; x++) {
-      const near = 1 - Math.hypot(x - cx, y - cy, z - cz) / reach;
-      if (near <= 0) continue;
+      const dx = x - cx, dy = y - cy, dz = z - cz;
+      const far = dx * dx + dy * dy + dz * dz;
+      if (far >= reach * reach) continue;
       const here = at(x, y, z);
-      const value = tall * near;
+      const value = tall * (1 - Math.sqrt(far) / reach);
       if (value <= length[here]!) continue;
       length[here] = value;
       data[here * 4 + 1] = tone;
     }
+    if (i % 32 === 0) yield;
   }
   // Eerlijk verdelen: van alle plekken is er even veel kort, half en lang haar.
   const counts = new Uint32Array(1025);
-  for (const value of length) counts[Math.floor(value * 1024)]!++;
-  for (let i = 1; i < counts.length; i++) counts[i]! += counts[i - 1]!;
-  const [one, two] = [drift(random, 5), drift(random, 5)];
   for (let i = 0; i < length.length; i++) {
-    const [x, y, z] = [i % SIZE, Math.floor(i / SIZE) % SIZE, Math.floor(i / SIZE ** 2)].map((c) => (c / SIZE) * 5) as [number, number, number];
-    data[i * 4] = (counts[Math.floor(length[i]! * 1024)]! / length.length) * 255;
-    data[i * 4 + 2] = one(x, y, z) * 255;
-    data[i * 4 + 3] = two(x, y, z) * 255;
+    counts[Math.floor(length[i]! * 1024)]!++;
+    if (i % 65536 === 0) yield;
   }
-  block = new THREE.Data3DTexture(data, SIZE, SIZE, SIZE);
+  for (let i = 1; i < counts.length; i++) counts[i]! += counts[i - 1]!;
+  const [one, two] = [yield* drift(random, 5), yield* drift(random, 5)];
+  for (let i = 0; i < length.length; i++) {
+    data[i * 4] = (counts[Math.floor(length[i]! * 1024)]! / length.length) * 255;
+    data[i * 4 + 2] = one[i]! * 255;
+    data[i * 4 + 3] = two[i]! * 255;
+    if (i % 16384 === 0) yield;
+  }
+  const block = new THREE.Data3DTexture(data, SIZE, SIZE, SIZE);
   block.wrapS = block.wrapT = block.wrapR = THREE.RepeatWrapping;
   block.magFilter = THREE.LinearFilter;
   block.minFilter = THREE.LinearMipmapLinearFilter;
@@ -69,6 +75,15 @@ export function hairs(): THREE.Data3DTexture {
   block.needsUpdate = true;
   return block;
 }
+
+/**
+ * Een blok vol haren. Elk haar is een bolletje, en waar de huid door het blok snijdt zie je een stip. Zo heeft een
+ * vacht geen uitgevouwen huid nodig, en dus ook geen naden of uitgerekte haren.
+ * Rood: hoe lang het haar hier is; op elke lengte is precies dat deel van de haren er nog. Groen: een willekeurig getal
+ * per haar. Blauw en alfa: vloeiende ruis, om haren in lokken bij elkaar te zetten.
+ */
+export const hairBlock = new Gradual(growHairs);
+export const hairs = (): THREE.Data3DTexture => hairBlock.get();
 
 export interface Coat {
   /** De tweede kleur, voor plekken met een scherpe grens. Zie `Look.mark`. */

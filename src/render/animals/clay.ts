@@ -3,6 +3,8 @@
  * glad net overheen. Zo zijn er geen naden tussen romp, nek en poten, en weet elk punt bij welk gewricht het hoort.
  */
 
+import { atOnce, type Steps } from './steps';
+
 export type Point = readonly [x: number, y: number, z: number];
 
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -55,6 +57,9 @@ interface Piece {
   limb?: Limb;
   /** Verder dan dit van het midden is er zeker niets meer. */
   reach: number;
+  /** Het stuk ligt altijd minstens `slope` keer de afstand tot zijn midden ver, min `room`. Voor een ronde vorm is `slope` 1. */
+  slope: number;
+  room: number;
 }
 
 /** De omgekeerde draaiing (eerst x, dan y, dan z) met daarna de omgekeerde schaal. */
@@ -67,10 +72,25 @@ function frameOf([rx, ry, rz]: Point, [sx, sy, sz]: Point): number[] {
   ];
 }
 
-// De drie functies hieronder draaien honderdduizenden keren. Daarom staan alle getallen er los in, zonder lijstjes.
+/** Zoveel getallen onthouden we per stuk, op een rij. Dat rekent veel sneller dan losse voorwerpen. */
+const ROW = 32;
+/** Waar in zo'n rij wat staat. Wat altijd nodig is staat vooraan bij elkaar. Vanaf `FORM` staan de maten van een bal of een ledemaat. */
+const CUT = 0, BLEND = 1, AT = 2, ROOM = 5, STEEP = 6, SHRINK = 7, TURNED = 8, FRAME = 9, IS_LIMB = 18, FORM = 19;
 
-function ballDistance(x: number, y: number, z: number, radii: Point): number {
-  const rx = radii[0], ry = radii[1], rz = radii[2];
+function rowOf({ cut, blend, shrink, at, frame, radii, limb, slope, room }: Piece): number[] {
+  const row = [cut ? 1 : 0, blend, ...at, room + 1e-7, 1 / slope, shrink, frame ? 1 : 0, ...(frame ?? [1, 0, 0, 0, 1, 0, 0, 0, 1]), limb ? 1 : 0];
+  if (!limb) return [...row, ...radii!];
+  const { a, b, r1, r2 } = limb;
+  const [bx, by, bz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const l2 = bx * bx + by * by + bz * bz;
+  const rr = r1 - r2;
+  return [...row, ...a, bx, by, bz, l2, rr, l2 - rr * rr, 1 / l2, Math.sign(rr) * rr * rr, r1, r2];
+}
+
+// De functies hieronder draaien honderdduizenden keren. Daarom staan alle getallen er los in, zonder lijstjes.
+
+function ballDistance(x: number, y: number, z: number, data: Float64Array, o: number): number {
+  const rx = data[o]!, ry = data[o + 1]!, rz = data[o + 2]!;
   const ax = x / rx, ay = y / ry, az = z / rz;
   const k0 = Math.sqrt(ax * ax + ay * ay + az * az);
   if (k0 < 1e-4) return -Math.min(rx, ry, rz);
@@ -79,36 +99,40 @@ function ballDistance(x: number, y: number, z: number, radii: Point): number {
 }
 
 /** Een kegel met aan elke kant een halve bol. */
-function limbDistance(x: number, y: number, z: number, { a, b, r1, r2 }: Limb): number {
-  const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2];
-  const px = x - a[0], py = y - a[1], pz = z - a[2];
-  const l2 = bx * bx + by * by + bz * bz;
-  const rr = r1 - r2;
-  const a2 = l2 - rr * rr;
-  const il2 = 1 / l2;
+function limbDistance(x: number, y: number, z: number, data: Float64Array, o: number): number {
+  const bx = data[o + 3]!, by = data[o + 4]!, bz = data[o + 5]!;
+  const px = x - data[o]!, py = y - data[o + 1]!, pz = z - data[o + 2]!;
+  const l2 = data[o + 6]!, rr = data[o + 7]!, a2 = data[o + 8]!, il2 = data[o + 9]!;
   const along = px * bx + py * by + pz * bz;
   const past = along - l2;
   const cx = px * l2 - bx * along, cy = py * l2 - by * along, cz = pz * l2 - bz * along;
   const x2 = cx * cx + cy * cy + cz * cz;
   const y2 = along * along * l2;
   const z2 = past * past * l2;
-  const k = Math.sign(rr) * rr * rr * x2;
-  if (Math.sign(past) * a2 * z2 > k) return Math.sqrt(x2 + z2) * il2 - r2;
-  if (Math.sign(along) * a2 * y2 < k) return Math.sqrt(x2 + y2) * il2 - r1;
-  return (Math.sqrt(x2 * a2 * il2) + along * rr) * il2 - r1;
+  const k = data[o + 10]! * x2;
+  if (Math.sign(past) * a2 * z2 > k) return Math.sqrt(x2 + z2) * il2 - data[o + 12]!;
+  if (Math.sign(along) * a2 * y2 < k) return Math.sqrt(x2 + y2) * il2 - data[o + 11]!;
+  return (Math.sqrt(x2 * a2 * il2) + along * rr) * il2 - data[o + 11]!;
 }
 
-function pieceDistance(piece: Piece, x: number, y: number, z: number): number {
-  const at = piece.at;
-  const m = piece.frame;
-  let px = x - at[0], py = y - at[1], pz = z - at[2];
-  if (m) {
-    const qx = m[0]! * px + m[1]! * py + m[2]! * pz, qy = m[3]! * px + m[4]! * py + m[5]! * pz;
-    pz = m[6]! * px + m[7]! * py + m[8]! * pz;
+/** Of dit stuk zeker verder weg is dan `least`. Veel goedkoper dan de echte afstand, en de meeste stukken vallen zo al af. */
+function isBeyond(data: Float64Array, o: number, x: number, y: number, z: number, least: number): boolean {
+  const px = x - data[o + AT]!, py = y - data[o + AT + 1]!, pz = z - data[o + AT + 2]!;
+  const from = ((least > 0 ? least : 0) + data[o + ROOM]!) * data[o + STEEP]!;
+  return px * px + py * py + pz * pz > from * from;
+}
+
+/** Afstand tot het stuk waarvan de rij op `o` begint. */
+function pieceDistance(data: Float64Array, o: number, x: number, y: number, z: number): number {
+  let px = x - data[o + AT]!, py = y - data[o + AT + 1]!, pz = z - data[o + AT + 2]!;
+  if (data[o + TURNED] === 1) {
+    const m = o + FRAME;
+    const qx = data[m]! * px + data[m + 1]! * py + data[m + 2]! * pz, qy = data[m + 3]! * px + data[m + 4]! * py + data[m + 5]! * pz;
+    pz = data[m + 6]! * px + data[m + 7]! * py + data[m + 8]! * pz;
     px = qx;
     py = qy;
   }
-  return (piece.radii ? ballDistance(px, py, pz, piece.radii) : limbDistance(px, py, pz, piece.limb!)) * piece.shrink;
+  return (data[o + IS_LIMB] === 1 ? limbDistance(px, py, pz, data, o + FORM) : ballDistance(px, py, pz, data, o + FORM)) * data[o + SHRINK]!;
 }
 
 export interface Net {
@@ -135,14 +159,21 @@ export interface NetOptions {
 
 /** Zoveel mazen langs de zijde van een blok dat we in één keer overslaan als er geen huid doorheen loopt. */
 const BLOCK = 6;
+/** Binnen zo'n blok kijken we nog eens per kleiner blokje. */
+const SMALL = 3;
+/** Van het midden van een vakje tot de hoek, bij een zijde van 1. */
+const HALF = Math.sqrt(3) / 2;
 
 export class Clay {
   private readonly pieces: Piece[] = [];
+  private data = new Float64Array(0);
+  /** De rijen van alle stukken, in volgorde. */
+  private all: number[] = [];
 
   /** Een bal, met een eigen straal langs elke as. */
   ball(bone: number, at: Point, radii: Point | number, options: ClayOptions = {}): this {
     const r: Point = typeof radii === 'number' ? [radii, radii, radii] : radii;
-    return this.add({ at, radii: r, reach: Math.max(...r) }, bone, options);
+    return this.add({ at, radii: r, reach: Math.max(...r), slope: Math.min(...r) / Math.max(...r), room: Math.min(...r) }, bone, options);
   }
 
   /** Een ledemaat van `from` naar `to`, met een eigen dikte aan elk eind. */
@@ -150,33 +181,50 @@ export class Clay {
     const at: Point = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2];
     const local = (p: Point): Point => [p[0] - at[0], p[1] - at[1], p[2] - at[2]];
     const [a, b] = [local(from), local(to)];
-    return this.add({ at, limb: { a, b, r1, r2 }, reach: Math.max(Math.hypot(...a) + r1, Math.hypot(...b) + r2) }, bone, options);
+    const reach = Math.max(Math.hypot(...a) + r1, Math.hypot(...b) + r2);
+    return this.add({ at, limb: { a, b, r1, r2 }, reach, slope: 1, room: reach }, bone, options);
   }
 
-  private add(shape: Pick<Piece, 'at' | 'radii' | 'limb' | 'reach'>, bone: number, { blend = 0.01, cut = false, twin, turn = [0, 0, 0], squash = [1, 1, 1] }: ClayOptions): this {
+  private add(shape: Pick<Piece, 'at' | 'radii' | 'limb' | 'reach' | 'slope' | 'room'>, bone: number, { blend = 0.01, cut = false, twin, turn = [0, 0, 0], squash = [1, 1, 1] }: ClayOptions): this {
     const isTurned = turn.some((a) => a !== 0) || squash.some((s) => s !== 1);
-    const rest = { blend, cut, shrink: Math.min(...squash) };
-    this.pieces.push({ ...shape, ...rest, bone, reach: shape.reach * Math.max(...squash), frame: isTurned ? frameOf(turn, squash) : null });
+    const [shrink, most] = [Math.min(...squash), Math.max(...squash)];
+    const rest = { blend, cut, shrink, reach: shape.reach * most, slope: (shape.slope * shrink) / most, room: shape.room * shrink };
+    this.pieces.push({ ...shape, ...rest, bone, frame: isTurned ? frameOf(turn, squash) : null });
     if (twin !== undefined) {
       const flip = ([x, y, z]: Point): Point => [-x, y, z];
       const { limb } = shape;
       this.pieces.push({
-        ...shape, ...rest, bone: twin, at: flip(shape.at), reach: shape.reach * Math.max(...squash),
+        ...shape, ...rest, bone: twin, at: flip(shape.at),
         ...(limb && { limb: { ...limb, a: flip(limb.a), b: flip(limb.b) } }),
         frame: isTurned ? frameOf([turn[0], -turn[1], -turn[2]], squash) : null,
       });
     }
+    // Pas bij het meten zetten we alles op een rij.
+    this.all = [];
     return this;
   }
 
-  /** Afstand tot de huid, negatief is binnen. */
-  distance(x: number, y: number, z: number, pieces: readonly Piece[] = this.pieces): number {
+  /** De rijen van alle stukken. */
+  private rows(): readonly number[] {
+    if (this.all.length !== this.pieces.length) {
+      this.data = new Float64Array(this.pieces.length * ROW);
+      this.pieces.forEach((piece, i) => this.data.set(rowOf(piece), i * ROW));
+      this.all = this.pieces.map((_, i) => i * ROW);
+    }
+    return this.all;
+  }
+
+  /** Afstand tot de huid, negatief is binnen. `rows` zijn de stukken die hier meedoen. */
+  distance(x: number, y: number, z: number, rows = this.rows()): number {
+    const { data } = this;
     let d = 1;
-    for (let i = 0; i < pieces.length; i++) {
-      const piece = pieces[i]!;
-      const other = pieceDistance(piece, x, y, z);
-      const k = piece.blend;
-      if (piece.cut) {
+    for (let i = 0; i < rows.length; i++) {
+      const o = rows[i]!;
+      const k = data[o + BLEND]!;
+      const isCut = data[o + CUT] === 1;
+      if (isBeyond(data, o, x, y, z, isCut ? k - d : k + d)) continue;
+      const other = pieceDistance(data, o, x, y, z);
+      if (isCut) {
         const h = Math.max(k - Math.abs(d + other), 0) / k;
         d = Math.max(d, -other) + h * h * k * 0.25;
       } else {
@@ -188,13 +236,13 @@ export class Clay {
   }
 
   /** De kant op die van de huid af wijst. `step` is over hoeveel meter we meten: groter is gladder. */
-  normal(x: number, y: number, z: number, step: number, pieces: readonly Piece[] = this.pieces): [number, number, number] {
+  normal(x: number, y: number, z: number, step: number, rows = this.rows()): [number, number, number] {
     // Vier metingen in de hoeken van een viervlak zijn genoeg.
-    const a = this.distance(x + step, y - step, z - step, pieces);
-    const b = this.distance(x - step, y - step, z + step, pieces);
-    const c = this.distance(x - step, y + step, z - step, pieces);
-    const d = this.distance(x + step, y + step, z + step, pieces);
-    const [nx, ny, nz] = [a - b - c + d, -a - b + c + d, -a + b - c + d];
+    const a = this.distance(x + step, y - step, z - step, rows);
+    const b = this.distance(x - step, y - step, z + step, rows);
+    const c = this.distance(x - step, y + step, z - step, rows);
+    const d = this.distance(x + step, y + step, z + step, rows);
+    const nx = a - b - c + d, ny = -a - b + c + d, nz = -a + b - c + d;
     const length = Math.hypot(nx, ny, nz) || 1;
     return [nx / length, ny / length, nz / length];
   }
@@ -211,36 +259,51 @@ export class Clay {
     return [x, y, z];
   }
 
-  /** Hoeveel elk gewricht aan dit punt trekt: de vier sterkste, samen 1. `soft` is over hoeveel meter dat verloopt. */
-  private pull(x: number, y: number, z: number, soft: number): { bones: number[]; weights: number[] } {
-    const solid = this.pieces.filter(({ cut }) => !cut);
-    const distances = solid.map((piece) => pieceDistance(piece, x, y, z));
-    const nearest = Math.min(...distances);
-    const pulls = new Map<number, number>();
-    solid.forEach(({ bone }, i) => {
-      const share = Math.exp(-(distances[i]! - nearest) / soft);
-      pulls.set(bone, Math.max(pulls.get(bone) ?? 0, share));
-    });
-    const strongest = [...pulls].filter(([, share]) => share > 0.02).sort((a, b) => b[1] - a[1]).slice(0, 4);
-    const sum = strongest.reduce((total, [, share]) => total + share, 0);
-    while (strongest.length < 4) strongest.push([0, 0]);
-    return { bones: strongest.map(([bone]) => bone), weights: strongest.map(([, share]) => share / sum) };
-  }
-
   /** Een net dat klaar is om aan gewrichten te hangen. `soft` is over hoeveel meter het ene gewricht in het andere overloopt. */
   cast(options: NetOptions, soft: number): Cast {
-    const net = this.net(options);
+    return atOnce(this.castSteps(options, soft));
+  }
+
+  *castSteps(options: NetOptions, soft: number): Steps<Cast> {
+    const net = yield* this.netSteps(options);
     const cast: Cast = { ...net, bones: [], weights: [] };
+    const solid = this.rows().filter((o) => this.data[o + CUT] === 0);
+    const owners = solid.map((o) => this.pieces[o / ROW]!.bone);
+    const bones = [...new Set(owners)];
+    const [far, shares] = [new Float64Array(solid.length), new Float64Array(Math.max(...bones) + 1)];
+    // Hoeveel elk gewricht aan een punt trekt: de vier sterkste, samen 1.
     for (let i = 0; i < net.positions.length; i += 3) {
-      const { bones, weights } = this.pull(net.positions[i]!, net.positions[i + 1]!, net.positions[i + 2]!, soft);
-      cast.bones.push(...bones);
-      cast.weights.push(...weights);
+      const x = net.positions[i]!, y = net.positions[i + 1]!, z = net.positions[i + 2]!;
+      let nearest = Infinity;
+      for (let j = 0; j < solid.length; j++) {
+        // Zo ver weg trekt een stuk minder dan 0.02, en dat telt niet mee.
+        far[j] = isBeyond(this.data, solid[j]!, x, y, z, nearest + 4 * soft) ? Infinity : pieceDistance(this.data, solid[j]!, x, y, z);
+        if (far[j]! < nearest) nearest = far[j]!;
+      }
+      shares.fill(0);
+      for (let j = 0; j < solid.length; j++) {
+        const steps = (far[j]! - nearest) / soft;
+        if (steps < 4) shares[owners[j]!] = Math.max(shares[owners[j]!]!, Math.exp(-steps));
+      }
+      const strongest = bones.filter((bone) => shares[bone]! > 0.02).sort((a, b) => shares[b]! - shares[a]!).slice(0, 4);
+      let sum = 0;
+      for (const bone of strongest) sum += shares[bone]!;
+      for (let j = 0; j < 4; j++) {
+        const bone = strongest[j];
+        cast.bones.push(bone ?? 0);
+        cast.weights.push(bone === undefined ? 0 : shares[bone]! / sum);
+      }
+      if (i % 96 === 0) yield;
     }
     return cast;
   }
 
   /** Legt een net van driehoeken over de huid. Elk punt ligt precies op de vorm, met een gladde normaal. */
-  net({ cell, within, box }: NetOptions): Net {
+  net(options: NetOptions): Net {
+    return atOnce(this.netSteps(options));
+  }
+
+  *netSteps({ cell, within, box }: NetOptions): Steps<Net> {
     const low = [Infinity, Infinity, Infinity];
     const high = [-Infinity, -Infinity, -Infinity];
     for (const { at, reach, cut } of this.pieces) {
@@ -257,56 +320,58 @@ export class Clay {
     const [ox, oy, oz] = [nx, ny, nz].map((n, i) => (low[i]! + high[i]! - (n - 1) * cell) / 2) as [number, number, number];
     const values = new Float32Array(nx * ny * nz).fill(NaN);
     /** De blokken waar huid doorheen kan lopen, met de stukken die daar meedoen. */
-    const busy: { from: Point; pieces: Piece[] }[] = [];
-    const at = (i: number, j: number, k: number) => i + nx * (j + ny * k);
-    const reach = (Math.sqrt(3) / 2) * BLOCK * cell;
+    const busy: { from: Point; rows: readonly number[] }[] = [];
 
-    for (let k = 0; k < bz; k++) for (let j = 0; j < by; j++) for (let i = 0; i < bx; i++) {
-      const [cx, cy, cz] = [ox + (i + 0.5) * BLOCK * cell, oy + (j + 0.5) * BLOCK * cell, oz + (k + 0.5) * BLOCK * cell];
-      // Buiten het gevraagde deel blijft het leeg, met één blok over voor de rand.
-      if (within && within(cx, cy, cz) < -reach * 1.7) continue;
-      const middle = this.distance(cx, cy, cz);
-      const isFar = Math.abs(middle) > reach * 1.4;
-      let pieces: Piece[] = [];
-      if (!isFar) {
-        // Wat hier te ver weg is om mee te doen, slaan we voor het hele blok over.
-        pieces = this.pieces.filter((piece) => pieceDistance(piece, cx, cy, cz) < Math.max(0, middle) + 2.4 * reach + piece.blend);
-        busy.push({ from: [i * BLOCK, j * BLOCK, k * BLOCK], pieces });
-      }
-      for (let c = k * BLOCK; c < (k + 1) * BLOCK; c++) for (let b = j * BLOCK; b < (j + 1) * BLOCK; b++) for (let a = i * BLOCK; a < (i + 1) * BLOCK; a++) {
-        values[at(a, b, c)] = isFar ? middle : this.distance(ox + a * cell, oy + b * cell, oz + c * cell, pieces);
-      }
-    }
-
-    /** Loopt alle plekken in die blokken langs, behalve de buitenste rand van het geheel. */
-    const visit = (first: number, each: (i: number, j: number, k: number, pieces: Piece[]) => void) => {
-      for (const { from: [a, b, c], pieces } of busy) {
-        for (let k = Math.max(first, c); k < Math.min(nz - 1, c + BLOCK); k++) for (let j = Math.max(first, b); j < Math.min(ny - 1, b + BLOCK); j++) for (let i = Math.max(first, a); i < Math.min(nx - 1, a + BLOCK); i++) each(i, j, k, pieces);
+    /** Meet alle mazen van een klein blokje. Ver van de huid is alleen van belang of je binnen of buiten bent, dus dan is één meting genoeg. */
+    const measure = (a: number, b: number, c: number, rows: readonly number[]) => {
+      const middle = this.distance(ox + (a + SMALL / 2) * cell, oy + (b + SMALL / 2) * cell, oz + (c + SMALL / 2) * cell, rows);
+      // Ruim genomen: bij een platte bal loopt de geschatte afstand sneller op dan de echte.
+      const isFar = Math.abs(middle) > (HALF * SMALL + 2.1) * 1.5 * cell;
+      for (let k = c; k < c + SMALL; k++) for (let j = b; j < b + SMALL; j++) for (let i = a; i < a + SMALL; i++) {
+        values[i + nx * (j + ny * k)] = isFar ? middle : this.distance(ox + i * cell, oy + j * cell, oz + k * cell, rows);
       }
     };
+    const reach = HALF * BLOCK * cell;
+    for (let c = 0; c < nz; c += BLOCK) for (let b = 0; b < ny; b += BLOCK) for (let a = 0; a < nx; a += BLOCK) {
+      const [x, y, z] = [ox + (a + BLOCK / 2) * cell, oy + (b + BLOCK / 2) * cell, oz + (c + BLOCK / 2) * cell];
+      // Buiten het gevraagde deel blijft het leeg, met één blok over voor de rand.
+      if (within && within(x, y, z) < -reach * 1.7) continue;
+      const middle = this.distance(x, y, z);
+      if (Math.abs(middle) > reach * 1.4) {
+        for (let k = c; k < c + BLOCK; k++) for (let j = b; j < b + BLOCK; j++) values.fill(middle, a + nx * (j + ny * k), a + BLOCK + nx * (j + ny * k));
+        continue;
+      }
+      // Wat hier te ver weg is om mee te doen, slaan we voor het hele blok over.
+      const rows = this.rows().filter((o) => pieceDistance(this.data, o, x, y, z) < Math.max(0, middle) + 2.4 * reach + this.data[o + BLEND]!);
+      busy.push({ from: [a, b, c], rows });
+      for (let k = 0; k < BLOCK; k += SMALL) {
+        for (let j = 0; j < BLOCK; j += SMALL) for (let i = 0; i < BLOCK; i += SMALL) measure(a + i, b + j, c + k, rows);
+        yield;
+      }
+    }
 
     const positions: number[] = [];
     const normals: number[] = [];
     const corners = new Int32Array(nx * ny * nz).fill(-1);
     const about = Math.max(0.0007, cell * 0.3);
     const corner = new Float64Array(8);
-    visit(0, (i, j, k, pieces) => {
+    /** Zet een punt in deze maas, als de huid erdoorheen loopt. */
+    const pin = (i: number, j: number, k: number, rows: readonly number[]) => {
       let inside = 0;
-      let known = true;
       for (let c = 0; c < 8; c++) {
-        const value = values[at(i + (c & 1), j + ((c >> 1) & 1), k + (c >> 2))]!;
-        if (Number.isNaN(value)) known = false;
+        const value = values[i + (c & 1) + nx * (j + ((c >> 1) & 1) + ny * (k + (c >> 2)))]!;
+        if (Number.isNaN(value)) return;
         corner[c] = value;
         if (value < 0) inside++;
       }
-      if (!known || inside === 0 || inside === 8) return;
+      if (inside === 0 || inside === 8) return;
       // Het gemiddelde van alle plekken waar een ribbe door de huid gaat.
-      let [x, y, z, count] = [0, 0, 0, 0];
+      let x = 0, y = 0, z = 0, count = 0;
       for (let axis = 0; axis < 3; axis++) {
         const bit = 1 << axis;
         for (let c = 0; c < 8; c++) {
           if (c & bit) continue;
-          const [from, to] = [corner[c]!, corner[c | bit]!];
+          const from = corner[c]!, to = corner[c | bit]!;
           if (from < 0 === to < 0) continue;
           const share = from / (from - to);
           x += (c & 1) + (axis === 0 ? share : 0);
@@ -315,41 +380,52 @@ export class Clay {
           count++;
         }
       }
-      let [px, py, pz] = [ox + (i + x / count) * cell, oy + (j + y / count) * cell, oz + (k + z / count) * cell];
-      let normal = this.normal(px, py, pz, about, pieces);
+      let px = ox + (i + x / count) * cell, py = oy + (j + y / count) * cell, pz = oz + (k + z / count) * cell;
+      let normal = this.normal(px, py, pz, about, rows);
       for (let step = 0; step < 2; step++) {
-        const d = Math.max(-cell, Math.min(cell, this.distance(px, py, pz, pieces)));
-        [px, py, pz] = [px - normal[0] * d, py - normal[1] * d, pz - normal[2] * d];
-        normal = this.normal(px, py, pz, about, pieces);
+        const d = Math.max(-cell, Math.min(cell, this.distance(px, py, pz, rows)));
+        px -= normal[0] * d;
+        py -= normal[1] * d;
+        pz -= normal[2] * d;
+        normal = this.normal(px, py, pz, about, rows);
       }
-      corners[at(i, j, k)] = positions.length / 3;
+      corners[i + nx * (j + ny * k)] = positions.length / 3;
       positions.push(px, py, pz);
-      normals.push(...normal);
-    });
+      normals.push(normal[0], normal[1], normal[2]);
+    };
+    for (const { from: [a, b, c], rows } of busy) {
+      for (let k = c; k < Math.min(nz - 1, c + BLOCK); k++) {
+        for (let j = b; j < Math.min(ny - 1, b + BLOCK); j++) for (let i = a; i < Math.min(nx - 1, a + BLOCK); i++) pin(i, j, k, rows);
+        yield;
+      }
+    }
 
     const index: number[] = [];
     const apart = (a: number, b: number) =>
       (positions[a * 3]! - positions[b * 3]!) ** 2 + (positions[a * 3 + 1]! - positions[b * 3 + 1]!) ** 2 + (positions[a * 3 + 2]! - positions[b * 3 + 2]!) ** 2;
+    const middle = (axis: number, a: number, b: number, c: number, d: number) => (positions[a * 3 + axis]! + positions[b * 3 + axis]! + positions[c * 3 + axis]! + positions[d * 3 + axis]!) / 4;
     const steps = [1, nx, nx * ny];
-    visit(1, (i, j, k) => {
-      const here = at(i, j, k);
+    /** Een vierkantje om elke ribbe van deze maas die door de huid gaat. */
+    const close = (here: number) => {
       const from = values[here]!;
+      if (Number.isNaN(from)) return;
       for (let axis = 0; axis < 3; axis++) {
         const to = values[here + steps[axis]!]!;
-        if (Number.isNaN(from) || Number.isNaN(to) || from < 0 === to < 0) continue;
-        const [u, v] = [steps[(axis + 1) % 3]!, steps[(axis + 2) % 3]!];
-        const ring = [corners[here - u - v]!, corners[here - v]!, corners[here]!, corners[here - u]!];
-        if (ring.includes(-1)) continue;
-        if (within) {
-          const [x, y, z] = [0, 1, 2].map((c) => ring.reduce((sum, p) => sum + positions[p * 3 + c]!, 0) / 4) as [number, number, number];
-          // Een kleine overlap, zodat er tussen twee netten geen kier zit.
-          if (within(x, y, z) < -cell * 0.6) continue;
-        }
-        const [a, b, c, d] = (from < 0 ? ring : [...ring].reverse()) as [number, number, number, number];
+        if (Number.isNaN(to) || from < 0 === to < 0) continue;
+        const u = steps[(axis + 1) % 3]!, v = steps[(axis + 2) % 3]!;
+        let a = corners[here - u - v]!, b = corners[here - v]!, c = corners[here]!, d = corners[here - u]!;
+        if (a < 0 || b < 0 || c < 0 || d < 0) continue;
+        // Een kleine overlap, zodat er tussen twee netten geen kier zit.
+        if (within && within(middle(0, a, b, c, d), middle(1, a, b, c, d), middle(2, a, b, c, d)) < -cell * 0.6) continue;
+        if (from >= 0) [a, b, c, d] = [d, c, b, a];
         if (apart(a, c) <= apart(b, d)) index.push(a, b, c, a, c, d);
         else index.push(a, b, d, b, c, d);
       }
-    });
+    };
+    for (const { from: [a, b, c] } of busy) {
+      for (let k = Math.max(1, c); k < Math.min(nz - 1, c + BLOCK); k++) for (let j = Math.max(1, b); j < Math.min(ny - 1, b + BLOCK); j++) for (let i = Math.max(1, a); i < Math.min(nx - 1, a + BLOCK); i++) close(i + nx * (j + ny * k));
+      yield;
+    }
     return compact({ positions, normals, index });
   }
 }
