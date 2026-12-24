@@ -9,7 +9,7 @@ import { buildObjects } from './falconObjects';
 import { WILD_HEDGE, buildHedge } from './hedge';
 import { plants } from './plants';
 import { box, lambert, lumpy } from './shapes';
-import { falconStatue } from './statue';
+import { falconOak, falconStatue, falconStone } from './statue';
 import * as tex from './textures';
 import { seededRandom } from './textures';
 import { buildThing, markLoose, type Looks } from './things';
@@ -122,13 +122,9 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
 
   /** De twee valken waar de tuin naar heet. */
   function buildStatues(): void {
-    const carved = (map: THREE.Texture) => new THREE.MeshStandardMaterial({ map, vertexColors: true, flatShading: true });
-    const { stone: grey, wood } = layout.statues;
-    for (const [name, { x, z, turn, size, head, lean, foot }, map, colors] of [
-      ['stenen valk', grey, grain, { light: '#aeaca4', dark: '#6f706c', groove: '#33342f', grain: { width: 0.9, from: 0.4 } }],
-      ['houten valk', wood, signBoards, { light: '#ffe9c6', dark: '#a87a50', groove: '#4d3524', grain: { width: 0.27, from: 0.125 } }],
-    ] as const) {
-      const mesh = add(falconStatue({ head, lean, ...colors }), carved(map), x, terrain(x, z) + foot, z);
+    const { stone, wood } = layout.statues;
+    for (const [name, { x, z, turn, size, head, lean, foot }, material] of [['stenen valk', stone, falconStone()], ['houten valk', wood, falconOak()]] as const) {
+      const mesh = add(falconStatue({ head, lean }), material, x, terrain(x, z) + foot, z);
       mesh.name = name;
       mesh.rotation.y = turn;
       mesh.scale.setScalar(size);

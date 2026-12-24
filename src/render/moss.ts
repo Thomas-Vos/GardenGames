@@ -2,14 +2,15 @@ import type * as THREE from 'three';
 import { surface, type SurfaceOptions } from './surface';
 import type { SurfaceName } from './surfaces';
 
-/** Buigt de normaal met een hoogte in meters die de shader zelf uitrekent. */
+/** Buigt de normaal met een hoogte in meters die de shader zelf uitrekent. `carvedNormal` krijgt het verschil met het beeldpunt ernaast en erboven. */
 export const BUMP_GLSL = /* glsl */`
-vec3 bumped( vec3 n, float height ) {
+vec3 carvedNormal( vec3 n, float changeX, float changeY ) {
   vec3 across = dFdx( - vViewPosition ), up = dFdy( - vViewPosition );
   vec3 r1 = cross( up, n ), r2 = cross( n, across );
   float size = dot( across, r1 );
-  return normalize( abs( size ) * n - sign( size ) * ( dFdx( height ) * r1 + dFdy( height ) * r2 ) );
-}`;
+  return normalize( abs( size ) * n - sign( size ) * ( changeX * r1 + changeY * r2 ) );
+}
+vec3 bumped( vec3 n, float height ) { return carvedNormal( n, dFdx( height ), dFdy( height ) ); }`;
 
 const made = new Map<string, THREE.MeshStandardMaterial>();
 

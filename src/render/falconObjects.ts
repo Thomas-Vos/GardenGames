@@ -43,7 +43,7 @@ const looks = () => ({
   bark: mossy('schors', 0.3),
   split: surface('houtLicht', { tint: '#cfb592' }),
   stone: mossy('natuursteen', 0.24, { vertexColors: true, grime: 0.5 }),
-  cap: mossy('hardsteen', 0.12, { vertexColors: true }),
+  cap: mossy('hardsteen', 0.12, { vertexColors: true, relief: 0.35 }),
 });
 type Look = ReturnType<typeof looks>;
 
@@ -581,7 +581,7 @@ function rock({ add, thing }: Craft): void {
 /** De sokkel van de stenen valk: een brede voet, een schacht met een ingekapte rand en een dekplaat. */
 function pedestal({ add, random }: Craft): void {
   const { foot } = falconLayout.statues.stone;
-  const stone = mossy('hardsteen', 0.2, { tint: '#d3cdbd', vertexColors: true, grime: 0.7 });
+  const stone = mossy('kei', 0.22, { tint: '#cfc5ad', vertexColors: true, grime: 0.7, relief: 0.45 });
   const pale = new THREE.Color(1, 1, 1);
   const worn = (w: number, h: number, y: number, bevel: number) => toned(slab(w, h, w, 'flat', bevel).translate(0, y + h / 2, 0), pale.clone().multiplyScalar(0.92 + random() * 0.14));
   const shaft = foot - 0.16;
