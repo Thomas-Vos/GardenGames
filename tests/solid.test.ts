@@ -146,8 +146,8 @@ describe('alles is solide', () => {
     houseRoot = buildHideHouse();
     const { buildOrchardParts } = await import('../src/render/orchard');
     orchardRoot = buildOrchardParts().root;
-    const { buildYard } = await import('../src/render/yard');
-    yardRoot = buildYard().root;
+    const { buildYardParts } = await import('../src/render/yard');
+    yardRoot = buildYardParts().root;
     const { buildFalconParts } = await import('../src/render/falcon');
     falconRoot = buildFalconParts().root;
   }, 30000);

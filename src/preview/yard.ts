@@ -5,6 +5,7 @@ import { Controls } from '../input/controls';
 import { petrykYard, yard } from '../maps/yard';
 import { yardLayout } from '../maps/yardLayout';
 import { toPose } from '../net/room';
+import { setRooms } from '../render/rooms';
 import { SceneView } from '../render/scene';
 import { buildYard } from '../render/yard';
 import { ANIMALS, type AnimalKind } from '../sim/animals';
@@ -22,6 +23,7 @@ const garden = buildYard();
 const scene = view.garden.root.parent as THREE.Scene;
 view.garden.root.visible = false;
 scene.add(garden.root);
+setRooms(garden.indoors);
 scene.traverse((object) => {
   if (!(object instanceof THREE.DirectionalLight)) return;
   Object.assign(object.shadow.camera, { left: -15, right: 15, top: 13, bottom: -12, near: -6, far: 34 });

@@ -69,7 +69,7 @@ describe('de schaduw onder een dier', () => {
     roots.house = (await import('../src/render/hideHouse')).buildHideHouse();
     roots.orchard = (await import('../src/render/orchard')).buildOrchardParts().root;
     roots.falcon = (await import('../src/render/falcon')).buildFalconParts().root;
-    roots.yard = (await import('../src/render/yard')).buildYard().root;
+    roots.yard = (await import('../src/render/yard')).buildYardParts().root;
   }, 30_000);
   afterAll(() => vi.unstubAllGlobals());
 
