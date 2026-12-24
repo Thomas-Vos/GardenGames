@@ -151,7 +151,7 @@ export class Post {
         // Stofjes in de lucht kaatsen vooral vooruit: je ziet de stralen als je naar de zon toe kijkt.
         vec3 ray = normalize( vec3( ( at * 2.0 - 1.0 ) * lens, - 1.0 ) );
         float toSun = 1.0 + 0.49 - 1.4 * dot( ray, sunInView );
-        color += sunColor * around.b * 0.00045 / ( toSun * sqrt( toSun ) );
+        color += sunColor * around.b * 0.00036 / ( toSun * sqrt( toSun ) );
       #endif
       #ifdef LENS
         color += texture2D( glow, at ).rgb * 0.1;

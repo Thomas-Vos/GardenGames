@@ -22,8 +22,8 @@ export interface Quality {
 
 const TIERS: Record<Tier, Quality> = {
   laag: { tier: 'laag', texture: 512, shadow: 1536, shadowTaps: 5, post: false, detail: 0.35, steps: PHONE_STEPS, slowFrame: PHONE_SLOW },
-  middel: { tier: 'middel', texture: 1024, shadow: 2048, shadowTaps: 8, post: true, detail: 0.65, steps: COMPUTER_STEPS.slice(1), slowFrame: COMPUTER_SLOW },
-  hoog: { tier: 'hoog', texture: 1024, shadow: 4096, shadowTaps: 12, post: true, detail: 1, steps: COMPUTER_STEPS, slowFrame: COMPUTER_SLOW },
+  middel: { tier: 'middel', texture: 1024, shadow: 2048, shadowTaps: 10, post: true, detail: 0.65, steps: COMPUTER_STEPS.slice(1), slowFrame: COMPUTER_SLOW },
+  hoog: { tier: 'hoog', texture: 1024, shadow: 4096, shadowTaps: 16, post: true, detail: 1, steps: COMPUTER_STEPS, slowFrame: COMPUTER_SLOW },
 };
 
 function choose(): Tier {

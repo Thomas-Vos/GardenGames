@@ -8,6 +8,7 @@ import { AIR_GLSL, SUN } from './sky';
  */
 export function useHaze(): void {
   const { ShaderChunk } = THREE;
+  if (ShaderChunk.tonemapping_fragment.includes('throughHaze')) return;
   ShaderChunk.fog_pars_vertex = `
 #ifdef USE_FOG
   varying vec3 vHazeRay;
@@ -45,6 +46,7 @@ ${ShaderChunk.tonemapping_fragment}`;
  * felle lucht trapjes, want het gemiddelde van heel licht en donker is nog steeds heel licht.
  */
 export function useSqueezedLight(): void {
+  if (THREE.ShaderChunk.colorspace_fragment.includes('PLAIN_LIGHT')) return;
   THREE.ShaderChunk.colorspace_fragment += `
 #if ! defined( TONE_MAPPING ) && ! defined( PLAIN_LIGHT )
   gl_FragColor.rgb = max( gl_FragColor.rgb, vec3( 0.0 ) );

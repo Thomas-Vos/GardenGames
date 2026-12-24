@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { useHaze } from '../src/render/haze';
+import { useHaze, useSqueezedLight } from '../src/render/haze';
 import { COMPUTER_SLOW, COMPUTER_STEPS, Sharpness } from '../src/render/sharpness';
 import { useSoftShadows } from '../src/render/shadows';
 
@@ -65,7 +65,13 @@ describe('tempo op een computer', () => {
 
 it('past nog op de shaders van Three.js', () => {
   expect(() => useSoftShadows(12, true)).not.toThrow();
-  useHaze();
+  // Een tweede tuinbeeld op dezelfde pagina mag niets dubbel doen.
+  for (let i = 0; i < 2; i++) {
+    useHaze();
+    useSqueezedLight();
+  }
+  expect(THREE.ShaderChunk.tonemapping_fragment.split('throughHaze')).toHaveLength(2);
+  expect(THREE.ShaderChunk.colorspace_fragment.split('PLAIN_LIGHT')).toHaveLength(2);
   expect(THREE.ShaderChunk.shadowmap_pars_fragment).toContain('vogelDiskSample( i, 12, phi )');
   expect(THREE.ShaderLib.standard.fragmentShader.indexOf('#include <tonemapping_fragment>')).toBeLessThan(THREE.ShaderLib.standard.fragmentShader.indexOf('#include <colorspace_fragment>'));
 });

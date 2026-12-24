@@ -93,7 +93,8 @@ void main() {
     float reach = min( length( p ), ${SHAFT_LENGTH.toFixed(1)} );
     vec3 ray = normalize( p ) * reach / float( SHAFTS );
     for ( int i = 0; i < SHAFTS; i ++ ) lit += inSun( ray * ( float( i ) + noise ) );
-    lit *= reach / float( SHAFTS );
+    // Kwadratisch: zo zie je strepen licht tussen de bomen door, en wordt de tuin geen mistbank.
+    lit *= lit / float( SHAFTS ) * reach / float( SHAFTS );
   #endif
   gl_FragColor = vec4( seen, far, lit, share );
 }`;
