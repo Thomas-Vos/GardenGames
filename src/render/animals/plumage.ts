@@ -58,6 +58,10 @@ export function plumageMaterial(): THREE.MeshStandardMaterial {
   });
   material.alphaTest = 0.4;
   material.alphaToCoverage = true;
+  // De zachte rand van een veer mengt met wat er al staat. Zonder dit schijnt in het menu de pagina door het dier heen.
+  material.blending = THREE.CustomBlending;
+  material.blendSrcAlpha = THREE.OneFactor;
+  material.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
   return material;
 }
 
