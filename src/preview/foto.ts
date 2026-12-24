@@ -51,6 +51,15 @@ export const SHOTS: Record<string, Shot> = {
   'tuin-heg': { map: garden, from: [-2.6, 0.75, 0.6], to: [1.6, 0.55, 5], animals: crowd([[-0.4, 2.4, 2.4], [0.8, 3, -2], [1.6, 3.6, 1.2]]) },
   'tuin-huis': { map: garden, from: [0.6, 0.95, 4.2], to: [6, 1.35, 0.4], animals: crowd([[2.2, 3, 0.4], [3.6, 2.8, 2], [4.2, 1.6, -1.4]]) },
   'tuin-hoek': { map: garden, from: [1.2, 0.7, 0.4], to: [-5.4, 0.7, -3.4], animals: crowd([[-1.8, -1.6, 0.8], [-3.2, -2.4, 2.2]]) },
+  /** Omhoog, met de zon in de rug en recht tegen de zon in. */
+  lucht: { map: garden, from: [2, 0.8, 3.5], to: [-1.5, 3.1, -2.5], view: 70, animals: [] },
+  'lucht-tegenlicht': { map: garden, from: [-3, 0.8, -1], to: [-0.3, 3.9, 4.6], view: 70, animals: [] },
+  /** Alleen de lucht, laag boven de horizon: naar het huisje achter de start, opzij en naar de zon. */
+  'hemel-noord': { map: garden, from: [0, 2, 0], to: [0, 2.45, -1], view: 60, animals: [], stage: () => new THREE.Group() },
+  'hemel-west': { map: garden, from: [0, 2, 0], to: [-1, 2.45, 0], view: 60, animals: [], stage: () => new THREE.Group() },
+  'hemel-zon': { map: garden, from: [0, 2, 0], to: [0.5, 2.6, 1], view: 75, animals: [], stage: () => new THREE.Group() },
+  tegenlicht: { map: orchard, from: [-2.4, 0.6, -4.2], to: [0.6, 0.75, 2.4], animals: crowd([[-1.4, -2.2, 0.6], [0.2, -1.4, 1.4], [-0.6, 0.4, 2.6]]) },
+  voeten: { map: garden, from: [0.75, 0.24, 1.55], to: [0.1, 0.06, 0.9], view: 40, animals: [animal('chicken-white', 0.1, 0.9, 1.2), animal('rabbit-brown', -0.35, 1.05, 0.4)] },
   keuken: { map: hideHouse, from: [6.9, 0.75, 5.2], to: [9.4, 0.8, 2.2], animals: crowd([[8.3, 3.2, 1.2]]) },
   woonkamer: { map: hideHouse, from: [9.7, 0.8, -0.7], to: [7.4, 0.55, -4.4], animals: crowd([[8.4, -3, 2.4], [8.9, -2, 0.4]]) },
   slaapkamer: { map: hideHouse, from: [10.8, 0.9, -0.8], to: [12.8, 0.5, -4.3], animals: crowd([[11.6, -2.4, 0.4]]) },
