@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { scatterFlora, type Flora } from './lawnFlora';
+import { shadeShare } from './air';
+import { SHADE_GLSL, scatterFlora, type Flora } from './lawnFlora';
 import { GAP, LawnMap, type LawnPlan } from './lawnMap';
 import { quality } from './quality';
 import { MOST_FEET, WORLD, finish, surface } from './surface';
@@ -58,10 +59,7 @@ vec3 lawnColor( float dry ) {
   color = mix( color, vec3( 0.19, 0.21, 0.055 ), smoothstep( 0.0, 0.65, dry ) );
   return mix( color, vec3( 0.4, 0.32, 0.155 ), smoothstep( 0.6, 1.1, dry ) ) * lawnTint;
 }
-/** Hoeveel licht een dier overlaat, op zoveel keer zijn eigen breedte ervandaan. */
-float lawnShade( float reach, float height ) {
-  return 1.0 - 0.62 * ( 1.0 - smoothstep( 0.35, 1.35, reach ) ) * ( 1.0 - smoothstep( 0.05, 0.4, height ) );
-}`;
+${SHADE_GLSL}`;
 
 /** Zon die door de sprieten heen schijnt. Tegen de zon in licht een gazon op. */
 const GLOW_GLSL = /* glsl */`
@@ -199,6 +197,7 @@ function bladeMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
         .replace('#include <beginnormal_vertex>', BLADE_MAIN)
         .replace('#include <begin_vertex>', 'vec3 transformed = place;');
       shader.fragmentShader = shader.fragmentShader
+        .replace('#include <opaque_fragment>', shadeShare('0.0'))
         .replace('#include <common>', `#include <common>
           centroid varying vec3 vBlade;
           centroid varying vec4 vCare;`)
@@ -230,6 +229,7 @@ function groundMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
     extend: (shader) => {
       Object.assign(shader.uniforms, uniforms);
       shader.fragmentShader = shader.fragmentShader
+        .replace('#include <opaque_fragment>', shadeShare('1.0 - covered'))
         .replace('#include <common>', `#include <common>\n${LAWN_GLSL}`)
         .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${GLOW_GLSL}`)
         .replace('#include <color_fragment>', `

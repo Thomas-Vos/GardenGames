@@ -13,6 +13,16 @@ uniform vec2 range;
 float metresAt( float d ) { return range.x * range.y / ( range.y - d * ( range.y - range.x ) ); }`;
 
 /**
+ * Vervangt `#include <opaque_fragment>` en vertelt de nabewerking hoeveel omgevingsschaduw hier nog bij mag, van 0 tot 1.
+ * Sprieten van een beeldpunt breed zijn te dun om te meten: daar komen streepjes van. Die regelen hun schaduw dus zelf.
+ * Zonder nabewerking gaat het beeld meteen naar de pagina, en dan zou alfa er een gat in maken.
+ */
+export const shadeShare = (share: string) => /* glsl */`#include <opaque_fragment>
+#ifndef TONE_MAPPING
+  gl_FragColor.a = ${share};
+#endif`;
+
+/**
  * Alles wat met de ruimte tussen de dingen te maken heeft, in één keer op halve grootte.
  * Rood: hoeveel hemellicht hier komt. Groen: afstand in meters. Blauw: meters zonlicht langs de kijklijn. Alfa: aandeel zon in het licht.
  */

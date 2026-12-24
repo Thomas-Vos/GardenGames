@@ -129,7 +129,8 @@ export class Post {
     }
     void main() {
       // Verscherpen, maar niet waar het contrast al hoog is: daar zou een lichte rand ontstaan.
-      vec3 here = texture2D( source, at ).rgb;
+      vec4 drawn = texture2D( source, at );
+      vec3 here = drawn.rgb;
       vec3 a = texture2D( source, at + vec2( texel.x, 0.0 ) ).rgb, b = texture2D( source, at - vec2( texel.x, 0.0 ) ).rgb;
       vec3 c = texture2D( source, at + vec2( 0.0, texel.y ) ).rgb, d = texture2D( source, at - vec2( 0.0, texel.y ) ).rgb;
       vec3 low = min( here, min( min( a, b ), min( c, d ) ) ), high = max( here, max( max( a, b ), max( c, d ) ) );
@@ -147,7 +148,8 @@ export class Post {
         // Lichte dingen kaatsen licht de hoeken in, dus daar wordt het minder donker.
         vec3 pale = clamp( color * 0.8, 0.0, 0.85 );
         vec3 open = max( vec3( around.r ), ( ( around.r * ( 2.0404 * pale - 0.3324 ) - 4.7951 * pale + 0.6417 ) * around.r + 2.7552 * pale + 0.6903 ) * around.r );
-        color *= mix( open, vec3( 1.0 ), around.a );
+        // Alfa komt uit shadeShare.
+        color *= mix( vec3( 1.0 ), open, ( 1.0 - around.a ) * clamp( drawn.a, 0.0, 1.0 ) );
         // Stofjes in de lucht kaatsen vooral vooruit: je ziet de stralen als je naar de zon toe kijkt.
         vec3 ray = normalize( vec3( ( at * 2.0 - 1.0 ) * lens, - 1.0 ) );
         float toSun = 1.0 + 0.49 - 1.4 * dot( ray, sunInView );

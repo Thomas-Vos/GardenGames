@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shadeShare } from './air';
 import type { LawnMap, Rect } from './lawnMap';
 import { quality } from './quality';
 import { MOST_FEET, WORLD, finish } from './surface';
@@ -17,6 +18,12 @@ export interface Flora {
   /** Stukken waar extra blad ligt, ook op kale grond. */
   litter?: readonly (Rect & { count: number })[];
 }
+
+export const SHADE_GLSL = /* glsl */`
+/** Hoeveel licht een dier overlaat, op zoveel keer zijn eigen breedte ervandaan. */
+float lawnShade( float reach, float height ) {
+  return 1.0 - 0.45 * ( 1.0 - smoothstep( 0.35, 1.35, reach ) ) * ( 1.0 - smoothstep( 0.05, 0.4, height ) );
+}`;
 
 type Triangle = readonly [number, number, number][];
 
@@ -126,7 +133,8 @@ function floraMaterial(through: string, sway: number): THREE.MeshStandardMateria
         .replace('#include <common>', `#include <common>
           uniform float worldTime;
           uniform vec2 worldWind;
-          uniform vec4 lawnFeet[ ${MOST_FEET} ];`)
+          uniform vec4 lawnFeet[ ${MOST_FEET} ];
+          ${SHADE_GLSL}`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           #ifdef USE_INSTANCING
             vec3 foot = instanceMatrix[ 3 ].xyz;
@@ -135,14 +143,16 @@ function floraMaterial(through: string, sway: number): THREE.MeshStandardMateria
               if ( lawnFeet[ i ].w <= 0.0 ) break;
               float reach = distance( foot.xz, lawnFeet[ i ].xz ) / lawnFeet[ i ].w, height = lawnFeet[ i ].y - foot.y;
               pressed = max( pressed, ( 1.0 - smoothstep( 0.5, 1.2, reach ) ) * ( 1.0 - smoothstep( 0.04, 0.16, height ) ) );
-              under *= 1.0 - 0.62 * ( 1.0 - smoothstep( 0.35, 1.35, reach ) ) * ( 1.0 - smoothstep( 0.05, 0.4, height ) );
+              under *= lawnShade( reach, height );
             }
             vColor.rgb *= under;
             transformed.y *= 1.0 - 0.75 * pressed;
             transformed.x += ${sway.toFixed(3)} * transformed.y * sin( worldTime * 2.1 + foot.x * 5.0 + foot.z * 3.0 ) * length( worldWind );
           #endif`);
       // De normaal wijst al omhoog, ook aan de onderkant.
-      shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal );\nvec3 nonPerturbedNormal = normal;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <opaque_fragment>', shadeShare('0.0'))
+        .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal );\nvec3 nonPerturbedNormal = normal;');
     },
   });
 }
