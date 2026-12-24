@@ -121,10 +121,10 @@ function growing(name: 'bladeren' | 'twijgen' | 'trossen'): THREE.MeshStandardMa
             vec3 pass = diffuseColor.rgb * mix( vec3( 0.8 ), vec3( 1.05, 1.15, 0.42 ), greenish );
             reflectedLight.directDiffuse += pass * directLight.color * behind * ( 1.0 + 1.6 * into ) * RECIPROCAL_PI;
             // Van blad op blad komt er ook licht waar de zon zelf niet komt.
-            reflectedLight.indirectDiffuse += pass * directionalLights[ 0 ].color * open * open * 0.045 * RECIPROCAL_PI;
+            reflectedLight.indirectDiffuse += pass * directionalLights[ 0 ].color * open * open * 0.075 * RECIPROCAL_PI;
           #endif`)
         .replace('#include <lights_fragment_end>', /* glsl */`#include <lights_fragment_end>
-          reflectedLight.indirectDiffuse *= 0.6 + 0.7 * open;
+          reflectedLight.indirectDiffuse *= 0.7 + 0.7 * open;
           // Een kruin glimt niet als geheel: dan zou hij blauw worden van de lucht.
           reflectedLight.indirectSpecular *= open * open * max( 0.15, 1.0 - 1.7 * vOutward.w );
           reflectedLight.directSpecular *= open * ${name === 'trossen' ? '0.35' : '1.0'};`);
@@ -164,6 +164,9 @@ export function barkMaterial(name: 'schors' | 'schorsGlad', tint: THREE.ColorRep
   }
   return material;
 }
+
+/** Kale aarde onder een heg of in een bak. */
+export const earthMaterial = (): THREE.MeshStandardMaterial => surface(('aarde' in recipes ? 'aarde' : 'grasgrond') as SurfaceName, { tint: '#9a8674' });
 
 /** Het donker binnenin een struik of heg. */
 export const coreMaterial = (): THREE.MeshStandardMaterial => plain('#1d2811', 1, 0, { patches: 0.4 });
@@ -271,6 +274,30 @@ export class Weave {
         const a = first + row * wide + c;
         this.index.push(a, a + 1, a + wide, a + wide, a + 1, a + wide + 1);
       }
+    }
+    return this;
+  }
+
+  /**
+   * Een ronde bloem of een rond blad dat midden in zijn vak staat, als schaaltje. `cup` is hoe ver de rand omhoog komt,
+   * als deel van de straal; onder nul hangt hij.
+   */
+  disc(name: LeafName, { at, up, radius, cup = 0.3, spin = 0, sides = 7, tint = WHITE, heart = tint, outward, loose = 0 }: {
+    at: THREE.Vector3; up: THREE.Vector3; radius: number; cup?: number; spin?: number; sides?: number;
+    tint?: THREE.Color; heart?: THREE.Color; outward?: THREE.Vector3; loose?: number;
+  }): this {
+    const [cx, cy, cw, ch] = CELLS[name];
+    const turn = new THREE.Quaternion().setFromUnitVectors(UP, up.clone().normalize());
+    const first = this.position.length / 3;
+    const [p, n] = [new THREE.Vector3(), new THREE.Vector3()];
+    this.point(at, n.copy(UP).applyQuaternion(turn), (cx + cw / 2) / 8, (cy + ch / 2) / 8, heart, outward, loose);
+    for (let i = 0; i <= sides; i++) {
+      const angle = (i / sides) * Math.PI * 2;
+      const [x, z] = [Math.sin(angle), Math.cos(angle)];
+      p.set(Math.sin(angle + spin) * radius, cup * radius, Math.cos(angle + spin) * radius).applyQuaternion(turn).add(at);
+      n.set(-Math.sin(angle + spin) * cup, 1, -Math.cos(angle + spin) * cup).normalize().applyQuaternion(turn);
+      this.point(p, n, (cx + cw * (0.5 + x * 0.49)) / 8, (cy + ch * (0.5 + z * 0.49)) / 8, tint, outward, loose);
+      if (i < sides) this.index.push(first, first + 1 + i, first + 2 + i);
     }
     return this;
   }

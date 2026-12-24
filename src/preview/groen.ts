@@ -1,6 +1,7 @@
 // Vaste plekken om de planten te bekijken, op een kaal grasveld. Hoort bij foto.ts.
 import * as THREE from 'three';
 import { clumpMaterial, leafMaterial, sprayMaterial, withShadow } from '../render/foliage';
+import { buildHedge, hedgeBlock } from '../render/hedge';
 import { inMetres } from '../render/metric';
 import { surface } from '../render/surface';
 import { farTrees, tree, type TreeKind } from '../render/trees';
@@ -43,6 +44,14 @@ function forest(): THREE.Object3D {
   return field(farTrees(spots, undefined, false), farTrees([{ kind: 'esdoorn', x: -5, z: 0 }, { kind: 'linde', x: -1, z: -1 }], 300), at(tree({ kind: 'spar' }), 3.4, 0));
 }
 
+/** Vooraan de geknipte heggen, daarachter de wilde heg. */
+const hedges = () => field(
+  buildHedge(-4.5, 4.5, 1.5),
+  at(hedgeBlock({ width: 3.2, height: 0.85, depth: 0.5, hole: { width: 0.8, height: 0.52 } }), -1.9, -1.2),
+  at(hedgeBlock({ width: 1.6, height: 0.85, depth: 0.6, kind: 'beuk' }), 1.2, -1.2),
+  at(hedgeBlock({ width: 0.7, height: 0.5, depth: 0.5, kind: 'buxus' }), 2.8, -1.2),
+);
+
 export const GREEN: Record<string, GreenShot> = {
   'groen-platen': { from: [0, 0.95, 2.6], to: [0, 0.95, 0], view: 40, stage: plates },
   'groen-trossen': { from: [1.7, 0.95, 1.25], to: [1.7, 0.95, 0], view: 66, stage: plates },
@@ -53,5 +62,9 @@ export const GREEN: Record<string, GreenShot> = {
   'groen-bos': { from: [0, 0.8, 9], to: [0, 2.6, -4], view: 70, stage: forest },
   'groen-kruin': { from: [1.2, 0.7, 2.2], to: [0.4, 2.7, 0.2], view: 40, stage: trees('esdoorn') },
   'groen-schaduw': { from: [1.5, 0.75, -6.5], to: [-1.6, 0.1, -3.4], view: 62, stage: trees('linde', 'appel') },
+  'groen-heg': { from: [-0.4, 0.7, -0.7], to: [-1.8, 0.65, 1.5], view: 62, stage: hedges },
+  'groen-heg-dichtbij': { from: [-3.2, 0.8, 0.75], to: [-3.6, 0.95, 1.6], view: 50, stage: hedges },
+  'groen-heg-geknipt': { from: [0.2, 0.75, -4.2], to: [0, 0.4, -1.2], view: 55, stage: hedges },
+  'groen-heg-zon': { from: [-0.6, 0.75, 0.6], to: [-0.9, 0.45, -1], view: 58, stage: hedges },
   'groen-boom-tegenlicht': { from: [-1.8, 0.6, -3.4], to: [0.3, 2.9, 0], view: 62, stage: trees('linde') },
 };

@@ -1,8 +1,12 @@
 import * as THREE from 'three';
-import { merge, triangles } from './shapes';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Weave, barkMaterial, clumpMaterial, coreMaterial, earthMaterial, leafMaterial, limb, scatter, sprayMaterial, sprig, withShadow, type ClumpName, type Spot, type SprayName, type SprigShape } from './foliage';
+import { inMetres } from './metric';
+import { quality } from './quality';
+import { merge } from './shapes';
 import { seededRandom } from './textures';
 
-/** Alles wat het uiterlijk van de heg bepaalt. Maten in meters. */
+/** Alles wat het uiterlijk van de wilde heg bepaalt. Maten in meters. */
 export interface HedgeStyle {
   /** Gemiddelde hoogte van het blad, en hoeveel de bovenkant op en neer gaat. */
   height: number;
@@ -36,8 +40,18 @@ const OVERHANG = 0.05;
 const BACK = 1;
 /** Donkere achterwand onder het blad, achter de stammetjes. */
 const UNDER_DEPTH = 0.62;
+/** De kleur die het blad in de plaat al heeft. `greens` telt als verschil daarmee. */
+const LEAF_GREEN = new THREE.Color('#7d8f54');
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** In een wilde heg groeien verschillende struiken door elkaar. */
+const WILD_SPRIGS: readonly Omit<SprigShape, 'seed'>[] = [
+  { leaf: 'liguster', leaves: 11, twig: 0.15, leafLength: 0.056, leafWidth: 0.027, paired: true, open: 1.1, soft: 0.3 },
+  { leaf: 'roos', leaves: 9, twig: 0.13, leafLength: 0.05, leafWidth: 0.034, open: 1.25, soft: 0.3 },
+  { leaf: 'beuk', leaves: 8, twig: 0.15, leafLength: 0.068, leafWidth: 0.044, open: 1.2, soft: 0.3 },
+];
 
 /** Vloeiende willekeur van 0 tot 1. Eén cel is één meter. */
 function createNoise(random: () => number): (x: number, y: number) => number {
@@ -51,83 +65,39 @@ function createNoise(random: () => number): (x: number, y: number) => number {
   };
 }
 
-const grey = (light: number) => new THREE.Color(light, light, light);
-
-/** Eén blad met een vouw over de nerf. Het wijst langs +y en de bovenkant kijkt naar +z. */
-function leafShape(length: number, width: number): THREE.BufferGeometry {
-  const base = new THREE.Vector3(0, 0, 0);
-  const tip = new THREE.Vector3(0, length, -length * 0.12);
-  const left = new THREE.Vector3(-width / 2, length * 0.45, width * 0.24);
-  const right = new THREE.Vector3(width / 2, length * 0.45, width * 0.24);
-  const [dark, middle, light] = [grey(0.5), grey(0.92), grey(1.12)];
-  return triangles([base, right, tip, base, tip, left], [dark, middle, light, dark, light, middle.clone().multiplyScalar(0.82)]);
+/** Losse driehoeken, met een uv in meters. */
+function sheet(points: THREE.Vector3[]): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry().setFromPoints(points);
+  geometry.computeVertexNormals();
+  return inMetres(geometry);
 }
 
-/** Een toefje blad rond een takje, dat naar +z groeit. */
-function sprigShape(leaves: number, length: number): THREE.BufferGeometry {
-  return merge(...Array.from({ length: leaves }, (_, i) => {
-    const inner = i >= leaves - 2;
-    const lean = inner ? 0.7 : 1.15 + (i % 3) * 0.16;
-    const size = length * (inner ? 0.72 : 0.9 + (i % 2) * 0.2);
-    // Eerst voorover naar +z, en dan rondom het takje.
-    return leafShape(size, size * 0.62).rotateX(Math.PI / 2 - lean).translate(0, 0.012, inner ? 0.03 : 0).rotateZ(i * 2.4);
-  }));
-}
+let blossom: THREE.BufferGeometry | null = null;
+/** Een open bloem met vijf blaadjes, die naar +y kijkt. */
+const blossomShape = () => (blossom ??= new Weave().disc('wilderoos', { at: new THREE.Vector3(), up: UP, radius: 0.024, cup: 0.35, loose: 0.003 }).build());
 
-/** Vijf open blaadjes met een geel hart, plat op een takje dat naar +z groeit. */
-function blossomShape(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 5; i++) {
-    // Breed en stomp aan het eind, anders wordt het een ster.
-    const [inner, left, right] = [new THREE.Vector3(), new THREE.Vector3(-0.0125, 0.021, 0.004), new THREE.Vector3(0.0125, 0.021, 0.004)];
-    const [endLeft, endRight] = [new THREE.Vector3(-0.008, 0.032, 0.002), new THREE.Vector3(0.008, 0.032, 0.002)];
-    const [near, far] = [grey(0.86), grey(1)];
-    const petal = triangles(
-      [inner, right, left, left, right, endLeft, right, endRight, endLeft],
-      [near, far, far, far, far, far, far, far, far],
-    );
-    parts.push(petal.rotateX(0.3).rotateZ((i * Math.PI * 2) / 5));
+const cards = new Map<string, THREE.BufferGeometry>();
+/** Eén gebogen velletje met een tak of takje erop, naar +y en met de bovenkant naar +z. Van één meter groot. */
+function card(name: ClumpName | SprayName, isClump: boolean): THREE.BufferGeometry {
+  let geometry = cards.get(name);
+  if (!geometry) {
+    const isRich = quality().detail > 0.5;
+    const shape = { at: new THREE.Vector3(), along: UP, up: new THREE.Vector3(0, 0, 1), length: 1, width: 1, rows: isRich ? 2 : 1, fold: isRich ? 0.35 : 0, droop: 0.5, outward: new THREE.Vector3(0, 0.1, 0.3), loose: 0.015 };
+    geometry = (isClump ? new Weave().clump(name as ClumpName, shape) : new Weave().card(name as SprayName, shape)).build();
+    cards.set(name, geometry);
   }
-  const heart = new THREE.OctahedronGeometry(0.008).translate(0, 0, 0.006);
-  const { r, g, b } = new THREE.Color('#e0a82c');
-  heart.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: heart.attributes.position!.count }, () => [r, g, b]).flat(), 3));
-  heart.deleteAttribute('uv');
-  return merge(...parts, heart);
+  return geometry;
 }
 
-/** Een krom, taps takje van `from` naar `to`. */
-function twig(from: THREE.Vector3, to: THREE.Vector3, thick: number, thin: number, bend: number, color: THREE.Color): THREE.BufferGeometry {
-  const sides = 5;
-  const steps = 4;
-  const ring = (step: number) => {
-    const t = step / steps;
-    const center = from.clone().lerp(to, t);
-    center.x += Math.sin(t * Math.PI) * bend;
-    center.z += Math.sin(t * Math.PI * 1.7) * bend * 0.6;
-    const radius = lerp(thick, thin, t);
-    return Array.from({ length: sides }, (_, s) => {
-      const angle = (s / sides) * Math.PI * 2;
-      return new THREE.Vector3(center.x + Math.cos(angle) * radius, center.y, center.z + Math.sin(angle) * radius);
-    });
-  };
-  const points: THREE.Vector3[] = [];
-  for (let step = 0; step < steps; step++) {
-    const [low, high] = [ring(step), ring(step + 1)];
-    for (let s = 0; s < sides; s++) {
-      const n = (s + 1) % sides;
-      points.push(low[s]!, high[s]!, low[n]!, low[n]!, high[s]!, high[n]!);
-    }
-  }
-  return triangles(points, points.map((p) => color.clone().multiplyScalar(0.75 + 0.5 * clamp(p.y, 0, 0.5))));
-}
-
-/** De heg langs de voorkant van de tuin. `z` is de voorkant; de heg groeit van de tuin af. */
+/** De wilde heg langs de voorkant van de tuin. `z` is de voorkant; de heg groeit van de tuin af. Blad is een InstancedMesh, de rest is vast. */
 export function buildHedge(minX: number, maxX: number, z: number, style = WILD_HEDGE): THREE.Group {
   const root = new THREE.Group();
   root.position.z = z;
   const random = seededRandom(4127);
   const between = (from: number, to: number) => lerp(from, to, random());
   const noise = createNoise(random);
+  // Met minder blad zijn de blaadjes groter, dan blijft de heg even dicht.
+  const spread = quality().detail ** -0.5;
 
   /** Bovenkant en onderkant van het blad, en hoe ver de struik op die plek naar achteren ligt. */
   const top = (x: number) => style.height + ((noise(x * 0.8, 3.5) - 0.5) * 1.5 + (noise(x * 2.3, 9.5) - 0.5) * 0.7) * style.unevenness;
@@ -139,153 +109,138 @@ export function buildHedge(minX: number, maxX: number, z: number, style = WILD_H
     return 0.02 + style.bulge * smoothstep(hollow, 0.25, 0.8) + rounding;
   };
 
-  addCore();
-  const wood = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true });
-  const foliage = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
-  const greens = style.greens.map((color) => new THREE.Color(color));
-  const place = new THREE.Object3D();
-  const color = new THREE.Color();
-
+  const greens = style.greens.map((color) => {
+    const { r, g, b } = new THREE.Color(color);
+    return new THREE.Color(r / LEAF_GREEN.r, g / LEAF_GREEN.g, b / LEAF_GREEN.b);
+  });
   /** Kleur uit de reeks: 0 is het donkerste blad, 1 het lichtste. */
   const green = (light: number) => {
     const spot = clamp(light, 0, 0.999) * (greens.length - 1);
     const index = Math.floor(spot);
-    return color.copy(greens[index]!).lerp(greens[index + 1]!, spot - index);
+    return greens[index]!.clone().lerp(greens[index + 1]!, spot - index).lerp(WHITE, 0.35);
   };
-
-  interface Item { position: THREE.Vector3; direction: THREE.Vector3; size: number; color: THREE.Color }
-  const scatter = (geometry: THREE.BufferGeometry, items: readonly Item[], castShadow: boolean) => {
-    if (items.length === 0) return;
-    const mesh = new THREE.InstancedMesh(geometry, foliage, items.length);
-    items.forEach((item, i) => {
-      place.position.copy(item.position);
-      place.lookAt(item.position.clone().add(item.direction));
-      place.rotateZ(random() * Math.PI * 2);
-      place.scale.setScalar(item.size);
-      place.updateMatrix();
-      mesh.setMatrixAt(i, place.matrix);
-      mesh.setColorAt(i, item.color);
-    });
-    mesh.castShadow = castShadow;
-    mesh.receiveShadow = true;
-    root.add(mesh);
+  /** Welke struik er op deze plek groeit. */
+  const kind = (x: number, y: number) => {
+    const spot = noise(x * 0.42 + 23, y * 0.5 + 7) + between(-0.09, 0.09);
+    return spot < 0.42 ? 0 : spot < 0.6 ? 1 : 2;
   };
+  const leaves: Spot[][] = WILD_SPRIGS.map(() => []);
 
-  const sprig = sprigShape(8, 0.105);
+  addCore();
   addFront();
   addTop();
   addStems();
   addBlossoms();
   addSoil();
+  WILD_SPRIGS.forEach((shape, i) => {
+    for (const half of [0, 1]) {
+      const spots = leaves[i]!.filter((_, n) => n % 2 === half);
+      if (spots.length) root.add(scatter(sprig({ ...shape, seed: half + 1 }), leafMaterial(), spots, false));
+    }
+  });
   return root;
 
   /** Dichte, donkere kern. Daardoor kijk je nergens door de heg heen. */
   function addCore(): void {
-    const columns = Math.ceil((maxX - minX) * 9);
-    const rows = 9;
-    const shade = new THREE.Color('#364229');
-    const inside = new THREE.Color('#50653c');
+    const columns = Math.ceil((maxX - minX) * 6);
+    const rows = 7;
     const profile = (x: number) => {
-      const [low, high] = [bottom(x), top(x) - 0.07];
-      const line: [y: number, z: number, light: number][] = [[-0.03, UNDER_DEPTH, 0], [low + 0.12, UNDER_DEPTH, 0]];
+      const [low, high] = [bottom(x), top(x) - 0.09];
+      const line: [y: number, z: number][] = [[-0.03, UNDER_DEPTH], [low + 0.12, UNDER_DEPTH]];
       for (let r = 0; r <= rows; r++) {
         const y = lerp(low + 0.04, high, r / rows);
-        line.push([y, depth(x, y) + 0.09, 0.15 + (r / rows) * 0.85]);
+        line.push([y, depth(x, y) + 0.15]);
       }
-      line.push([high, 0.7, 1], [high - 0.12, BACK, 1], [-0.03, BACK, 0]);
-      return line.map(([y, zz, light]) => ({ point: new THREE.Vector3(x, y, zz), color: shade.clone().lerp(inside, light) }));
+      line.push([high, 0.7], [high - 0.12, BACK], [-0.03, BACK]);
+      return line.map(([y, zz]) => new THREE.Vector3(x, y, zz));
     };
     const points: THREE.Vector3[] = [];
-    const colors: THREE.Color[] = [];
     let left = profile(minX);
     for (let c = 1; c <= columns; c++) {
       const right = profile(lerp(minX, maxX, c / columns));
-      for (let r = 0; r < left.length - 1; r++) {
-        for (const corner of [left[r]!, left[r + 1]!, right[r]!, right[r]!, left[r + 1]!, right[r + 1]!]) {
-          points.push(corner.point);
-          colors.push(corner.color);
-        }
-      }
+      for (let r = 0; r < left.length - 1; r++) points.push(left[r]!, left[r + 1]!, right[r]!, right[r]!, left[r + 1]!, right[r + 1]!);
       left = right;
     }
     // Zijkanten, anders kijk je in de hoeken onder het blad door naar buiten.
-    for (const x of [minX, maxX]) {
+    for (const [x, inward] of [[minX, 1], [maxX, -1]] as const) {
       const high = top(x) - 0.25;
-      const [a, b, c, d] = [[-0.03, 0.02], [high, 0.02], [-0.03, BACK], [high, BACK]].map(([y, zz]) => new THREE.Vector3(x, y, zz));
-      points.push(a!, b!, c!, c!, b!, d!);
-      colors.push(...new Array<THREE.Color>(6).fill(shade));
+      const [a, b, c, d] = [[-0.03, 0.02], [high, 0.02], [-0.03, BACK], [high, BACK]].map(([y, zz]) => new THREE.Vector3(x, y, zz)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
+      points.push(...(inward > 0 ? [a, c, b, b, c, d] : [a, b, c, c, b, d]));
     }
-    const core = new THREE.Mesh(
-      triangles(points, colors),
-      new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }),
-    );
-    core.castShadow = core.receiveShadow = true;
-    root.add(core);
+    root.add(withShadow(new THREE.Mesh(sheet(points), coreMaterial())));
   }
 
   function addFront(): void {
-    const items: Item[] = [];
-    const step = 0.098;
+    // Takken vol blad vlak voor de kern: daar kijk je tussen het voorste blad door tegenaan.
+    const inner: Spot[] = [];
+    const wide = 0.165 * spread;
+    for (let x = minX + 0.05; x < maxX; x += wide) {
+      const [low, high] = [bottom(x), top(x)];
+      for (let y = low - 0.05; y < high - 0.1; y += wide) {
+        const [px, py] = [clamp(x + between(-0.08, 0.08), minX + 0.1, maxX - 0.1), y + between(-0.07, 0.07)];
+        const open = 1 - clamp((depth(px, py) - 0.02) / (style.bulge + 0.12), 0, 1);
+        inner.push({
+          at: new THREE.Vector3(px, py, depth(px, py) + 0.14),
+          grow: new THREE.Vector3(between(-0.8, 0.8), between(0.2, 1), -0.45).normalize(),
+          face: new THREE.Vector3(between(-0.4, 0.4), between(0, 0.6), -1), size: between(0.32, 0.46) * spread ** 0.6,
+          tint: green(0.3 + 0.3 * open).multiplyScalar(lerp(0.5, 0.82, open)),
+        });
+      }
+    }
+    root.add(scatter(card('beukentros', true), clumpMaterial(), inner, false));
+
+    const step = 0.092 * spread;
     for (let x = minX + 0.05; x < maxX - 0.05; x += step) {
       const [low, high] = [bottom(x), top(x)];
       for (let y = low; y < high; y += step) {
-        const px = clamp(x + between(-0.06, 0.06), minX + 0.05, maxX - 0.05);
-        const py = y + between(-0.05, 0.05);
+        const px = clamp(x + between(-0.07, 0.07), minX + 0.05, maxX - 0.05);
+        const py = y + between(-0.06, 0.06);
         const back = depth(px, py);
         const layer = random() * 0.09;
         // Blad in een kuil of laag bij de grond vangt weinig licht.
         const open = 1 - clamp((back - 0.02) / (style.bulge + 0.12), 0, 1);
         const share = (py - low) / (high - low);
         const patch = noise(px * 0.55 + 70, py * 0.6 + 50);
-        const light = 0.42 * open + 0.3 * share + 0.4 * (patch - 0.4) + between(-0.14, 0.14) - layer * 1.5;
-        const size = between(0.8, 1.25);
-        items.push({
-          position: new THREE.Vector3(px, py, Math.max(0.1 * size - OVERHANG, back + layer)),
-          direction: new THREE.Vector3(between(-0.6, 0.6), between(-0.1, 0.75), -1),
-          size,
-          color: green(light).clone().multiplyScalar(lerp(0.64, 1.38, clamp(open * 0.7 + share * 0.4, 0, 1))),
+        const light = 0.42 * open + 0.3 * share + 0.4 * (patch - 0.4) + between(-0.18, 0.18) - layer * 1.5;
+        const size = between(0.75, 1.3) * spread ** 0.5;
+        leaves[kind(px, py)]!.push({
+          at: new THREE.Vector3(px, py, Math.max(0.13 * size - OVERHANG, back + layer + 0.05)),
+          grow: new THREE.Vector3(between(-0.7, 0.7), between(-0.1, 1), -0.75).normalize(),
+          spin: random() * 6.28, size,
+          tint: green(light).multiplyScalar(lerp(0.6, 1.2, clamp(open * 0.65 + share * 0.45, 0, 1))),
         });
       }
     }
-    scatter(sprig, items, false);
   }
 
   function addTop(): void {
-    const items: Item[] = [];
-    for (let x = minX + 0.05; x < maxX - 0.05; x += 0.13) {
-      for (let zz = 0.2; zz < BACK; zz += 0.13) {
-        const px = clamp(x + between(-0.07, 0.07), minX + 0.05, maxX - 0.05);
-        items.push({
-          position: new THREE.Vector3(px, top(px) - 0.06 - 0.12 * smoothstep(zz, 0.7, 1) + between(-0.03, 0.05), zz + between(-0.05, 0.05)),
-          direction: new THREE.Vector3(between(-0.5, 0.5), 1, between(-0.7, 0.3)),
-          size: between(0.85, 1.35),
-          color: green(0.55 + between(-0.2, 0.35)).clone(),
+    const inner: Spot[] = [];
+    for (let x = minX + 0.1; x < maxX - 0.05; x += 0.2 * spread) {
+      for (let zz = 0.25; zz < BACK; zz += 0.2) {
+        inner.push({
+          at: new THREE.Vector3(x, top(x) - 0.2 - 0.12 * smoothstep(zz, 0.7, 1), zz), grow: new THREE.Vector3(between(-0.8, 0.8), 0.8, between(-0.9, 0.6)).normalize(),
+          spin: random() * 6.28, size: between(0.32, 0.44), tint: green(0.6 + between(-0.2, 0.2)).multiplyScalar(0.8),
         });
       }
+      const zz = between(0.2, 0.5);
+      leaves[kind(x, top(x))]!.push({
+        at: new THREE.Vector3(x, top(x) - 0.08, zz), grow: new THREE.Vector3(between(-0.5, 0.5), 1, between(-0.8, 0.2)).normalize(),
+        spin: random() * 6.28, size: between(0.9, 1.4), tint: green(0.6 + between(-0.2, 0.35)),
+      });
     }
-    const twigs: THREE.BufferGeometry[] = [];
-    const bark = new THREE.Color('#6d6a3c');
-    for (let i = 0; i < style.shoots; i++) {
+    root.add(scatter(card('beukentros', true), clumpMaterial(), inner));
+    // Lange loten van dit jaar steken boven de rest uit, met jong en licht blad.
+    const shoots = Array.from({ length: style.shoots }, (_, i): Spot => {
       const x = lerp(minX + 0.2, maxX - 0.2, (i + between(0.1, 0.9)) / style.shoots);
-      const from = new THREE.Vector3(x, top(x) - 0.12, between(0.2, 0.6));
-      const to = new THREE.Vector3(x + between(-0.12, 0.12), top(x) + between(0.06, 0.24), from.z + between(-0.12, 0.08));
-      twigs.push(twig(from, to, 0.007, 0.003, between(-0.03, 0.03), bark));
-      // Jong blad langs de tak, naar boven toe steeds kleiner en lichter.
-      for (let j = 0; j < 4; j++) {
-        const t = 0.35 + j * 0.22;
-        items.push({
-          position: from.clone().lerp(to, t),
-          direction: new THREE.Vector3(between(-0.6, 0.6), 1, between(-0.8, 0.4)),
-          size: 0.95 - t * 0.4,
-          color: green(0.75 + t * 0.3).clone().multiplyScalar(1.1),
-        });
-      }
-    }
-    scatter(sprig, items, true);
-    if (twigs.length) root.add(new THREE.Mesh(merge(...twigs), wood));
+      return {
+        at: new THREE.Vector3(x, top(x) - 0.12, between(0.15, 0.55)), grow: new THREE.Vector3(between(-0.35, 0.35), 1, between(-0.4, 0.15)).normalize(),
+        spin: random() * 6.28, size: between(0.65, 1.15), tint: green(0.9).multiplyScalar(1.12),
+      };
+    });
+    root.add(scatter(sprig({ leaf: 'liguster', leaves: 19, twig: 0.36, leafLength: 0.05, leafWidth: 0.023, open: 0.95, paired: true, soft: 0.2, seed: 5 }), leafMaterial(), shoots));
   }
 
-  /** Kale aarde die rafelig in het gras overgaat, met wat dood blad erop. */
+  /** Kale aarde die rafelig in het gras overgaat, met dood blad en wat gras erop. */
   function addSoil(): void {
     const points: THREE.Vector3[] = [];
     const columns = Math.ceil((maxX - minX) * 8);
@@ -298,64 +253,159 @@ export function buildHedge(minX: number, maxX: number, z: number, style = WILD_H
       const [left, right] = [edge(c), edge(c + 1)];
       points.push(left, back(left), right, right, back(left), back(right));
     }
-    const brown = new THREE.Color('#6a5641');
-    const soil = new THREE.Mesh(triangles(points, points.map((p) => brown.clone().multiplyScalar(p.z > 0.3 ? 0.55 : 1))), wood);
-    soil.receiveShadow = true;
-    root.add(soil);
+    root.add(withShadow(new THREE.Mesh(sheet(points), earthMaterial()), false));
 
-    const litter = ['#8a6f45', '#7a5a3a', '#9a8a4e', '#5f6b3c'].map((c) => new THREE.Color(c));
-    const items = Array.from({ length: 210 }, (): Item => ({
-      position: new THREE.Vector3(between(minX + 0.1, maxX - 0.1), 0.017, lerp(-0.2, 0.55, random() ** 0.8)),
-      direction: new THREE.Vector3(between(-0.25, 0.25), 1, between(-0.25, 0.25)),
-      size: between(0.5, 1),
-      color: litter[Math.floor(random() * litter.length)]!,
-    }));
-    scatter(leafShape(0.07, 0.042), items, false);
+    const flat = (count: number, low: number, high: number, spot: (at: THREE.Vector3) => Spot) =>
+      Array.from({ length: count }, () => spot(new THREE.Vector3(between(minX + 0.1, maxX - 0.1), between(0.014, 0.02), lerp(low, high, random() ** 0.8))));
+    const long = maxX - minX;
+    root.add(scatter(card('strooisel', false), sprayMaterial(), flat(Math.round(long * 5), -0.1, 0.45, (at) => ({
+      at, grow: new THREE.Vector3(between(-1, 1), 0.02, between(-1, 1)).normalize(), face: UP, size: between(0.16, 0.26), tint: new THREE.Color(1, 1, 1).multiplyScalar(between(0.6, 1)),
+    })), false));
+    root.add(scatter(card('graspol', false), sprayMaterial(), flat(Math.round(long * 6), -0.16, 0.2, (at) => ({
+      at: at.setY(0), grow: new THREE.Vector3(between(-0.3, 0.3), 1, between(-0.5, 0.1)).normalize(), spin: random() * 6.28, size: between(0.09, 0.2), tint: green(between(0.3, 0.8)).multiplyScalar(0.9),
+    })), false));
   }
 
   function addStems(): void {
+    const wood = barkMaterial('schors', '#c9bfae');
     const parts: THREE.BufferGeometry[] = [];
-    const barks = ['#6f5a43', '#5d4a37', '#7c6950'].map((c) => new THREE.Color(c));
-    for (let x = minX + 0.2; x < maxX - 0.1; x += between(0.24, 0.5)) {
-      const bark = barks[Math.floor(random() * barks.length)]!;
+    const twigs: Spot[] = [];
+    for (let x = minX + 0.2; x < maxX - 0.1; x += between(0.16, 0.38)) {
       const foot = new THREE.Vector3(x, -0.02, between(0.2, 0.44));
       const fork = foot.clone().add(new THREE.Vector3(between(-0.07, 0.07), between(0.12, 0.26), between(-0.03, 0.05)));
-      const thick = between(0.018, 0.036);
-      parts.push(twig(foot, fork, thick * 1.25, thick, between(-0.02, 0.02), bark));
+      const thick = between(0.014, 0.034);
+      const bend = between(-0.02, 0.02);
+      parts.push(limb([foot, foot.clone().lerp(fork, 0.5).add(new THREE.Vector3(bend, 0, bend)), fork], (i) => thick * (1.3 - 0.15 * i), 7, wood));
       for (const side of [-1, 1]) {
         // Begint iets onder de vork, zodat er geen naad te zien is.
         const start = fork.clone().lerp(foot, 0.2);
         const end = fork.clone().add(new THREE.Vector3(side * between(0.05, 0.18), between(0.2, 0.36), between(0.05, 0.14)));
-        parts.push(twig(start, end, thick * 0.8, thick * 0.45, side * between(0, 0.04), bark));
+        parts.push(limb([start, start.clone().lerp(end, 0.5).add(new THREE.Vector3(side * 0.02, 0, 0)), end], (i) => thick * (0.8 - 0.18 * i), 5, wood));
       }
+      twigs.push({ at: fork.clone().setY(between(0.02, 0.12)), grow: new THREE.Vector3(between(-0.6, 0.6), 1, between(-0.25, 0.1)).normalize(), face: new THREE.Vector3(between(-0.4, 0.4), 0, -1), size: between(0.3, 0.5), tint: new THREE.Color().setScalar(between(0.5, 0.9)) });
     }
-    const stems = new THREE.Mesh(merge(...parts), wood);
-    stems.castShadow = stems.receiveShadow = true;
-    root.add(stems);
+    root.add(withShadow(new THREE.Mesh(mergeGeometries(parts), wood)), scatter(card('kaletwijg', false), sprayMaterial(), twigs, false));
   }
 
   function addBlossoms(): void {
     const colors = style.blossomColors.map((c) => new THREE.Color(c));
-    const items: Item[] = [];
-    const bloom = (x: number, y: number, zz: number, up: number, size: number) => items.push({
-      position: new THREE.Vector3(x, y, zz),
-      direction: new THREE.Vector3(between(-0.5, 0.5), up + between(-0.3, 0.3), up > 1 ? 0 : -1),
-      size,
-      color: colors[Math.floor(random() * colors.length)]!,
+    const spots: Spot[] = [];
+    const bloom = (x: number, y: number, zz: number, up: number, size: number) => spots.push({
+      at: new THREE.Vector3(x, y, zz), grow: new THREE.Vector3(between(-0.5, 0.5), up + between(-0.3, 0.3), up > 1 ? 0 : -1).normalize(),
+      spin: random() * 6.28, size, tint: colors[Math.floor(random() * colors.length)]!,
     });
     // Bloemen groeien in trosjes, en op sommige struiken veel meer dan op andere.
-    while (items.length < style.blossoms) {
+    while (spots.length < style.blossoms) {
       const x = between(minX + 0.15, maxX - 0.15);
       const y = lerp(bottom(x) + 0.15, top(x) - 0.02, Math.sqrt(random()));
       if (noise(x * 0.7 + 11, y * 0.8 + 90) < between(0.34, 0.72)) continue;
       const count = 2 + Math.floor(random() * 4);
       for (let i = 0; i < count; i++) {
         const [px, py] = [x + between(-0.07, 0.07), y + between(-0.06, 0.06)];
-        bloom(px, py, Math.max(-OVERHANG + 0.012, depth(px, py) - between(0.045, 0.075)), 0.35, between(0.85, 1.35));
+        bloom(px, py, Math.max(-OVERHANG - 0.01, depth(px, py) - between(0.04, 0.08)), 0.35, between(0.75, 1.3));
       }
     }
     // Een paar afgevallen blaadjes op de grond.
-    for (let i = 0; i < style.blossoms / 6; i++) bloom(between(minX + 0.2, maxX - 0.2), 0.022, between(-0.22, 0.35), 8, between(0.5, 0.8));
-    scatter(blossomShape(), items, false);
+    for (let i = 0; i < style.blossoms / 6; i++) bloom(between(minX + 0.2, maxX - 0.2), 0.022, between(-0.22, 0.35), 8, between(0.4, 0.7));
+    root.add(scatter(blossomShape(), leafMaterial(), spots, false));
   }
+}
+
+const WHITE = new THREE.Color(1, 1, 1);
+
+export interface HedgeBlock {
+  width: number;
+  height: number;
+  depth: number;
+  /** Een doorgang in het midden, tot op de grond. */
+  hole?: { width: number; height: number };
+  /** `liguster` heeft klein, glad blad, `beuk` groter blad en `buxus` heel fijn blad. */
+  kind?: 'liguster' | 'beuk' | 'buxus';
+  seed?: number;
+}
+
+/** Bij een geknipte heg groeien korte loten dicht op elkaar. `every` is de afstand daartussen. */
+const CLIPPED: Record<NonNullable<HedgeBlock['kind']>, { sprig: Omit<SprigShape, 'seed'>; every: number; inner: number }> = {
+  liguster: { sprig: { leaf: 'liguster', leaves: 9, twig: 0.075, leafLength: 0.044, leafWidth: 0.021, paired: true, open: 1.15, soft: 0.4, droop: 0.4 }, every: 0.062, inner: 0.34 },
+  beuk: { sprig: { leaf: 'beuk', leaves: 7, twig: 0.09, leafLength: 0.06, leafWidth: 0.04, open: 1.2, soft: 0.4, droop: 0.4 }, every: 0.075, inner: 0.42 },
+  buxus: { sprig: { leaf: 'buxus', leaves: 13, twig: 0.05, leafLength: 0.021, leafWidth: 0.012, paired: true, open: 1.1, soft: 0.45, droop: 0.2 }, every: 0.043, inner: 0.16 },
+};
+
+/**
+ * Een geknipte heg met het midden van de voet op nul. De donkere kern valt binnen `width`, `height` en `depth` en is
+ * vast; het blad steekt er een paar centimeter buiten en is een InstancedMesh: markeer dat als los blad.
+ */
+export function hedgeBlock({ width, height, depth, hole, kind = 'liguster', seed = 1 }: HedgeBlock): THREE.Group {
+  const root = new THREE.Group();
+  root.name = 'heg';
+  const random = seededRandom(seed * 613 + 5);
+  const between = (from: number, to: number) => lerp(from, to, random());
+  const noise = createNoise(random);
+  const { sprig: shape, every, inner } = CLIPPED[kind];
+  const spread = quality().detail ** -0.5;
+  const [w, d] = [width / 2, depth / 2];
+
+  const inset = 0.08;
+  const core = (x0: number, x1: number, y0: number, y1: number) =>
+    new THREE.BoxGeometry(x1 - x0, y1 - y0, depth - inset * 2).translate((x0 + x1) / 2, (y0 + y1) / 2, 0);
+  const cores = hole
+    ? [core(-w + inset, -hole.width / 2 - 0.03, 0, height - inset), core(hole.width / 2 + 0.03, w - inset, 0, height - inset), core(-hole.width / 2 - 0.03, hole.width / 2 + 0.03, hole.height + 0.03, height - inset)]
+    : [core(-w + inset, w - inset, 0, height - inset)];
+  root.add(withShadow(new THREE.Mesh(inMetres(merge(...cores)), coreMaterial())));
+
+  const inHole = (x: number, y: number, room = 0) => !!hole && Math.abs(x) < hole.width / 2 + room && y < hole.height + room;
+  /** Schuift een takje van `size` zo dat het binnen de heg blijft. Op de zijkant zelf blijft het staan. */
+  const fit = (x: number, half: number, size: number) => (Math.abs(x) > half - 0.045 ? x : clamp(x, Math.min(0, size * 0.45 - half), Math.max(0, half - size * 0.45)));
+  const short: Spot[][] = [[], []];
+  const full: Spot[] = [];
+  /** Vult één kant. `place` maakt van een plek op dat vlak een plek op de heg. */
+  const side = (across: number, up: number, out: THREE.Vector3, place: (a: number, b: number) => THREE.Vector3) => {
+    const lay = (step: number, add: (at: THREE.Vector3, light: number) => void) => {
+      for (let a = step / 2; a < across; a += step) {
+        for (let b = step / 2; b < up; b += step) {
+          const at = place(clamp(a + between(-0.5, 0.5) * step, 0.02, across - 0.02), clamp(b + between(-0.5, 0.5) * step, 0.02, up - 0.02));
+          if (out.y < 0.5 && Math.abs(out.z) > 0.5 && inHole(at.x, at.y)) continue;
+          // De snoeischaar volgt de vorm nooit helemaal, en onderin is het blad donker en dun.
+          const wave = (noise(at.x * 2.1 + at.z * 3, at.y * 2.3 + 5) - 0.5) * 0.05;
+          const corner = Math.max(0, Math.abs(at.x) - w + 0.06) + Math.max(0, Math.abs(at.z) - d + 0.06) + Math.max(0, at.y - height + 0.06);
+          at.addScaledVector(out, wave - 0.3 * Math.max(0, corner - 0.06));
+          add(at, lerp(0.5, 1, smoothstep(at.y, 0, 0.4)) * (0.86 + 0.3 * noise(at.x * 1.3 + 50, at.y * 1.6 + at.z)));
+        }
+      }
+    };
+    lay(inner * 0.36 * spread, (at, light) => {
+      // Takjes vlak achter het voorste blad. Ze liggen plat tegen de kern en steken nergens uit.
+      const size = inner * between(0.85, 1.15) * spread ** 0.5;
+      const grow = new THREE.Vector3(between(-1, 1), between(-0.3, 1), between(-1, 1)).projectOnPlane(out).normalize();
+      const middle = new THREE.Vector3(fit(at.x, w, size), out.y ? at.y : clamp(at.y, size * 0.45, height - size * 0.45), fit(at.z, d, size));
+      if (inHole(middle.x, middle.y, size * 0.35)) return;
+      full.push({
+        at: middle.addScaledVector(out, -0.03 - random() * 0.03).addScaledVector(grow, -size / 2), grow,
+        face: out.clone().add(new THREE.Vector3(between(-0.3, 0.3), between(-0.2, 0.3), between(-0.3, 0.3))), size, tint: new THREE.Color(0.95, 1, 0.9).multiplyScalar(light * 0.62),
+      });
+    });
+    lay(every * spread, (at, light) => {
+      const [warm, bright] = [between(-0.1, 0.12), light * between(0.8, 1.12)];
+      short[random() < 0.5 ? 0 : 1]!.push({
+        at: at.clone().addScaledVector(out, -0.045 - random() * 0.03),
+        grow: out.clone().multiplyScalar(1).add(new THREE.Vector3(between(-0.6, 0.6), between(0, 0.8), between(-0.6, 0.6))).normalize(),
+        spin: random() * 6.28, size: between(0.8, 1.25) * spread ** 0.5, tint: new THREE.Color(bright * (1 + warm), bright, bright * (0.95 - warm)),
+      });
+    });
+  };
+  side(width, height, new THREE.Vector3(0, 0, 1), (a, b) => new THREE.Vector3(a - w, b, d));
+  side(width, height, new THREE.Vector3(0, 0, -1), (a, b) => new THREE.Vector3(a - w, b, -d));
+  side(depth, height, new THREE.Vector3(1, 0, 0), (a, b) => new THREE.Vector3(w, b, a - d));
+  side(depth, height, new THREE.Vector3(-1, 0, 0), (a, b) => new THREE.Vector3(-w, b, a - d));
+  side(width, depth, UP, (a, b) => new THREE.Vector3(a - w, height, b - d));
+  if (hole) {
+    // Binnenin de doorgang groeit minder blad, en het steekt nauwelijks uit.
+    const [half, high] = [hole.width / 2 + 0.03, hole.height + 0.03];
+    side(depth, high, new THREE.Vector3(-1, 0, 0), (a, b) => new THREE.Vector3(half, b, a - d));
+    side(depth, high, new THREE.Vector3(1, 0, 0), (a, b) => new THREE.Vector3(-half, b, a - d));
+    side(hole.width, depth, new THREE.Vector3(0, -1, 0), (a, b) => new THREE.Vector3(a - hole.width / 2, high, b - d));
+  }
+  root.add(scatter(card(kind === 'beuk' ? 'beukentros' : 'ligustertwijg', kind === 'beuk'), kind === 'beuk' ? clumpMaterial() : sprayMaterial(), full, false));
+  short.forEach((spots, i) => root.add(scatter(sprig({ ...shape, seed: i + 1 }), leafMaterial(), spots)));
+  return root;
 }
