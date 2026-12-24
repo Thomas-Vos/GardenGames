@@ -48,8 +48,8 @@ const STEP = 0.05;
 /** Verder dan dit van een voorwerp merkt het gras er niets van. */
 const REACH = 0.6;
 /** Zo ver van een voorwerp komt de maaier. */
-const MOWER = 0.2;
-const WILD_HEIGHT = 0.085;
+const MOWER = 0.17;
+const WILD_HEIGHT = 0.12;
 
 /** Zo ver blijft de voet van elke spriet van een kale plek of een voorwerp. */
 export const GAP = 0.006;
@@ -172,7 +172,7 @@ export class LawnMap {
         const [x, z] = [column * STEP, row * STEP];
         const [broad, middle, small] = [noise(x * 0.34, z * 0.34), noise(x * 1.1 + 20, z * 1.1), noise(x * 3.7, z * 3.7 + 40)];
         const uneven = 0.78 + 0.26 * middle + 0.2 * small;
-        tall[i] = lerp(tall[i]! * uneven, Math.max(tall[i]!, WILD_HEIGHT) * (0.55 + 0.5 * small), wild[i]!);
+        tall[i] = lerp(tall[i]! * uneven, Math.max(tall[i]!, WILD_HEIGHT) * (0.38 + 0.4 * small + 0.3 * middle), wild[i]!);
         // Hier en daar een dunne plek.
         dense[i] = dense[i]! * (1 - 0.35 * smoothstep(middle * 0.6 + noise(x * 2.3 + 9, z * 2.3) * 0.4, 0.68, 0.9));
         dry[i] = clamp(dry[i]! + (broad - 0.5) * 0.9 + (middle - 0.5) * 0.55 + (small - 0.5) * 0.35, -1, 1);

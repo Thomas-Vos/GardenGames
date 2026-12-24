@@ -140,15 +140,17 @@ export function buildGarden(): GardenView {
 
   // --- Grond en gras ---
   const { rug: { x: rugX, z: rugZ, width: rugWidth, depth: rugDepth }, house: { front, door } } = layout;
+  const rugArea = { kind: 'box', x: rugX, z: rugZ, halfW: rugWidth / 2, halfD: rugDepth / 2 } as const;
   root.add(new Lawn({
     bounds: layout.bounds,
     terrain: garden.terrain,
     bare: [
-      // Met de franjes erbij.
-      { kind: 'box', x: rugX, z: rugZ, halfW: rugWidth / 2, halfD: rugDepth / 2 + 0.07 },
+      rugArea,
       areaOf({ minX: front - door.mat.depth - 0.12, maxX: front, minZ: door.z - door.mat.width / 2, maxZ: door.z + door.mat.width / 2 }),
     ],
     obstacles: garden.colliders.filter(growsAround),
+    // Onder de franjes ligt het gras plat.
+    patches: [{ area: { ...rugArea, halfD: rugArea.halfD + 0.09 }, height: 0.014, soft: 0.05 }],
   }));
 
   // --- Schutting links, met lampjes ---
