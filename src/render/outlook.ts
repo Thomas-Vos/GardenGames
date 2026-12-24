@@ -80,7 +80,8 @@ export function outlook(): THREE.Group {
   }
   // De bomen achter de heg geven zonnevlekken op het gras. De schaduw van de andere twee valt bij de buren.
   ([['berk', -9.5, -3, 1, false], ['esdoorn', -10, 4, 1.25, false], ['linde', -3, 11, 1.2, true], ['esdoorn', 4, 10.5, 1, true]] as const).forEach(([kind, x, z, size, casts], seed) => {
-    const near = tree({ kind, seed, size });
+    // Tien meter verderop zie je geen losse blaadjes meer.
+    const near = tree({ kind, seed, size, leaves: 0.7 });
     near.position.set(x, 0, z);
     if (!casts) near.traverse((part) => { part.castShadow = false; });
     root.add(near);
