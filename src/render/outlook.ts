@@ -3,7 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { craft, lathe } from './joinery';
 import { slab } from './metric';
 import { neighbourHouse, type NeighbourOptions } from './neighbours';
-import { plain, surface } from './surface';
+import { plain } from './surface';
+import { seededRandom } from './textures';
 import { farTrees, tree, type FarTree } from './trees';
 
 /** Alles achter de schutting, de schuur en de heg van de lobby: de buren, hun bomen en de kerktoren van het dorp. */
@@ -32,6 +33,35 @@ const FAR: readonly FarTree[] = [
   { kind: 'esdoorn', x: 14, z: 25, size: 1.6 }, { kind: 'linde', x: 19, z: 12, size: 1.5 },
 ];
 
+/** Struiken en heggen van de buren: `count` naast elkaar, van het ene punt naar het andere. Ook van bovenaf zie je zo geen kale grond. */
+const SHRUBS: readonly (readonly [fromX: number, fromZ: number, toX: number, toZ: number, count: number, size: number])[] = [
+  [-13, -8.3, -4.6, -8.6, 7, 0.4], [-3.6, -9.2, 11, -9, 10, 0.44], [-9, -14.6, 13, -15.2, 14, 0.56], [-9.2, -7, -8.8, 6.4, 10, 0.4], [-15.4, -13, -15.6, 12, 16, 0.56],
+  [-12, 8.6, 13, 8.4, 15, 0.4], [-14, 16.6, 13, 16.9, 17, 0.56], [13.4, 7, 14, 17, 7, 0.6], [-22, -16, -12, -17, 6, 0.6],
+];
+
+/** Bossages rondom het dorp. Zo zie je tussen de huizen door nergens waar de wereld ophoudt. */
+function woods(): FarTree[] {
+  const random = seededRandom(17);
+  const kinds = ['linde', 'esdoorn', 'linde'] as const;
+  return Array.from({ length: 64 }, (_, i): FarTree => {
+    // Afwisselend een boom en een grote struik, die elkaars gaten vullen.
+    const [angle, isTree] = [((i + random() * 0.7) / 64) * Math.PI * 2, i % 2 === 0];
+    const [far, size] = [isTree ? 47 + random() * 8 : 38 + random() * 5, isTree ? 1.5 + random() * 0.5 : 1.15 + random() * 0.3];
+    return { kind: kinds[i % 3]!, x: Math.sin(angle) * far, z: Math.cos(angle) * far, y: isTree ? -1 : -3.4 * size, size };
+  });
+}
+
+function shrubs(): THREE.Group {
+  const random = seededRandom(83);
+  const nudge = (size: number) => (random() - 0.5) * size;
+  const kinds = ['linde', 'linde', 'esdoorn'] as const;
+  return farTrees(SHRUBS.flatMap(([fromX, fromZ, toX, toZ, count, size]) => Array.from({ length: count }, (_, i): FarTree => {
+    const [t, own] = [(i + 0.5) / count, size * (0.8 + 0.45 * random())];
+    // De stam zit onder de grond, dan is een kleine boom een struik.
+    return { kind: kinds[i % 3]!, x: THREE.MathUtils.lerp(fromX, toX, t) + nudge(0.9), z: THREE.MathUtils.lerp(fromZ, toZ, t) + nudge(0.9), y: -3.1 * own, size: own };
+  })), 60, false);
+}
+
 export function outlook(): THREE.Group {
   const root = new THREE.Group();
   for (const { x, z, turn, ...options } of HOUSES) {
@@ -42,19 +72,20 @@ export function outlook(): THREE.Group {
     house.traverse((part) => { part.castShadow = false; });
     root.add(house);
   }
-  // De bomen achter de heg geven zonnevlekken op het gras.
-  ([['berk', -9.5, -3, 1], ['esdoorn', -10, 4, 1.25], ['linde', -3, 11, 1.2], ['esdoorn', 4, 10.5, 1]] as const).forEach(([kind, x, z, size], seed) => {
+  // De bomen achter de heg geven zonnevlekken op het gras. De schaduw van de andere twee valt bij de buren.
+  ([['berk', -9.5, -3, 1, false], ['esdoorn', -10, 4, 1.25, false], ['linde', -3, 11, 1.2, true], ['esdoorn', 4, 10.5, 1, true]] as const).forEach(([kind, x, z, size, casts], seed) => {
     const near = tree({ kind, seed, size });
     near.position.set(x, 0, z);
+    if (!casts) near.traverse((part) => { part.castShadow = false; });
     root.add(near);
   });
-  root.add(farTrees([{ kind: 'linde', x: 3.4, z: -10, size: 1.15 }], 300));
-  root.add(farTrees(FAR, 130, false));
-  root.add(churchTower());
+  root.add(farTrees([{ kind: 'linde', x: 3.4, z: -10, size: 1.15 }], 300, false));
+  root.add(farTrees([...FAR, ...woods()], 130, false));
+  root.add(shrubs(), churchTower());
   return root;
 }
 
-/** De toren van de dorpskerk, half in de nevel. */
+/** De toren van de dorpskerk. */
 function churchTower(): THREE.Group {
   const { root, add } = craft('kerktoren');
   const [brick, stone, slate, gold] = [plain('#7d5848', 0.95, 0, { patches: 0.25 }), plain('#b3aa98', 0.9), plain('#414a55', 0.6, 0, { patches: 0.2 }), plain('#c9a040', 0.3, 0.8)];
@@ -82,8 +113,9 @@ function churchTower(): THREE.Group {
   add(new THREE.SphereGeometry(0.38, 12, 8), gold, 0, 37.9, 0);
   add(slab(0.08, 1.9, 0.08), gold, 0, 38.9, 0);
   // Het dak van de kerk zelf komt net boven de huizen uit.
-  add(new THREE.CylinderGeometry(6.6, 6.6, 26, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 6).scale(1, 0.9, 1), surface('dakpanAntraciet'), 15.5, 11.2, 0);
-  root.position.set(-15.5, 0, -66);
+  add(new THREE.CylinderGeometry(6.6, 6.6, 26, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 6).scale(1, 0.9, 1), slate, 15.5, 11.2, 0);
+  root.position.set(-10.6, 0, -44);
+  root.scale.setScalar(0.69);
   root.rotation.y = 0.35;
   return root;
 }
