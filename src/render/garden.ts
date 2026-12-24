@@ -4,6 +4,7 @@ import { SAND_HEIGHT, bowlBoard, cloth, gardenThings, signBoard, type GardenLook
 import { MODES, type GameMode } from '../sim/modes';
 import { buildHedge } from './hedge';
 import { BowlGlow } from './bowlGlow';
+import { leafy } from './bushes';
 import { buildHouse } from './house';
 import { CLOSED_DOOR } from './kitchen';
 import { Lawn } from './lawn';
@@ -12,10 +13,10 @@ import { lightLantern, stringLights } from './lamps';
 import { PALETTE } from './palette';
 import { buildPlant } from './plants';
 import { featherShape } from './puff';
-import { lumpy } from './shapes';
 import * as tex from './textures';
 import { buildThing, markLoose, type Looks } from './things';
-import { TextBoard, seededRandom } from './textures';
+import { TextBoard } from './textures';
+import { farTrees, tree } from './trees';
 
 const FENCE_HEIGHT = 1.9;
 const SHED_HEIGHT = 2.5;
@@ -57,7 +58,6 @@ export function buildGarden(): GardenView {
   const { minX, maxX, minZ, maxZ } = layout.bounds;
   const width = maxX - minX;
   const depth = maxZ - minZ;
-  const random = seededRandom(97);
 
   const add = (
     geometry: THREE.BufferGeometry,
@@ -94,9 +94,6 @@ export function buildGarden(): GardenView {
   const gateTexture = tex.planks('gate');
   const signWood = lambert('#ffffff', tex.planks('sign'));
   const shedTexture = tex.bricks('shed');
-  const leafTexture = tex.leaves();
-  const leaf = lambert('#ffffff', leafTexture);
-  const crownLeaf = tiled(leafTexture, 5, 3);
   const wood = lambert('#b9b2aa', fenceTexture);
   const darkWood = lambert('#77706a', fenceTexture);
   const metal = lambert('#2f3236');
@@ -104,7 +101,8 @@ export function buildGarden(): GardenView {
   const glass = new THREE.MeshPhongMaterial({ color: '#1d2830', specular: '#8fa6b8', shininess: 90 });
   const glow = new THREE.MeshBasicMaterial({ color: '#ffe2a0' });
   const looks: Looks<GardenLook> = {
-    wood, darkWood, signWood, metal, frame, glass, glow, leaf,
+    wood, darkWood, signWood, metal, frame, glass, glow,
+    leaf: leafy('buxus'),
     terracotta: lambert('#97604a'),
     planter: lambert('#6b7076'),
     wicker: lambert('#ffffff', tex.wicker()),
@@ -217,19 +215,18 @@ export function buildGarden(): GardenView {
   house(-18, 14, 9, 5.2, Math.PI / 2, 'house');
   house(-6, 20, 9, 5.4, Math.PI, 'red');
   house(5, 20, 9, 5.2, Math.PI, 'yellow');
-  const trunk = new THREE.CylinderGeometry(0.16, 0.24, 2.6, 6);
-  const crown = lumpy(1.7, 4, 0.13);
-  for (const [x, z, s] of [[-9.5, -3, 1], [-10, 4, 1.25], [3.4, -10, 1.15], [7, -12, 1.4], [-3, 11, 1.2], [4, 10.5, 1]] as const) {
-    add(trunk, darkWood, x, 1.3 * s, z).scale.setScalar(s);
-    const top = add(crown, crownLeaf, x, 3.7 * s, z);
-    top.scale.setScalar(s);
-    top.rotation.y = x * 2;
-  }
+  // De bomen achter de heg geven zonnevlekken op het gras.
+  ([['berk', -9.5, -3, 1], ['esdoorn', -10, 4, 1.25], ['linde', -3, 11, 1.2], ['esdoorn', 4, 10.5, 1]] as const).forEach(([kind, x, z, size], seed) => {
+    const near = tree({ kind, seed, size });
+    near.position.set(x, 0, z);
+    root.add(near);
+  });
+  root.add(farTrees([{ kind: 'linde', x: 3.4, z: -10, size: 1.15 }, { kind: 'esdoorn', x: 7, z: -12, size: 1.4 }], 300));
 
   // --- Voorwerpen uit de map: beeld en botsvorm komen uit dezelfde beschrijving ---
   const bowlGlow = new BowlGlow();
   for (const thing of gardenThings) {
-    const built = buildThing(thing, looks, garden.terrain(thing.x, thing.z));
+    const built = buildThing(thing, thing.name === 'bloempot' ? { ...looks, leaf: leafy('hortensia', '#c983a4') } : looks, garden.terrain(thing.x, thing.z));
     if (thing.name.startsWith('lantaarn')) lightLantern(built, { flame: glow, wax: frame }, thing.x);
     root.add(built);
     for (const [id, { x, z }] of Object.entries(layout.bowls)) if (thing.x === x && thing.z === z) bowlGlow.add(id, built);
@@ -259,17 +256,8 @@ export function buildGarden(): GardenView {
   // Losse bladeren en bloemen buigen mee, dus die botsen niet.
   layout.plants.forEach(({ x, z }, i) => {
     const plant = buildPlant(i);
-    group(x, z).add(plant.tub, markLoose(plant.leaves, 'leaves'));
+    group(x, z).add(plant.tub, plant.leaves);
   });
-  const pot = group(layout.flowerPot.x, layout.flowerPot.z);
-  const petal = new THREE.IcosahedronGeometry(0.075, 0);
-  const pinks = [lambert('#c77a97'), lambert('#b25c80'), lambert('#d3a0b3')];
-  for (let i = 0; i < 22; i++) {
-    const up = 0.1 + random() * 0.9;
-    const angle = i * 2.4;
-    const r = Math.sqrt(1 - up * up) * 0.37;
-    markLoose(add(petal, pinks[i % 3]!, Math.sin(angle) * r, 0.66 + up * 0.36, Math.cos(angle) * r, pot), 'leaves');
-  }
 
   // --- Kleed ---
   const { rug } = layout;
