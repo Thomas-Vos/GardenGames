@@ -28,7 +28,7 @@ function drift(random: () => number, cells: number): (x: number, y: number, z: n
  * Rood: hoe lang het haar hier is; op elke lengte is precies dat deel van de haren er nog. Groen: een willekeurig getal
  * per haar. Blauw en alfa: vloeiende ruis, om haren in lokken bij elkaar te zetten.
  */
-function hairs(): THREE.Data3DTexture {
+export function hairs(): THREE.Data3DTexture {
   if (block) return block;
   const random = seededRandom(97);
   const length = new Float32Array(SIZE ** 3);

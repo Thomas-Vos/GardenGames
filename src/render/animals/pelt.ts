@@ -15,6 +15,8 @@ export interface Look {
   fur?: number;
   /** De kant op waar het haar ligt. Langer is platter; 0 staat rechtop. */
   comb?: Point;
+  /** Twee vrije getallen voor de shader van één diersoort. */
+  uv?: readonly [number, number];
 }
 
 /** Wat een kleurfunctie over een plek weet. */
@@ -40,7 +42,7 @@ export class Pelt {
   private built: Record<string, THREE.BufferAttribute> | null = null;
 
   /** Voegt een punt toe en geeft zijn nummer terug. */
-  point(at: Point, normal: Point, look: Look, bones: readonly number[], weights: readonly number[], uv: readonly [number, number] = [0, 0]): number {
+  point(at: Point, normal: Point, look: Look, bones: readonly number[], weights: readonly number[], uv: readonly [number, number] = look.uv ?? [0, 0]): number {
     const { data } = this;
     const { color, mark = -1, thin = 0, wet = 0, fur = 0, comb = [0, 0, 0] } = look;
     data.position.push(...at);
@@ -93,7 +95,7 @@ export class Pelt {
       out.crossVectors(along, across).normalize();
       const normal: Point = [out.x, out.y, out.z];
       const { look, bones, weights } = dress(u, v, normal);
-      this.point(make(u, v), normal, look, bones, weights, [u, v]);
+      this.point(make(u, v), normal, look, bones, weights, look.uv ?? [u, v]);
     }
     const width = columns + 1;
     for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) {

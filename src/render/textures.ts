@@ -284,24 +284,7 @@ export const fur = () =>
       ctx.fillRect(Math.floor(random() * size), Math.floor(random() * size), 1, 3 + Math.floor(random() * 5));
     }
     weather(ctx, random, size, [[7, 0.1], [size, 0.06]]);
-    // Effen hoekje, zie `feathers`.
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, size - 4, 4, 4);
-  });
-
-/** Gladde huid met donkere vlekken. */
-export const frogSkin = () =>
-  pixelTexture(128, 89, (ctx, random, size) => {
-    ctx.fillStyle = '#ececec';
-    ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 34; i++) {
-      ctx.fillStyle = pick(random, ['rgba(40,48,24,0.42)', 'rgba(40,48,24,0.3)', 'rgba(255,255,255,0.4)']);
-      ctx.beginPath();
-      ctx.ellipse(8 + random() * (size - 16), 8 + random() * (size - 16), 3 + random() * 5, 3 + random() * 5, random() * 3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    weather(ctx, random, size, [[8, 0.08], [size, 0.07]]);
-    // Effen hoekje, zie `feathers`.
+    // Dit hoekje gebruiken onderdelen zonder haar of veren, zoals snavel en poten.
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, size - 4, 4, 4);
   });

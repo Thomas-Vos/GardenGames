@@ -24,7 +24,7 @@ const EYES = {
   /** Van een wit konijn: roze, met een rode pupil. */
   pink: { iris: '#c9868a', rim: '#9c3d48', pupil: '#7a1220', white: '#d9b3b0', depth: 0.42, hole: [0.46, 0.5], glow: 0.5 },
   bead: { iris: '#1c120d', rim: '#0a0706', pupil: '#030303', white: '#0a0706', depth: 0.3, hole: [0.8, 0.8], glow: 0.1 },
-  frog: { iris: '#c9973a', rim: '#4a3414', pupil: '#060504', white: '#2c2411', depth: 0.36, hole: [0.62, 0.34], glow: 0.7 },
+  frog: { iris: '#927540', rim: '#3a2810', pupil: '#060504', white: '#2c2411', depth: 0.36, hole: [0.54, 0.3], glow: 0.3 },
   child: { iris: '#5d8296', rim: '#22343f', pupil: '#060606', white: '#e6dfd8', depth: 0.76, hole: [0.4, 0.4], glow: 0.35 },
 } satisfies Record<string, Eye>;
 
