@@ -232,11 +232,11 @@ function wrap(fine: boolean): THREE.BufferGeometry {
   const rest = (x: number, y: number, z: number) => Math.min(fine ? -eyes(x, y, z) : 1, -hands(x, y));
   const soft = 0.012;
   if (fine) paint(clay.cast({ cell: 0.0036, within: eyes, box: [[-0.1, 0.075, -0.12], [0.1, 0.18, -0.01]] }, soft));
-  paint(clay.cast({ cell: cell(0.0048, 0.0095), within: (x, y, z) => Math.min(face(z), rest(x, y, z)) }, soft));
-  paint(clay.cast({ cell: cell(0.0072, 0.0155), within: (x, y, z) => Math.min(-face(z), rest(x, y, z)) }, soft));
-  paint(clay.cast({ cell: cell(0.0034, 0.0066), within: (x, y) => hands(x, y), box: [[-0.13, -0.01, -0.13], [0.13, 0.034, 0]] }, soft));
-  paint(shin().cast({ cell: cell(0.0072, 0.0125) }, soft));
-  paint(foot().cast({ cell: cell(0.0036, 0.0068) }, soft));
+  paint(clay.cast({ cell: cell(0.0048, 0.0105), within: (x, y, z) => Math.min(face(z), rest(x, y, z)) }, soft));
+  paint(clay.cast({ cell: cell(0.0072, 0.0165), within: (x, y, z) => Math.min(-face(z), rest(x, y, z)) }, soft));
+  paint(clay.cast({ cell: cell(0.0034, 0.0072), within: (x, y) => hands(x, y), box: [[-0.13, -0.01, -0.13], [0.13, 0.034, 0]] }, soft));
+  paint(shin().cast({ cell: cell(0.0072, 0.0135) }, soft));
+  paint(foot().cast({ cell: cell(0.0036, 0.0076) }, soft));
   addWebs(pelt, fine ? 5 : 2);
   return pelt.scale(SIZE).shape();
 }
@@ -267,7 +267,7 @@ function createParts() {
   return {
     near: quality().tier === 'laag' ? null : layers(true),
     far: layers(false),
-    eyes: eyeShape(EYE.at, EYE.radius, EYE.gaze),
+    eyes: eyeShape(EYE.at, EYE.radius, EYE.gaze, 0.75),
     tongue: tongueShape(),
     wet: finish(new THREE.MeshPhysicalMaterial({ color: '#a5434d', roughness: 0.5, clearcoat: 0.8, clearcoatRoughness: 0.15 })),
     unfolding: [unfold(-1), unfold(1)],

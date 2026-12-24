@@ -5,7 +5,7 @@ import { seededRandom } from '../textures';
 import { AnimalModel, type Motion } from './animal';
 import { Clay, apart, mix, smooth, type Point } from './clay';
 import { eyeMaterial, eyeShape } from './eyes';
-import { furMaterial, skinMaterial, type Coat } from './fur';
+import { furMaterial, skinMaterial, thinCoat, type Coat } from './fur';
 import { Pelt, dress, skeletonOf, type Look, type Spot } from './pelt';
 
 /** Iets groter dan echt, zodat een egel even goed te zien is als de andere dieren. */
@@ -269,7 +269,7 @@ function createParts() {
   near.cast('skin', fine.cast({ cell: 0.0068, within: (_x, y) => paw(y), box: [[-0.1, -0.01, -0.13], [0.1, 0.034, 0.14]] }, 0.008), dense);
   addClawsAndWhiskers(near);
   far.cast('under', coarse.cast({ cell: 0.034, within: (x, y, z) => mantle(x, y, z) - 0.02 }, 0.012), sparse);
-  far.cast('hair', coarse.cast({ cell: 0.0162, within: (x, y, z) => Math.min(0.02 - mantle(x, y, z), apart(x, y, z, noseSpot) - 0.013) }, 0.012), sparse);
+  far.cast('hair', coarse.cast({ cell: 0.0178, within: (x, y, z) => Math.min(0.02 - mantle(x, y, z), apart(x, y, z, noseSpot) - 0.013) }, 0.012), sparse);
   far.cast('nose', fine.cast({ cell: 0.0062, within: (x, y, z) => 0.0145 - apart(x, y, z, noseSpot), box: [[-0.03, 0.04, -0.25], [0.03, 0.1, -0.18]] }, 0.012), sparse);
   near.scale(SIZE);
   far.scale(SIZE);
@@ -280,14 +280,14 @@ function createParts() {
       { shape: near.shape(), material: skin },
       { shape: near.shape(['hair'], 7), material: furMaterial(7, COAT) },
       { shape: near.shape(['fine'], 3), material: furMaterial(3, COAT) },
-      { shape: spines(coarse, 3900, 0.0014, true), material: horn },
+      { shape: spines(coarse, 3400, 0.0015, true), material: horn },
     ],
     far: [
-      { shape: far.shape(), material: skinMaterial({ ...COAT, deep: '#94877a' }) },
-      { shape: far.shape(['under', 'hair'], 2), material: furMaterial(2, { ...COAT, spacing: 0.0026 }) },
-      { shape: spines(coarse, 950, 0.0029, false), material: horn },
+      { shape: far.shape(), material: skinMaterial(thinCoat(COAT, 0.0026)) },
+      { shape: far.shape(['under', 'hair'], 2), material: furMaterial(2, thinCoat(COAT, 0.0026)) },
+      { shape: spines(coarse, 900, 0.003, false), material: horn },
     ],
-    eyes: eyeShape(EYE.at, EYE.radius, EYE.gaze, 0.6),
+    eyes: eyeShape(EYE.at, EYE.radius, EYE.gaze, 0.5),
   };
 }
 

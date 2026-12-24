@@ -276,6 +276,11 @@ export const SHOTS: Record<string, Shot> = {
   'sla-ver': { map: petrykOrchard, from: [-0.8, 0.6, -4.5], to: [0, 0.2, 0], view: 50, animals: [animal('rabbit-brown', -1, -1.6, Math.PI)], calls: false, leaf: { x: 0, y: 0, z: 0 } },
   'kikker-sla': closeUp('frog', Math.PI - 0.6, { doing: () => ({ carries: true }) }),
   'egel-sla': closeUp('hedgehog', 0.4, { doing: () => ({ carries: true }) }),
+  /** Net zo ver dat elk dier zijn eenvoudige versie laat zien. */
+  'dieren-ver': {
+    map: garden, from: [0, 0.6, 4.6], to: [0, 0.2, -0.8], view: 16,
+    animals: (['rabbit-brown', 'rabbit-white', 'hedgehog', 'frog', 'rabbit-dutch', 'rabbit-lop'] as const).map((kind, i) => animal(kind, -0.95 + i * 0.38, -0.8, Math.PI - 0.8)),
+  },
   'konijn-huppelt': closeUp('rabbit-brown', Math.PI / 2 + 0.3, { speed: 1.2 }),
   'konijn-springt': closeUp('rabbit-dutch', Math.PI / 2 + 0.4, { up: 0.45, look: 0.35, doing: () => ({ y: 0.25 }) }),
   'konijn-graaft': { map: garden, from: [2.35, 0.32, 2.15], to: [2.9, 0.13, 1.6], view: 38, animals: [animal('rabbit-dutch', 2.9, 1.6, -2.1)] },

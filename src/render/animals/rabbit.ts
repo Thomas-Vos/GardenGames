@@ -5,7 +5,7 @@ import { recipes } from '../surfaces';
 import { AnimalModel, hopPhase, type Motion } from './animal';
 import { Clay, apart, mix, smooth, type Cast, type Point } from './clay';
 import { eyeMaterial, eyeShape, type EyeKind } from './eyes';
-import { furMaterial, skinMaterial, type Coat } from './fur';
+import { furMaterial, skinMaterial, thinCoat, type Coat } from './fur';
 import { Pelt, dress, skeletonOf, type Layer, type Look, type Spot } from './pelt';
 
 const HIP = { x: 0.078, y: 0.1, z: 0.11 };
@@ -144,8 +144,8 @@ function castAll() {
     long: near.cast({ cell: 0.0195, within: (x, y, z) => -Math.max(short(x, y, z), bare(x, y, z)) }, 0.013),
     short: near.cast({ cell: 0.008, within: (x, y, z) => Math.min(short(x, y, z), -bare(x, y, z)) }, 0.009),
     bare: near.cast({ cell: 0.0024, within: bare, box: [[-0.07, 0.165, -0.265], [0.07, 0.245, -0.135]] }, 0.009),
-    far: far.cast({ cell: 0.028, within: (x, y, z) => -short(x, y, z) }, 0.013),
-    farShort: far.cast({ cell: 0.0165, within: short }, 0.009),
+    far: far.cast({ cell: 0.03, within: (x, y, z) => -short(x, y, z) }, 0.013),
+    farShort: far.cast({ cell: 0.0192, within: short }, 0.009),
   });
 }
 
@@ -309,11 +309,14 @@ function createParts(breed: Breed) {
   }
   addWhiskers(near, breed);
   const skin = skinMaterial(breed, VEINS.color);
+  const thin = thinCoat(breed, 0.0016);
+  // Op een zwak apparaat zie je deze versie ook van dichtbij.
+  const isOnly = quality().tier === 'laag';
   const fur = (pelt: Pelt, layers: readonly string[], shells: number, coat: Coat): Layer => ({ shape: pelt.shape(layers, shells), material: furMaterial(shells, coat) });
   return {
-    near: [{ shape: near.shape(), material: skin }, fur(near, ['long'], 10, breed), fur(near, ['short', 'fine'], 3, { ...breed, spacing: 0.0008 })],
-    far: [{ shape: far.shape(), material: skin }, fur(far, ['all', 'long', 'short'], 4, { ...breed, spacing: 0.0016, ticking: (breed.ticking ?? 0) * 0.45 })],
-    eyes: eyeShape(EYE.at, EYE.radius, EYE.gaze, 0.7),
+    near: [{ shape: near.shape(), material: skin }, fur(near, ['long'], breed.lop ? 8 : 10, breed), fur(near, ['short', 'fine'], 3, { ...breed, spacing: 0.0008 })],
+    far: [{ shape: far.shape(), material: skinMaterial(thin, VEINS.color) }, fur(far, ['all', 'long', 'short'], isOnly ? 3 : 2, thin)],
+    eyes: eyeShape(EYE.at, EYE.radius, EYE.gaze, isOnly ? 0.5 : 0.7),
   };
 }
 

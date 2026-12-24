@@ -86,6 +86,11 @@ export interface Coat {
   soft?: number;
 }
 
+/** Dezelfde vacht met maar een paar laagjes. Daar zie je tussen de lokken door de huid, dus die krijgt bijna de kleur van het haar. */
+export const thinCoat = (coat: Coat, spacing: number): Coat => ({
+  ...coat, spacing, clumps: 0.2, ticking: (coat.ticking ?? 0) * 0.45, deep: new THREE.Color(coat.deep ?? '#8a7f78').lerp(new THREE.Color('#ffffff'), 0.62),
+});
+
 /** Licht van de zon dat door iets duns heen komt, ook als het zichzelf in de schaduw zet. `thick` is ruim de dikte. */
 export const SUN_THROUGH = /* glsl */`
 #if NUM_DIR_LIGHTS > 0
