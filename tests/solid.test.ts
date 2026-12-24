@@ -140,8 +140,8 @@ describe('alles is solide', () => {
 
   beforeAll(async () => {
     vi.stubGlobal('document', { createElement: fakeCanvas });
-    const { buildGarden } = await import('../src/render/garden');
-    ({ root, innerDoor } = buildGarden());
+    const { buildGardenParts } = await import('../src/render/garden');
+    ({ root, innerDoor } = buildGardenParts());
     const { buildHideHouse } = await import('../src/render/hideHouse');
     houseRoot = buildHideHouse();
     const { buildOrchardParts } = await import('../src/render/orchard');
