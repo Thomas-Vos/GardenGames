@@ -271,6 +271,11 @@ export const SHOTS: Record<string, Shot> = {
   'kindje-laarzen': child(0.7, 0.75, 0.35, 0.16, 36),
   /** Zoals een dier het ziet. */
   'kindje-dier': child(0.25, 1.1, 0.24, 0.6, 60, true),
+  'sla-los': { map: petrykOrchard, from: [0.35, 0.42, -0.75], to: [0, 0.2, 0], view: 36, animals: [], calls: false, leaf: { x: 0, y: 0, z: 0 } },
+  'sla-tegenlicht': { map: petrykOrchard, from: [-0.3, 0.3, -0.7], to: [0, 0.22, 0], view: 34, animals: [], calls: false, leaf: { x: 0, y: 0, z: 0 } },
+  'sla-ver': { map: petrykOrchard, from: [-0.8, 0.6, -4.5], to: [0, 0.2, 0], view: 50, animals: [animal('rabbit-brown', -1, -1.6, Math.PI)], calls: false, leaf: { x: 0, y: 0, z: 0 } },
+  'kikker-sla': closeUp('frog', Math.PI - 0.6, { doing: () => ({ carries: true }) }),
+  'egel-sla': closeUp('hedgehog', 0.4, { doing: () => ({ carries: true }) }),
   'konijn-huppelt': closeUp('rabbit-brown', Math.PI / 2 + 0.3, { speed: 1.2 }),
   'konijn-springt': closeUp('rabbit-dutch', Math.PI / 2 + 0.4, { up: 0.45, look: 0.35, doing: () => ({ y: 0.25 }) }),
   'konijn-graaft': { map: garden, from: [2.35, 0.32, 2.15], to: [2.9, 0.13, 1.6], view: 38, animals: [animal('rabbit-dutch', 2.9, 1.6, -2.1)] },
