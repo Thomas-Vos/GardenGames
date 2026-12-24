@@ -21,7 +21,16 @@ import { groundHeight } from '../sim/pigeon';
 import { GREEN } from './groen';
 
 type Place = readonly [x: number, y: number, z: number];
-interface Spot { kind: AnimalKind; x: number; z: number; yaw: number; speed?: number; act?: Act }
+interface Spot {
+  kind: AnimalKind;
+  x: number;
+  z: number;
+  yaw: number;
+  speed?: number;
+  act?: Act;
+  /** Wat het dier doet op dit moment, bijvoorbeeld een emote. De foto is na iets meer dan drie seconden. */
+  doing?: (time: number) => Partial<AnimalView>;
+}
 /** Wat een dier op de foto doet. */
 interface Act { pecks?: number; attacks?: number; head?: number; emote?: Emote; carries?: boolean; up?: number; dead?: boolean }
 
@@ -36,6 +45,9 @@ interface Shot {
   animals: readonly Spot[];
   /** Gebeurt vlak voor de foto. Daarna staat de tijd stil. */
   happens?: (view: SceneView) => void;
+  /** Het kindje roept, en het slablaadje ligt op deze plek. */
+  calls?: boolean;
+  leaf?: { x: number; y: number; z: number };
   /** Laat in plaats van de tuin dit zien. */
   stage?: () => THREE.Object3D;
   /** Zet `stage` in de tuin neer in plaats van in het niets, bijvoorbeeld omdat de tuin erin spiegelt. */
@@ -43,6 +55,9 @@ interface Shot {
   /** Zoveel seconden na het begin van een beweging staat het beeld stil. */
   freeze?: number;
 }
+
+/** Zoveel seconden bewegen de dieren voordat de foto gemaakt wordt. */
+const SETTLED = 3;
 
 const animal = (kind: AnimalKind, x: number, z: number, yaw: number, speed = 0): Spot => ({ kind, x, z, yaw, speed });
 const crowd = (spots: readonly (readonly [number, number, number])[]) => {
@@ -135,6 +150,24 @@ const bird = (name: string, kind: AnimalKind, y: number): Record<string, Shot> =
   [`vogel-${name}`]: views(kind), [`vogel-${name}-doet`]: moves(kind), [`vogel-${name}-kop`]: face(kind, y), [`vogel-${name}-rug`]: back(kind), [`vogel-${name}-kunst`]: tricks(kind),
 });
 
+/** Eén dier van heel dichtbij. `turn` 0 is van achteren, een halve slag is recht van voren. `against` kijkt tegen de zon in. */
+const closeUp = (kind: AnimalKind, turn: number, { far = 0.72, up = 0.3, look = 0.15, against = false, speed = 0, doing = undefined as Spot['doing'] } = {}): Shot => ({
+  map: garden,
+  from: [0, up, 1.7 + (against ? -far : far)],
+  to: [0, look, 1.7],
+  view: 38,
+  animals: [{ ...animal(kind, 0, 1.7, turn + (against ? Math.PI : 0), speed), doing }],
+});
+/** De foto valt midden in deze emote. */
+const emoting = (emote: Emote, before = 1): Spot['doing'] => (time) => (time > SETTLED - before ? { emotes: 1, emote } : { emotes: 0, emote: 0 });
+const allAround = (name: string, kind: AnimalKind): Record<string, Shot> => ({
+  [`${name}-voor`]: closeUp(kind, Math.PI - 0.45),
+  [`${name}-zij`]: closeUp(kind, Math.PI / 2 + 0.1),
+  [`${name}-achter`]: closeUp(kind, 0.35),
+  [`${name}-tegenlicht`]: closeUp(kind, 2.4, { against: true }),
+  [`${name}-kop`]: closeUp(kind, Math.PI - 0.9, { far: 0.42, up: 0.3, look: 0.21 }),
+});
+
 export const SHOTS: Record<string, Shot> = {
   'tuin-start': { map: garden, follow: { pitch: 0.16, side: 1 }, animals: [animal('pigeon', 0, 3.3, 0), ...crowd([[-1.2, 1.9, 0.6], [1.5, 1.7, -0.5], [-2.2, 0.9, 1.4], [0.7, 1.2, 2.6], [-0.6, 0.9, -2], [2.9, 1.6, 1]])] },
   'tuin-heg': { map: garden, from: [-2.6, 0.75, 0.6], to: [1.6, 0.55, 5], animals: crowd([[-0.4, 2.4, 2.4], [0.8, 3, -2], [1.6, 3.6, 1.2]]) },
@@ -210,6 +243,17 @@ export const SHOTS: Record<string, Shot> = {
     map: garden, from: [0, 0.6, 4.05], to: [0, 0.12, 2.3], view: 35, freeze: 1.4,
     animals: (['pigeon', 'chicken-black', 'rooster'] as const).map((kind, i) => ({ ...animal(kind, (i - 1) * 0.6, 2.3, 2.2 - i * 0.6), act: { dead: true } })),
   },
+  ...allAround('konijn-bruin', 'rabbit-brown'),
+  ...allAround('konijn-wit', 'rabbit-white'),
+  ...allAround('konijn-hollander', 'rabbit-dutch'),
+  ...allAround('konijn-hangoor', 'rabbit-lop'),
+  'konijn-huppelt': closeUp('rabbit-brown', Math.PI / 2 + 0.3, { speed: 1.2 }),
+  'konijn-springt': closeUp('rabbit-dutch', Math.PI / 2 + 0.4, { up: 0.45, look: 0.35, doing: () => ({ y: 0.25 }) }),
+  'konijn-graaft': { map: garden, from: [2.35, 0.32, 2.15], to: [2.9, 0.13, 1.6], view: 38, animals: [animal('rabbit-dutch', 2.9, 1.6, -2.1)] },
+  'konijn-oren': closeUp('rabbit-lop', Math.PI - 0.5, { doing: emoting(3) }),
+  'konijn-danst': closeUp('rabbit-white', Math.PI - 0.3, { doing: emoting(2, 1.3) }),
+  'konijn-valt': closeUp('rabbit-brown', Math.PI - 0.6, { up: 0.5, look: 0.08, doing: (time) => ({ dead: time > SETTLED - 1 }) }),
+  'konijn-sla': closeUp('rabbit-brown', Math.PI - 0.6, { doing: () => ({ carries: true }) }),
 };
 
 /**
@@ -263,13 +307,17 @@ let shown: Shot | null = null;
 let stage: THREE.Object3D | null = null;
 const PORTRAITS = 'portretten';
 let grid: HTMLElement | null = null;
+/** Zoveel seconden is deze plek al te zien. */
+let passed = 0;
 
 /** Eén beeld van deze plek. */
 function draw(shot: Shot, dt: number, time: number, acts = false): void {
-  const poses = shot.animals.map(({ kind, x, z, yaw, speed = 0, act = {} }, id): AnimalView => {
+  passed += dt;
+  const poses = shot.animals.map(({ kind, x, z, yaw, speed = 0, act = {}, doing }, id): AnimalView => {
     const y = groundHeight(x, z, shot.map.terrain(x, z) + 0.02, shot.map);
     const pose = { id, kind, x, z, yaw, speed, y, pecks: 0, attacks: 0, emotes: 0, head: act.head, carries: act.carries };
-    return acts ? { ...pose, y: y + (act.up ?? 0), pecks: act.pecks ?? 0, attacks: act.attacks ?? 0, dead: act.dead, ...(act.emote && { emote: act.emote, emotes: 1 }) } : pose;
+    const now = acts ? { ...pose, y: y + (act.up ?? 0), pecks: act.pecks ?? 0, attacks: act.attacks ?? 0, dead: act.dead, ...(act.emote && { emote: act.emote, emotes: 1 }) } : pose;
+    return { ...now, ...doing?.(passed) };
   });
   view.updateAnimals(poses, dt);
   const [first] = poses;
@@ -301,7 +349,7 @@ function showPortraits(): HTMLElement {
 
 const api = {
   view,
-  names: [...Object.keys(SHOTS).filter((name) => !/^(oppervlak|dichtbij|vogel)-/.test(name)), PORTRAITS],
+  names: [...Object.keys(SHOTS).filter((name) => !/^(oppervlak|dichtbij|vogel|konijn|egel|kikker|kindje|sla)-/.test(name)), PORTRAITS],
   /** Zet een plek klaar: alle dieren zijn geland en alles is geladen. */
   async show(name: string): Promise<void> {
     grid?.remove();
@@ -315,6 +363,8 @@ const api = {
     shown = null;
     view.setMap(shot.map);
     view.clearAnimals();
+    if (shot.calls !== undefined) view.showPetryk(shot.leaf ?? null, shot.calls);
+    passed = 0;
     stage?.removeFromParent();
     stage = shot.stage?.() ?? null;
     if (stage) {
