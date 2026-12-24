@@ -306,29 +306,6 @@ export const frogSkin = () =>
     ctx.fillRect(0, size - 4, 4, 4);
   });
 
-/** Licht verenpatroon; de kleur zelf komt uit het model. */
-export const feathers = () =>
-  pixelTexture(128, 71, (ctx, random, size) => {
-    ctx.fillStyle = '#dedede';
-    ctx.fillRect(0, 0, size, size);
-    // Van kop naar staart, zodat elke rij veren onder de vorige vandaan komt.
-    for (let row = 16; row >= -1; row--) {
-      const tones = Array.from({ length: 8 }, () => pick(random, ['#f0f0f0', '#e2e2e2', '#d6d6d6', '#e9e9e9']));
-      for (let column = 0; column <= 8; column++) {
-        const x = column * 16 + (row % 2 ? 8 : 0);
-        for (const [offset, color] of [[0, '#b9b9b9'], [-1.5, tones[column % 8]!]] as const) {
-          ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.ellipse(x, row * 8 + offset, 8, 10, 0, 0, Math.PI);
-          ctx.fill();
-        }
-      }
-    }
-    weather(ctx, random, size, [[8, 0.09], [32, 0.06], [size, 0.06]]);
-    // Dit hoekje gebruiken onderdelen zonder veren, zoals snavel en poten.
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, size - 4, 4, 4);
-  });
 export const seeds = () =>
   pixelTexture(32, 73, (ctx, random, size) => {
     for (let y = 0; y < size; y++) {

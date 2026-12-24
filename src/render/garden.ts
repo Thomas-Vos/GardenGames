@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { garden, layout } from '../maps/garden';
 import { SAND_HEIGHT, bowlBoard, cloth, gardenThings, signBoard, type GardenLook } from '../maps/gardenThings';
 import { MODES, type GameMode } from '../sim/modes';
+import { looseFeather, type LooseFeather } from './animals/looseFeather';
+import { plumageMaterial } from './animals/plumage';
 import { buildHedge } from './hedge';
 import { BowlGlow } from './bowlGlow';
 import { leafy } from './bushes';
@@ -12,7 +14,6 @@ import { areaOf, growsAround } from './lawnMap';
 import { lightLantern, stringLights } from './lamps';
 import { PALETTE } from './palette';
 import { buildPlant } from './plants';
-import { featherShape } from './puff';
 import * as tex from './textures';
 import { buildThing, markLoose, type Looks } from './things';
 import { TextBoard } from './textures';
@@ -236,11 +237,14 @@ export function buildGarden(): GardenView {
   // Wat veren die de kippen in het zand lieten liggen, plat genoeg om overheen te lopen.
   const { sandbox } = layout;
   const pit = group(sandbox.x, sandbox.z, sandbox.turn);
-  const plume = featherShape();
-  const plumes = ['#f0ede6', '#9a603c', '#3b3b42'].map((color) => new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide }));
-  [[-0.58, 0.3, 0.6], [-0.3, -0.38, 2.4], [0.18, 0.36, 4], [0.62, -0.14, 1.2], [0.4, -0.42, 5.2]].forEach(([x, z, angle], i) => {
-    add(plume, plumes[i % plumes.length]!, x!, SAND_HEIGHT + 0.003, z!, pit).rotation.y = angle!;
-  });
+  const plumes: readonly (readonly [x: number, z: number, angle: number, feather: LooseFeather])[] = [
+    [-0.58, 0.3, 0.6, { cell: 'secondary', base: '#beb9ae', length: 0.11 }],
+    [-0.3, -0.38, 2.4, { cell: 'pencilled', base: '#6b4732', accent: '#33221a', length: 0.075, width: 0.036 }],
+    [0.18, 0.36, 4, { cell: 'sickle', base: '#131518', sheen: -0.8, length: 0.15, width: 0.026 }],
+    [0.62, -0.14, 1.2, { cell: 'downy', base: '#c4beb0', length: 0.06, width: 0.036 }],
+    [0.4, -0.42, 5.2, { cell: 'laced', base: '#77513b', accent: '#8a6449', length: 0.07, width: 0.032 }],
+  ];
+  for (const [x, z, angle, feather] of plumes) add(looseFeather(feather), plumageMaterial(), x, SAND_HEIGHT + 0.004, z, pit).rotation.y = angle;
 
   // Het doek van de hangmat, met dezelfde ronding als de stukken waar je op staat.
   const { hammock } = layout;

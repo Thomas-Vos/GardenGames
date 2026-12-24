@@ -201,6 +201,7 @@ export const SHOTS: Record<string, Shot> = {
   ...bird('kip-zwart', 'chicken-black', 0.425),
   ...bird('haan', 'rooster', 0.425),
   'vogel-zandbad': { map: garden, from: [2.3, 0.62, 3.05], to: [2.85, 0.12, 1.65], view: 34, animals: [animal('chicken-brown', 2.6, 1.75, 2.2), animal('chicken-white', 3.1, 1.6, 0.6)] },
+  'vogel-veren': { map: garden, from: [2.8, 0.75, 2.35], to: [2.9, 0.02, 1.55], view: 50, animals: [] },
   'vogel-om': {
     map: garden, from: [0, 0.6, 4.05], to: [0, 0.12, 2.3], view: 35, freeze: 1.4,
     animals: (['pigeon', 'chicken-black', 'rooster'] as const).map((kind, i) => ({ ...animal(kind, (i - 1) * 0.6, 2.3, 2.2 - i * 0.6), act: { dead: true } })),

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { looseFeather } from './animals/looseFeather';
+import { plumageMaterial } from './animals/plumage';
 import { Smoke, type Speck } from './smoke';
 
 const DUST_COUNT = 46;
@@ -6,7 +8,7 @@ const FEATHER_COUNT = 34;
 const DUST_TIME = 1;
 const FEATHER_TIME = 2.6;
 /** Zo hoog blijft een veer boven de grond liggen. */
-const FEATHER_LIFT = 0.012;
+const FEATHER_LIFT = 0.004;
 
 interface Dust extends Speck {
   velocity: THREE.Vector3;
@@ -28,28 +30,11 @@ interface Bit {
 
 const between = (from: number, to: number) => from + Math.random() * (to - from);
 
-/** Een smalle veer met een knik in het midden, plat op de grond. */
-export function featherShape(): THREE.BufferGeometry {
-  const points = [
-    [0, 0, -0.05], [0.013, 0.004, -0.012], [0.01, 0.003, 0.03], [0, 0, 0.055],
-    [-0.01, 0.003, 0.03], [-0.013, 0.004, -0.012],
-  ].map(([x, y, z]) => new THREE.Vector3(x, y, z));
-  const geometry = new THREE.BufferGeometry().setFromPoints(points);
-  geometry.setIndex([0, 3, 1, 1, 3, 2, 0, 5, 3, 5, 4, 3]);
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-function createParts() {
-  return {
-    feather: featherShape(),
-    featherSkin: new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }),
-  };
-}
-let parts: ReturnType<typeof createParts> | null = null;
+/** Wit, want elke veer krijgt zijn eigen kleur. */
+let plume: THREE.BufferGeometry | null = null;
 
 const DUST_COLORS = ['#cdbd9c', '#b9a883', '#ddd0b4'].map((color) => new THREE.Color(color));
-const FEATHER_COLORS = ['#f0ede6', '#aeb6c0', '#8b95a2', '#d8cdb8'].map((color) => new THREE.Color(color));
+const FEATHER_COLORS = ['#c9c4b8', '#7d8898', '#5b6473', '#8f6f50'].map((color) => new THREE.Color(color));
 
 /** Een wolk van stof en veren waarin een dier in een ander dier verandert. */
 export class Puff {
@@ -64,9 +49,8 @@ export class Puff {
   /** `ground` geeft de hoogte van waar een veer op neerkomt. */
   constructor(x: number, y: number, z: number, private readonly ground: (x: number, z: number) => number) {
     this.root.position.set(x, y, z);
-    const p = (parts ??= createParts());
-    this.feathers = new THREE.InstancedMesh(p.feather, p.featherSkin, FEATHER_COUNT);
-    this.feathers.castShadow = true;
+    this.feathers = new THREE.InstancedMesh((plume ??= looseFeather({ cell: 'plain', base: '#ffffff', length: 0.085, width: 0.034 })), plumageMaterial(), FEATHER_COUNT);
+    this.feathers.castShadow = this.feathers.receiveShadow = true;
 
     const floor = ground(x, z);
     for (let i = 0; i < DUST_COUNT; i++) {
