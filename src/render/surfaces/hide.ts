@@ -36,4 +36,27 @@ export const hide = {
         p.rough = 0.55;
       }`,
   },
+  /** Spijkerstof: blauwe draden met schuin daartussen de witte. v loopt omhoog. */
+  spijkerstof: {
+    metres: [0.12, 0.12],
+    relief: 0.0006,
+    scale: 0.5,
+    fuzz: 0.25,
+    glsl: /* glsl */`
+      void paint(vec2 uv, inout Paint p) {
+        vec2 threads = vec2(132.0, 108.0);
+        vec2 q = uv * threads;
+        vec2 i = mod(floor(q), threads), f = fract(q) - 0.5;
+        // Om de drie draden komt er een witte boven, elke rij één draad verder. Dat geeft de schuine lijntjes.
+        float white = step(mod(i.x + i.y, 3.0), 0.5);
+        float blue = noise(vec2(q.x, uv.y * 9.0), vec2(threads.x, 9.0)), pale = noise(vec2(uv.x * 9.0, q.y), vec2(9.0, threads.y));
+        float faded = fbm(uv * 5.0, 5.0, 4);
+        vec3 dyed = mix(hex(0x2b3b52), hex(0x546b86), clamp(blue * 0.9 + (faded - 0.5) * 0.7, 0.0, 1.0));
+        p.color = mix(dyed, mix(hex(0x7d93ad), hex(0xb9c4cf), pale), white * 0.72);
+        float round1 = 1.0 - 2.0 * abs(mix(f.x, f.y, white));
+        p.color *= 0.82 + 0.26 * round1;
+        p.height = 0.25 + 0.5 * round1 * mix(1.0, 0.7, white) + 0.25 * mix(blue, pale, white);
+        p.rough = 0.9;
+      }`,
+  },
 } satisfies Record<string, Recipe>;

@@ -82,24 +82,54 @@ export interface Coat {
   gloss?: number;
   /** Hoe ver haren in lokken bij elkaar staan, van 0 tot 1. */
   clumps?: number;
+  /** Hoe ver licht onder blote huid door kruipt, van 0 tot 1. Dan wordt de rand van een schaduw warm rood. */
+  soft?: number;
 }
 
 /** Licht van de zon dat door iets duns heen komt, ook als het zichzelf in de schaduw zet. `thick` is ruim de dikte. */
 export const SUN_THROUGH = /* glsl */`
 #if NUM_DIR_LIGHTS > 0
-  vec3 sunThrough( vec3 normal, vec3 viewDir ) {
-    vec3 toSun = directionalLights[ 0 ].direction;
-    float shade = 1.0;
+  /** Of iets anders in de zon staat. Het dunne ding zelf telt niet. */
+  float sunShade() {
     #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
       DirectionalLightShadow lit = directionalLightShadows[ 0 ];
-      shade = getShadow( directionalShadowMap[ 0 ], lit.shadowMapSize, lit.shadowIntensity, lit.shadowBias - 0.0011, lit.shadowRadius, vDirectionalShadowCoord[ 0 ] );
+      return getShadow( directionalShadowMap[ 0 ], lit.shadowMapSize, lit.shadowIntensity, lit.shadowBias - 0.0011, lit.shadowRadius, vDirectionalShadowCoord[ 0 ] );
+    #else
+      return 1.0;
     #endif
+  }
+  vec3 sunThrough( vec3 normal, vec3 viewDir ) {
+    vec3 toSun = directionalLights[ 0 ].direction;
+    float shade = sunShade();
     float behind = 0.45 + 0.55 * pow( saturate( dot( viewDir, - toSun ) ), 2.0 );
     return directionalLights[ 0 ].color * shade * saturate( - dot( normal, toSun ) ) * behind * RECIPROCAL_PI;
   }
 #else
   vec3 sunThrough( vec3 normal, vec3 viewDir ) { return vec3( 0.0 ); }
 #endif`;
+
+/** Licht dat de huid in gaat en er een stukje verderop weer uit komt: rood reikt het verst voorbij de rand van de schaduw. */
+const SUN_UNDER = /* glsl */`
+#if NUM_DIR_LIGHTS > 0
+  vec3 sunUnder( vec3 normal ) {
+    float facing = dot( normal, directionalLights[ 0 ].direction );
+    vec3 wrapped = max( vec3( 0.0 ), ( facing + vec3( 0.32, 0.14, 0.09 ) ) / ( 1.0 + vec3( 0.32, 0.14, 0.09 ) ) );
+    return directionalLights[ 0 ].color * max( vec3( 0.0 ), wrapped - saturate( facing ) ) * sunShade() * RECIPROCAL_PI;
+  }
+#else
+  vec3 sunUnder( vec3 normal ) { return vec3( 0.0 ); }
+#endif`;
+
+/** Twee glansstrepen dwars op het haar: een witte op de buitenkant en een warme die door het haar heen ging. */
+export const HAIR_SHINE = /* glsl */`
+float hairLobe( vec3 along, vec3 toSun, vec3 viewDir ) {
+  float sun = dot( along, toSun ), eye = dot( along, viewDir );
+  return max( 0.0, sqrt( max( 0.0, 1.0 - sun * sun ) ) * sqrt( max( 0.0, 1.0 - eye * eye ) ) - sun * eye );
+}
+vec3 hairShine( vec3 strand, vec3 normal, vec3 toSun, vec3 viewDir, vec3 color ) {
+  return vec3( 0.05 ) * pow( hairLobe( normalize( strand + normal * 0.12 ), toSun, viewDir ), 48.0 )
+    + color * 0.16 * pow( hairLobe( normalize( strand - normal * 0.2 ), toSun, viewDir ), 12.0 );
+}`;
 
 const PELT_VERTEX = /* glsl */`
   attribute vec2 extra;
@@ -109,12 +139,12 @@ const PELT_VERTEX = /* glsl */`
   varying vec3 vRoot;`;
 
 /** De huid onder de vacht en de kale plekken: neus, oogleden, het binnenste van een oor. */
-export function skinMaterial({ second = '#ffffff', deep = '#8a7f78' }: Coat, veins: THREE.Texture | null = null): THREE.MeshStandardMaterial {
+export function skinMaterial({ second = '#ffffff', deep = '#8a7f78', soft = 0 }: Coat, veins: THREE.Texture | null = null): THREE.MeshStandardMaterial {
   return finish(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }), {
     patches: 0,
     key: `huid ${veins !== null}`,
     extend: (shader) => {
-      Object.assign(shader.uniforms, { second: { value: new THREE.Color(second) }, deep: { value: new THREE.Color(deep) }, veins: { value: veins } });
+      Object.assign(shader.uniforms, { second: { value: new THREE.Color(second) }, deep: { value: new THREE.Color(deep) }, veins: { value: veins }, soft: { value: soft } });
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>${PELT_VERTEX}
           varying vec2 vSheet;`)
@@ -124,6 +154,7 @@ export function skinMaterial({ second = '#ffffff', deep = '#8a7f78' }: Coat, vei
         .replace('#include <common>', `#include <common>
           uniform vec3 second;
           uniform vec3 deep;
+          uniform float soft;
           ${veins ? 'uniform sampler2D veins;' : ''}
           varying vec2 vExtra;
           varying float vLong;
@@ -143,15 +174,16 @@ export function skinMaterial({ second = '#ffffff', deep = '#8a7f78' }: Coat, vei
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           // Fijne poriën en plooitjes, zodat blote huid niet van plastic lijkt.
           vec3 pores = vec3( placeNoise( vRoot * 1700.0 ), placeNoise( vRoot * 1700.0 + 31.0 ), placeNoise( vRoot * 1700.0 + 57.0 ) ) - 0.5;
-          normal = normalize( normal + pores * 0.22 );`)
-        .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${SUN_THROUGH}`)
+          normal = normalize( normal + pores * ( 0.22 - 0.24 * soft ) );`)
+        .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${SUN_THROUGH}${SUN_UNDER}`)
         .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-          if ( vExtra.y > 0.01 ) reflectedLight.directDiffuse += sunThrough( geometryNormal, geometryViewDir ) * inside * vec3( 1.25, 0.5, 0.34 ) * vExtra.y * 1.5;`)
+          if ( vExtra.y > 0.01 ) reflectedLight.directDiffuse += sunThrough( geometryNormal, geometryViewDir ) * inside * vec3( 1.25, 0.5, 0.34 ) * vExtra.y * 1.5;
+          if ( soft > 0.0 ) reflectedLight.directDiffuse += sunUnder( geometryNormal ) * diffuseColor.rgb * soft;`)
         .replace('#include <aomap_fragment>', `#include <aomap_fragment>
           float open = mix( 1.0, mix( 0.72, 0.35, smoothstep( 0.002, 0.007, vLong ) ), covered );
           reflectedLight.indirectDiffuse *= open;
           reflectedLight.indirectSpecular *= open * 0.6;
-          reflectedLight.directSpecular *= open;`);
+          reflectedLight.directSpecular *= open * open;`);
     },
   });
 }
@@ -214,7 +246,8 @@ export function furMaterial(shells: number, { second = '#ffffff', spacing = 0.00
           varying vec3 vRoot;
           varying float vUp;
           varying vec3 vStrand;
-          varying vec3 vSlip;`)
+          varying vec3 vSlip;
+          ${HAIR_SHINE}`)
         .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${SUN_THROUGH}`)
         .replace('#include <color_fragment>', `
           if ( vLong < 0.0003 ) discard;
@@ -256,12 +289,8 @@ export function furMaterial(shells: number, { second = '#ffffff', spacing = 0.00
           #if NUM_DIR_LIGHTS > 0
           {
             vec3 toSun = directionalLights[ 0 ].direction;
-            // Twee glansstrepen dwars op het haar: een witte op de buitenkant en een warme die door het haar heen ging.
-            vec3 one = normalize( strand + normal * 0.12 ), two = normalize( strand - normal * 0.2 );
-            float a = sqrt( max( 0.0, 1.0 - pow2( dot( one, toSun ) ) ) ) * sqrt( max( 0.0, 1.0 - pow2( dot( one, geometryViewDir ) ) ) ) - dot( one, toSun ) * dot( one, geometryViewDir );
-            float b = sqrt( max( 0.0, 1.0 - pow2( dot( two, toSun ) ) ) ) * sqrt( max( 0.0, 1.0 - pow2( dot( two, geometryViewDir ) ) ) ) - dot( two, toSun ) * dot( two, geometryViewDir );
+            vec3 shine = hairShine( strand, normal, toSun, geometryViewDir, diffuseColor.rgb );
             float facing = saturate( dot( normalize( vNormal ), toSun ) * 0.8 + 0.2 );
-            vec3 shine = vec3( 0.05 ) * pow( max( a, 0.0 ), 48.0 ) + diffuseColor.rgb * 0.16 * pow( max( b, 0.0 ), 12.0 );
             // Tegen de zon in lichten de punten op.
             float rim = pow( 1.0 - saturate( abs( dot( normalize( vNormal ), geometryViewDir ) ) ), 2.0 ) * pow( saturate( - dot( geometryViewDir, toSun ) * 0.7 + 0.3 ), 2.0 );
             reflectedLight.directSpecular = directLight.color * vUp * ( shine * facing * gloss + plainHair * rim * 0.32 );

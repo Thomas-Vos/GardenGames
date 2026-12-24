@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { loft, lumpy, merge, painted } from './shapes';
+import { mix } from './animals/clay';
+import { skeletonOf } from './animals/pelt';
+import { BLINK, EYE, HINGE, SHUT, childSkin } from './childHead';
+import { ELBOW, SHOULDER, WRIST, bodyClothes, sleeveClothes, type Garment } from './childClothes';
 import { ABOVE_SHADOW, groundShadow, groundShadowMaterial } from './groundShadow';
 
-const SKIN = '#d9a98a';
-const HAIR = '#5a3f2b';
-const SHIRT = '#e4e0d6';
-const SHORTS = '#2f6f9f';
-const DARK = '#2a2220';
-const SHOULDER = { x: 0.135, y: 0.6 };
-/** Hoe ver de arm omhoog gaat bij het zwaaien, in radialen vanaf recht naar beneden. */
-const WAVE = 2.75;
+/** Hoe ver de bovenarm omhoog gaat bij het zwaaien, in radialen vanaf recht naar beneden. */
+const WAVE = 2.45;
+const NECK = { y: 0.782, z: 0 };
+/** Een kindje heeft een groot hoofd voor zijn lijf. */
+const HEAD = 1.2;
 
 export interface ChildView {
   root: THREE.Group;
@@ -17,81 +17,65 @@ export interface ChildView {
   update(dt: number, calling: boolean): void;
 }
 
-function trunk(): THREE.BufferGeometry {
-  // Een ruim T-shirt over een korte broek, met blote benen en voeten.
-  const parts = [
-    loft([
-      { y: 0.27, z: 0, w: 0.11, h: 0.09, color: SHORTS },
-      { y: 0.31, z: 0, w: 0.143, h: 0.113, color: SHORTS },
-      { y: 0.38, z: 0, w: 0.143, h: 0.113, color: SHORTS },
-    ], 10, 1, 1),
-    loft([
-      { y: 0.35, z: 0, w: 0.158, h: 0.126, color: SHIRT },
-      { y: 0.45, z: 0, w: 0.148, h: 0.118, color: SHIRT },
-      { y: 0.56, z: 0, w: 0.142, h: 0.108, color: SHIRT },
-      { y: 0.625, z: 0, w: 0.095, h: 0.078, color: SHIRT },
-    ], 10, 1, 1),
-    painted(new THREE.TorusGeometry(0.056, 0.011, 4, 10).rotateX(Math.PI / 2).translate(0, 0.632, 0), '#cfcabd'),
-  ];
-  for (const side of [-1, 1]) {
-    parts.push(
-      painted(new THREE.CylinderGeometry(0.066, 0.074, 0.13, 7).translate(side * 0.072, 0.25, 0), SHORTS),
-      painted(new THREE.CylinderGeometry(0.046, 0.034, 0.2, 7).translate(side * 0.072, 0.12, 0), SKIN),
-      painted(new THREE.IcosahedronGeometry(0.045, 1).scale(1, 0.65, 1.7).translate(side * 0.074, 0.03, -0.03), SKIN),
-    );
-  }
-  return merge(...parts);
+interface Arm {
+  shoulder: THREE.Group;
+  elbow: THREE.Group;
+  wrist: THREE.Group;
 }
 
-/** Het hoofd draait om de nek, dus nul is de onderkant van de kin. */
-function face(): THREE.BufferGeometry {
-  const parts = [
-    painted(new THREE.CylinderGeometry(0.045, 0.05, 0.06, 7), SKIN),
-    painted(new THREE.IcosahedronGeometry(0.15, 2).scale(1, 0.98, 0.95).translate(0, 0.155, 0), SKIN),
-    // Kort haar over de kruin en het achterhoofd; het voorhoofd blijft vrij.
-    painted(lumpy(0.152, 2, 0.04).scale(1, 0.92, 1).translate(0, 0.192, 0.026), HAIR),
-    painted(new THREE.OctahedronGeometry(0.018, 1).translate(0, 0.145, -0.148), '#cf9576'),
-  ];
-  for (const side of [-1, 1]) {
-    parts.push(
-      painted(new THREE.IcosahedronGeometry(0.019, 1).scale(0.8, 1.15, 0.6).translate(side * 0.054, 0.17, -0.133), DARK),
-      painted(new THREE.OctahedronGeometry(0.0055, 0).translate(side * 0.05, 0.178, -0.146), '#ffffff'),
-      painted(new THREE.IcosahedronGeometry(0.024, 1).scale(1, 0.7, 0.4).translate(side * 0.088, 0.122, -0.112), '#d68a76'),
-      painted(new THREE.IcosahedronGeometry(0.028, 1).scale(0.5, 1, 0.8).translate(side * 0.15, 0.15, 0), SKIN),
-    );
-  }
-  return merge(...parts);
+/** Hangt een vorm ergens aan. Met een skelet buigt hij mee. */
+function hang(parent: THREE.Object3D, { shape, material }: Garment, skeleton?: THREE.Skeleton): THREE.Mesh {
+  const mesh = skeleton ? new THREE.SkinnedMesh(shape, material) : new THREE.Mesh(shape, material);
+  if (mesh instanceof THREE.SkinnedMesh) mesh.bind(skeleton!, new THREE.Matrix4());
+  mesh.name = 'kindje';
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.renderOrder = ABOVE_SHADOW;
+  parent.add(mesh);
+  return mesh;
 }
 
-const arm = () => merge(
-  painted(new THREE.CylinderGeometry(0.046, 0.058, 0.1, 7).translate(0, -0.04, 0), SHIRT),
-  painted(new THREE.CylinderGeometry(0.034, 0.028, 0.12, 7).translate(0, -0.135, 0), SKIN),
-  painted(new THREE.IcosahedronGeometry(0.035, 1).translate(0, -0.205, 0), SKIN),
-);
+function joint(parent: THREE.Object3D, x: number, y: number, z: number): THREE.Group {
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+  parent.add(group);
+  return group;
+}
 
-/** Het kindje dat om het slablaadje roept. Kijkt net als de dieren naar -z. */
+/** Het kindje dat om het slablaadje roept, in een trui, een tuinbroek en laarsjes. Kijkt net als de dieren naar -z. */
 export function createChild(): ChildView {
   const root = new THREE.Group();
   root.name = 'kindje';
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true });
-  const joint = (parent: THREE.Object3D, geometry: THREE.BufferGeometry, x: number, y: number, z: number) => {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.name = 'kindje';
-    mesh.position.set(x, y, z);
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.renderOrder = ABOVE_SHADOW;
-    parent.add(mesh);
-    return mesh;
-  };
   const shadow = groundShadow(new THREE.PlaneGeometry(0.75, 0.75).rotateX(-Math.PI / 2), groundShadowMaterial(0.5));
   shadow.position.y = 0.012;
   const body = new THREE.Group();
   root.add(shadow, body);
-  joint(body, trunk(), 0, 0, 0);
-  const head = joint(body, face(), 0, 0.665, 0);
-  const mouth = joint(head, painted(new THREE.IcosahedronGeometry(0.03, 1).scale(1, 1, 0.4), '#8c3a34'), 0, 0.09, -0.133);
-  const left = joint(body, arm(), -SHOULDER.x, SHOULDER.y, 0);
-  const right = joint(body, arm(), SHOULDER.x, SHOULDER.y, 0);
+  for (const garment of bodyClothes()) hang(body, garment);
+
+  const { skin, head: face, hand: handShape, eyes, hair } = childSkin();
+  const head = new THREE.Group();
+  const jaw = joint(head, ...HINGE);
+  const lids = joint(head, 0, EYE.at[1], EYE.at[2]);
+  hang(head, { shape: face, material: skin }, skeletonOf(head, [head, jaw, lids], []));
+  hang(head, eyes);
+  // Lokken die op elkaar schaduw geven, worden vlekkerig. Het hoofd eronder geeft al schaduw.
+  hang(head, hair).castShadow = false;
+  head.position.set(0, NECK.y, NECK.z);
+  head.scale.setScalar(HEAD);
+  body.add(head);
+
+  const sleeve = sleeveClothes();
+  const [left, right] = [-1, 1].map((side) => {
+    const shoulder = new THREE.Group();
+    const elbow = joint(shoulder, ...ELBOW);
+    const wrist = joint(elbow, WRIST[0] - ELBOW[0], WRIST[1] - ELBOW[1], WRIST[2] - ELBOW[2]);
+    hang(shoulder, sleeve, skeletonOf(shoulder, [shoulder, elbow], []));
+    hang(wrist, { shape: handShape, material: skin });
+    // De linkerarm is het spiegelbeeld van de rechter.
+    const mirror = joint(body, SHOULDER.x * side, SHOULDER.y, 0.004);
+    mirror.scale.x = side;
+    mirror.add(shoulder);
+    return { shoulder, elbow, wrist };
+  }) as [Arm, Arm];
 
   let time = 0;
   let excited = 0;
@@ -101,12 +85,20 @@ export function createChild(): ChildView {
       time += dt;
       excited += (Number(calling) - excited) * Math.min(1, dt * 8);
       body.position.y = Math.abs(Math.sin(time * 7)) * 0.045 * excited;
-      right.rotation.z = 0.2 + (WAVE - 0.2 + Math.sin(time * 11) * 0.22) * excited;
-      left.rotation.z = -0.2 - Math.sin(time * 1.6) * 0.03;
+      right.shoulder.rotation.z = mix(0.17, WAVE + Math.sin(time * 11) * 0.06, excited);
+      right.elbow.rotation.z = (0.3 + Math.sin(time * 11 + 0.4) * 0.38) * excited;
+      // Bij het zwaaien draait de handpalm naar voren.
+      right.wrist.rotation.y = mix(0.35, Math.PI / 2, excited);
+      left.shoulder.rotation.z = 0.17 + Math.sin(time * 1.6) * 0.03;
+      left.wrist.rotation.y = 0.35;
       head.rotation.z = Math.sin(time * 1.3) * 0.05 + Math.sin(time * 7) * 0.06 * excited;
       head.rotation.y = Math.sin(time * 0.7) * 0.25 * (1 - excited);
-      // Dicht is een smalle glimlach, open is roepen.
-      mouth.scale.y = 0.25 + (0.45 + 0.4 * Math.abs(Math.sin(time * 9))) * excited;
+      // Dicht is een glimlach, open is roepen.
+      const open = (0.45 + 0.55 * Math.abs(Math.sin(time * 9))) * excited;
+      jaw.rotation.x = SHUT * (1 - open);
+      // Om de paar seconden even knipperen.
+      const since = (time * 0.29 + Math.sin(time * 0.11) * 0.3) % 1;
+      lids.rotation.x = -BLINK * Math.max(0, 1 - Math.abs(since - 0.03) / 0.025);
     },
   };
 }

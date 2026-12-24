@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { falcon } from '../maps/falcon';
 import { garden, layout } from '../maps/garden';
 import { hideHouse } from '../maps/hideHouse';
-import { orchard } from '../maps/orchard';
+import { orchard, petrykOrchard } from '../maps/orchard';
 import type { GameMap } from '../maps/types';
 import { yard } from '../maps/yard';
 import { bakeAll } from '../render/baker';
@@ -168,6 +168,12 @@ const allAround = (name: string, kind: AnimalKind, head = 0.21): Record<string, 
   [`${name}-kop`]: closeUp(kind, Math.PI - 0.9, { far: 0.42, up: head + 0.09, look: head }),
 });
 
+/** Het kindje in de boomgaard. `turn` 0 is recht van voren. */
+const child = (turn: number, far: number, up: number, look: number, view = 38, calls = false): Shot => {
+  const { x, z } = petrykOrchard.petryk!.child;
+  return { map: petrykOrchard, from: [x + Math.sin(turn) * far, up, z - Math.cos(turn) * far], to: [x, look, z], view, animals: [], calls };
+};
+
 export const SHOTS: Record<string, Shot> = {
   'tuin-start': { map: garden, follow: { pitch: 0.16, side: 1 }, animals: [animal('pigeon', 0, 3.3, 0), ...crowd([[-1.2, 1.9, 0.6], [1.5, 1.7, -0.5], [-2.2, 0.9, 1.4], [0.7, 1.2, 2.6], [-0.6, 0.9, -2], [2.9, 1.6, 1]])] },
   'tuin-heg': { map: garden, from: [-2.6, 0.75, 0.6], to: [1.6, 0.55, 5], animals: crowd([[-0.4, 2.4, 2.4], [0.8, 3, -2], [1.6, 3.6, 1.2]]) },
@@ -255,6 +261,16 @@ export const SHOTS: Record<string, Shot> = {
   'kikker-springt': closeUp('frog', Math.PI / 2 + 0.5, { up: 0.45, look: 0.35, far: 0.9, doing: () => ({ y: 0.25 }) }),
   'kikker-huppelt': closeUp('frog', Math.PI / 2 + 0.4, { speed: 1.2, far: 0.9 }),
   'kikker-tong': closeUp('frog', Math.PI - 0.7, { doing: emoting(3) }),
+  'kindje-voor': child(0.4, 1.75, 0.75, 0.56),
+  'kindje-zij': child(1.5, 1.75, 0.75, 0.56),
+  'kindje-achter': child(2.7, 1.6, 0.9, 0.56),
+  'kindje-roept': child(-0.35, 1.9, 0.5, 0.6, 42, true),
+  'kindje-gezicht': child(0.35, 0.75, 0.86, 0.9, 30),
+  'kindje-gezicht-roept': child(-0.5, 0.75, 0.8, 0.9, 32, true),
+  'kindje-romp': child(0.5, 0.75, 0.62, 0.56, 38),
+  'kindje-laarzen': child(0.7, 0.75, 0.35, 0.16, 36),
+  /** Zoals een dier het ziet. */
+  'kindje-dier': child(0.25, 1.1, 0.24, 0.6, 60, true),
   'konijn-huppelt': closeUp('rabbit-brown', Math.PI / 2 + 0.3, { speed: 1.2 }),
   'konijn-springt': closeUp('rabbit-dutch', Math.PI / 2 + 0.4, { up: 0.45, look: 0.35, doing: () => ({ y: 0.25 }) }),
   'konijn-graaft': { map: garden, from: [2.35, 0.32, 2.15], to: [2.9, 0.13, 1.6], view: 38, animals: [animal('rabbit-dutch', 2.9, 1.6, -2.1)] },

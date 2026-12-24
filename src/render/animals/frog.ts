@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { quality } from '../quality';
 import { finish } from '../surface';
 import { AnimalModel, hopPhase, type Motion } from './animal';
-import { Clay, apart, mix, smooth, type Cast, type Point } from './clay';
+import { Clay, apart, mix, smooth, toLine, type Cast, type Point } from './clay';
 import { eyeMaterial, eyeShape } from './eyes';
 import { SUN_THROUGH, hairs } from './fur';
 import { Pelt, dress, skeletonOf, type Look, type Spot } from './pelt';
@@ -35,20 +35,6 @@ const EAR: Point = [0.077, 0.099, -0.036];
 const MOUTH: readonly Point[] = [[0, 0.0815, -0.1475], [0.034, 0.081, -0.136], [0.061, 0.0785, -0.103], [0.075, 0.075, -0.06], [0.076, 0.069, -0.04]];
 /** Op elke flank een plooi, van achter het oog tot de heup. */
 const FOLD: readonly Point[] = [[0.06, 0.122, -0.034], [0.056, 0.117, 0.002], [0.046, 0.105, 0.045], [0.03, 0.085, 0.09]];
-
-/** Hoe ver een plek van een lijn door deze punten af ligt, en hoeveel hoger dan de lijn. */
-function toLine(x: number, y: number, z: number, line: readonly Point[]): { far: number; above: number } {
-  let near = { far: Infinity, above: 0 };
-  for (let i = 1; i < line.length; i++) {
-    const [a, b] = [line[i - 1]!, line[i]!];
-    const [dx, dy, dz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz)));
-    const above = y - a[1] - dy * t;
-    const far = Math.hypot(x - a[0] - dx * t, above, z - a[2] - dz * t);
-    if (far < near.far) near = { far, above };
-  }
-  return near;
-}
 
 /** Een teen of vinger met kootjes en een bol topje. */
 function digit(clay: Clay, on: number, twin: number, [x, y, z]: Point, tip: Point, thick: number): void {

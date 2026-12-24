@@ -13,6 +13,20 @@ export const smooth = (from: number, to: number, x: number) => {
 };
 export const apart = (x: number, y: number, z: number, [a, b, c]: Point) => Math.hypot(x - a, y - b, z - c);
 
+/** Hoe ver een plek van een lijn door deze punten af ligt, en hoeveel hoger dan de lijn. */
+export function toLine(x: number, y: number, z: number, line: readonly Point[]): { far: number; above: number } {
+  let near = { far: Infinity, above: 0 };
+  for (let i = 1; i < line.length; i++) {
+    const [a, b] = [line[i - 1]!, line[i]!];
+    const [dx, dy, dz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz)));
+    const above = y - a[1] - dy * t;
+    const far = Math.hypot(x - a[0] - dx * t, above, z - a[2] - dz * t);
+    if (far < near.far) near = { far, above };
+  }
+  return near;
+}
+
 export interface ClayOptions {
   /** Over zoveel meter loopt dit stuk over in wat er al is. */
   blend?: number;
@@ -183,6 +197,18 @@ export class Clay {
     const [nx, ny, nz] = [a - b - c + d, -a - b + c + d, -a + b - c + d];
     const length = Math.hypot(nx, ny, nz) || 1;
     return [nx / length, ny / length, nz / length];
+  }
+
+  /** Waar je op de huid komt als je van buiten recht naar binnen gaat. */
+  land(from: Point, toward: Point): Point {
+    const [dx, dy, dz] = toward.map((c) => c / Math.hypot(...toward)) as [number, number, number];
+    let [x, y, z] = from;
+    for (let i = 0; i < 24; i++) {
+      const d = this.distance(x, y, z);
+      if (d < 1e-4) break;
+      [x, y, z] = [x + dx * d, y + dy * d, z + dz * d];
+    }
+    return [x, y, z];
   }
 
   /** Hoeveel elk gewricht aan dit punt trekt: de vier sterkste, samen 1. `soft` is over hoeveel meter dat verloopt. */
