@@ -1,0 +1,278 @@
+import * as THREE from 'three';
+import { seededRandom } from '../textures';
+import { finish } from '../surface';
+
+/** Zijde van het blok met haren, in beeldpunten, en hoeveel haren daar in elke richting in passen. */
+const SIZE = 64;
+const HAIRS = 16;
+
+let block: THREE.Data3DTexture | null = null;
+
+/** Vloeiende ruis die aan alle kanten op zichzelf aansluit. */
+function drift(random: () => number, cells: number): (x: number, y: number, z: number) => number {
+  const grid = Array.from({ length: cells ** 3 }, random);
+  const at = (x: number, y: number, z: number) => grid[(x % cells) + cells * ((y % cells) + cells * (z % cells))]!;
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+  return (x, y, z) => {
+    const [i, j, k] = [Math.floor(x), Math.floor(y), Math.floor(z)];
+    const [u, v, w] = [ease(x - i), ease(y - j), ease(z - k)];
+    const plane = (l: number) => mix(mix(at(i, j, l), at(i + 1, j, l), u), mix(at(i, j + 1, l), at(i + 1, j + 1, l), u), v);
+    return mix(plane(k), plane(k + 1), w);
+  };
+}
+
+/**
+ * Een blok vol haren. Elk haar is een bolletje, en waar de huid door het blok snijdt zie je een stip. Zo heeft een
+ * vacht geen uitgevouwen huid nodig, en dus ook geen naden of uitgerekte haren.
+ * Rood: hoe lang het haar hier is; op elke lengte is precies dat deel van de haren er nog. Groen: een willekeurig getal
+ * per haar. Blauw en alfa: vloeiende ruis, om haren in lokken bij elkaar te zetten.
+ */
+function hairs(): THREE.Data3DTexture {
+  if (block) return block;
+  const random = seededRandom(97);
+  const length = new Float32Array(SIZE ** 3);
+  const data = new Uint8Array(SIZE ** 3 * 4);
+  const step = SIZE / HAIRS;
+  const reach = step * 0.82;
+  const at = (x: number, y: number, z: number) => (x & (SIZE - 1)) + SIZE * ((y & (SIZE - 1)) + SIZE * (z & (SIZE - 1)));
+  for (let i = 0; i < HAIRS ** 3; i++) {
+    const [cx, cy, cz] = [i % HAIRS, Math.floor(i / HAIRS) % HAIRS, Math.floor(i / HAIRS ** 2)].map((c) => (c + random()) * step) as [number, number, number];
+    const [tall, tone] = [0.45 + random() * 0.55, Math.floor(random() * 256)];
+    for (let z = Math.ceil(cz - reach); z <= cz + reach; z++) for (let y = Math.ceil(cy - reach); y <= cy + reach; y++) for (let x = Math.ceil(cx - reach); x <= cx + reach; x++) {
+      const near = 1 - Math.hypot(x - cx, y - cy, z - cz) / reach;
+      if (near <= 0) continue;
+      const here = at(x, y, z);
+      const value = tall * near;
+      if (value <= length[here]!) continue;
+      length[here] = value;
+      data[here * 4 + 1] = tone;
+    }
+  }
+  // Eerlijk verdelen: van alle plekken is er even veel kort, half en lang haar.
+  const counts = new Uint32Array(1025);
+  for (const value of length) counts[Math.floor(value * 1024)]!++;
+  for (let i = 1; i < counts.length; i++) counts[i]! += counts[i - 1]!;
+  const [one, two] = [drift(random, 5), drift(random, 5)];
+  for (let i = 0; i < length.length; i++) {
+    const [x, y, z] = [i % SIZE, Math.floor(i / SIZE) % SIZE, Math.floor(i / SIZE ** 2)].map((c) => (c / SIZE) * 5) as [number, number, number];
+    data[i * 4] = (counts[Math.floor(length[i]! * 1024)]! / length.length) * 255;
+    data[i * 4 + 2] = one(x, y, z) * 255;
+    data[i * 4 + 3] = two(x, y, z) * 255;
+  }
+  block = new THREE.Data3DTexture(data, SIZE, SIZE, SIZE);
+  block.wrapS = block.wrapT = block.wrapR = THREE.RepeatWrapping;
+  block.magFilter = THREE.LinearFilter;
+  block.minFilter = THREE.LinearMipmapLinearFilter;
+  block.generateMipmaps = true;
+  block.needsUpdate = true;
+  return block;
+}
+
+export interface Coat {
+  /** De tweede kleur, voor plekken met een scherpe grens. Zie `Look.mark`. */
+  second?: THREE.ColorRepresentation;
+  /** Zoveel meter is het van haar tot haar. */
+  spacing?: number;
+  /** Kleur van de ondervacht, vermenigvuldigd met de kleur van het haar. */
+  deep?: THREE.ColorRepresentation;
+  /** Wildkleur: een donkere band onder de lichte punt van elk haar, van 0 tot 1. */
+  ticking?: number;
+  /** Hoe sterk het haar glanst. */
+  gloss?: number;
+  /** Hoe ver haren in lokken bij elkaar staan, van 0 tot 1. */
+  clumps?: number;
+}
+
+/** Licht van de zon dat door iets duns heen komt, ook als het zichzelf in de schaduw zet. `thick` is ruim de dikte. */
+export const SUN_THROUGH = /* glsl */`
+#if NUM_DIR_LIGHTS > 0
+  vec3 sunThrough( vec3 normal, vec3 viewDir ) {
+    vec3 toSun = directionalLights[ 0 ].direction;
+    float shade = 1.0;
+    #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+      DirectionalLightShadow lit = directionalLightShadows[ 0 ];
+      shade = getShadow( directionalShadowMap[ 0 ], lit.shadowMapSize, lit.shadowIntensity, lit.shadowBias - 0.0011, lit.shadowRadius, vDirectionalShadowCoord[ 0 ] );
+    #endif
+    float behind = 0.45 + 0.55 * pow( saturate( dot( viewDir, - toSun ) ), 2.0 );
+    return directionalLights[ 0 ].color * shade * saturate( - dot( normal, toSun ) ) * behind * RECIPROCAL_PI;
+  }
+#else
+  vec3 sunThrough( vec3 normal, vec3 viewDir ) { return vec3( 0.0 ); }
+#endif`;
+
+const PELT_VERTEX = /* glsl */`
+  attribute vec2 extra;
+  attribute vec4 fur;
+  varying vec2 vExtra;
+  varying float vLong;
+  varying vec3 vRoot;`;
+
+/** De huid onder de vacht en de kale plekken: neus, oogleden, het binnenste van een oor. */
+export function skinMaterial({ second = '#ffffff', deep = '#8a7f78' }: Coat, veins: THREE.Texture | null = null): THREE.MeshStandardMaterial {
+  return finish(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }), {
+    patches: 0,
+    key: `huid ${veins !== null}`,
+    extend: (shader) => {
+      Object.assign(shader.uniforms, { second: { value: new THREE.Color(second) }, deep: { value: new THREE.Color(deep) }, veins: { value: veins } });
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>${PELT_VERTEX}
+          varying vec2 vSheet;`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vExtra = extra; vLong = fur.w; vRoot = position; vSheet = uv;`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+          uniform vec3 second;
+          uniform vec3 deep;
+          ${veins ? 'uniform sampler2D veins;' : ''}
+          varying vec2 vExtra;
+          varying float vLong;
+          varying vec3 vRoot;
+          varying vec2 vSheet;`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          diffuseColor.rgb = mix( diffuseColor.rgb, second, smoothstep( - 0.0006, 0.0006, vExtra.x ) );
+          float covered = smoothstep( 0.0006, 0.0028, vLong );
+          diffuseColor.rgb *= mix( vec3( 1.0 ), deep, covered * smoothstep( - 0.001, 0.006, vLong ) );
+          vec3 inside = diffuseColor.rgb;
+          ${veins ? `if ( vExtra.y > 0.01 ) {
+            inside = texture2D( veins, vSheet ).rgb;
+            diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * inside * 1.35, vExtra.y * ( 1.0 - covered ) );
+          }` : ''}`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          // Fijne poriën en plooitjes, zodat blote huid niet van plastic lijkt.
+          vec3 pores = vec3( placeNoise( vRoot * 1700.0 ), placeNoise( vRoot * 1700.0 + 31.0 ), placeNoise( vRoot * 1700.0 + 57.0 ) ) - 0.5;
+          normal = normalize( normal + pores * 0.22 );`)
+        .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${SUN_THROUGH}`)
+        .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+          if ( vExtra.y > 0.01 ) reflectedLight.directDiffuse += sunThrough( geometryNormal, geometryViewDir ) * inside * vec3( 1.25, 0.5, 0.34 ) * vExtra.y * 1.5;`)
+        .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+          float open = mix( 1.0, mix( 0.72, 0.35, smoothstep( 0.002, 0.007, vLong ) ), covered );
+          reflectedLight.indirectDiffuse *= open;
+          reflectedLight.indirectSpecular *= open * 0.6;
+          reflectedLight.directSpecular *= open;`);
+    },
+  });
+}
+
+/** De vacht: laagjes die elk een stukje verder van de huid af liggen, met gaatjes waar geen haar is. */
+export function furMaterial(shells: number, { second = '#ffffff', spacing = 0.00105, deep = '#8a7f78', ticking = 0, gloss = 1, clumps = 1 }: Coat): THREE.MeshStandardMaterial {
+  const material = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.9,
+    // De rand van elk haar wordt zacht door een deel van de beeldpunten te vullen. Dan hoeft er niets gesorteerd te worden.
+    alphaToCoverage: true,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.ZeroFactor,
+    // Het beeld zelf blijft dicht, ook waar een haar maar half dekt.
+    blendSrcAlpha: THREE.OneFactor,
+    blendDstAlpha: THREE.OneFactor,
+  });
+  return finish(material, {
+    patches: 0,
+    key: 'vacht',
+    extend: (shader) => {
+      Object.assign(shader.uniforms, {
+        hairs: { value: hairs() }, second: { value: new THREE.Color(second) }, deep: { value: new THREE.Color(deep) },
+        shells: { value: shells }, spacing: { value: 1 / (spacing * HAIRS) }, ticking: { value: ticking }, gloss: { value: gloss }, clumps: { value: clumps },
+      });
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>${PELT_VERTEX}
+          uniform float shells;
+          varying float vUp;
+          varying vec3 vStrand;
+          varying vec3 vSlip;`)
+        .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+          // Het buitenste laagje eerst: wat daarachter zit, hoeft de videokaart dan niet meer te tekenen.
+          vUp = ( shells - float( gl_InstanceID ) ) / shells;
+          float flat2 = min( 0.72, dot( fur.xyz, fur.xyz ) * 0.45 );
+          vec3 strandHere = normal * ( 1.0 - flat2 * vUp * 1.3 ) + fur.xyz * ( 0.35 + 1.3 * vUp );`)
+        .replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
+          #ifdef USE_SKINNING
+            strandHere = ( skinMatrix * vec4( strandHere, 0.0 ) ).xyz;
+          #endif
+          vStrand = normalize( normalMatrix * strandHere );`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vExtra = extra; vLong = fur.w; vRoot = position;
+          // Zo ver schuift een haar opzij tussen twee laagjes in.
+          vSlip = fur.xyz * fur.w * ( 0.35 + 1.3 * vUp ) / shells;
+          transformed += fur.w * ( normal * vUp * ( 1.0 - flat2 * vUp * 0.65 ) + fur.xyz * vUp * ( 0.35 + 0.65 * vUp ) );`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+          uniform sampler3D hairs;
+          uniform vec3 second;
+          uniform vec3 deep;
+          uniform float shells;
+          uniform float spacing;
+          uniform float ticking;
+          uniform float gloss;
+          uniform float clumps;
+          varying vec2 vExtra;
+          varying float vLong;
+          varying vec3 vRoot;
+          varying float vUp;
+          varying vec3 vStrand;
+          varying vec3 vSlip;`)
+        .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${SUN_THROUGH}`)
+        .replace('#include <color_fragment>', `
+          if ( vLong < 0.0003 ) discard;
+          vec3 root = vRoot * spacing;
+          // Lokken: haren buigen naar elkaar toe, en de ene lok is langer dan de andere.
+          float loose = clumps * smoothstep( 0.002, 0.008, vLong );
+          vec4 lock = texture( hairs, root * 0.17 );
+          vec4 wide = texture( hairs, root * 0.045 + 0.37 );
+          root += ( vec3( lock.b, lock.a, wide.a ) - 0.5 ) * ( 0.03 + 0.16 * vUp ) * loose;
+          // Twee keer kijken, net voor en net na dit laagje. Zo wordt een liggend haar een streep in plaats van een rij stippen.
+          vec3 slip = vSlip * spacing * 0.27;
+          vec4 hair = texture( hairs, root - slip );
+          vec4 other = texture( hairs, root + slip );
+          if ( other.r > hair.r ) hair = other;
+          // Langs de rand van een kale plek houdt het ene haar eerder op dan het andere.
+          if ( vLong < 0.0004 + 0.0018 * hair.g ) discard;
+          float length01 = vUp / ( 1.0 + ( ( lock.b - 0.5 ) * 0.45 + ( wide.b - 0.5 ) * 0.12 ) * loose );
+          // Een haar loopt spits toe: hoe hoger, hoe kleiner de stip.
+          float cover = hair.r - ( 0.06 + 0.92 * pow( length01, 1.2 ) );
+          float blur = max( fwidth( hair.r ), 0.04 );
+          float dense = clamp( cover / blur + 0.5, 0.0, 1.0 );
+          if ( dense < 0.05 ) discard;
+          #include <color_fragment>
+          diffuseColor.a = dense;
+          diffuseColor.rgb = mix( diffuseColor.rgb, second, smoothstep( - 0.0012, 0.0012, vExtra.x + ( hair.g - 0.5 ) * 0.006 + ( lock.b - 0.5 ) * 0.008 ) );
+          float tip = vUp + ( hair.g - 0.5 ) * 0.3;
+          vec3 plainHair = diffuseColor.rgb;
+          diffuseColor.rgb *= mix( deep, vec3( 1.0 ), max( smoothstep( 0.0, 0.6, tip ), 1.0 - smoothstep( 0.001, 0.006, vLong ) * 0.6 - 0.4 ) );
+          diffuseColor.rgb *= 1.0 - ticking * mix( 0.3, 0.62, smoothstep( 0.002, 0.007, vLong ) ) * smoothstep( 0.42, 0.6, tip ) * ( 1.0 - smoothstep( 0.74, 0.9, tip ) );
+          diffuseColor.rgb *= 1.0 + ( hair.g - 0.5 ) * mix( 0.2, 0.4, smoothstep( 0.002, 0.007, vLong ) ) + ( wide.b - 0.5 ) * 0.1;`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          // Elk haar staat net iets anders. Bij lang haar doen hele lokken dat ook een beetje.
+          vec3 tilt = vec3( hair.g, fract( hair.g * 5.7 ), fract( hair.g * 13.3 ) ) - 0.5;
+          vec3 bundle = vec3( lock.b, lock.a, wide.a ) - 0.5;
+          vec3 strand = normalize( vStrand + tilt * 0.6 + bundle * 0.35 * loose );
+          // Haar vangt licht als een cilinder: alleen de kant dwars op de haar telt.
+          normal = normalize( normal - strand * dot( normal, strand ) * 0.25 + tilt * 0.5 + bundle * 0.35 * loose );`)
+        .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+          #if NUM_DIR_LIGHTS > 0
+          {
+            vec3 toSun = directionalLights[ 0 ].direction;
+            // Twee glansstrepen dwars op het haar: een witte op de buitenkant en een warme die door het haar heen ging.
+            vec3 one = normalize( strand + normal * 0.12 ), two = normalize( strand - normal * 0.2 );
+            float a = sqrt( max( 0.0, 1.0 - pow2( dot( one, toSun ) ) ) ) * sqrt( max( 0.0, 1.0 - pow2( dot( one, geometryViewDir ) ) ) ) - dot( one, toSun ) * dot( one, geometryViewDir );
+            float b = sqrt( max( 0.0, 1.0 - pow2( dot( two, toSun ) ) ) ) * sqrt( max( 0.0, 1.0 - pow2( dot( two, geometryViewDir ) ) ) ) - dot( two, toSun ) * dot( two, geometryViewDir );
+            float facing = saturate( dot( normalize( vNormal ), toSun ) * 0.8 + 0.2 );
+            vec3 shine = vec3( 0.05 ) * pow( max( a, 0.0 ), 48.0 ) + diffuseColor.rgb * 0.16 * pow( max( b, 0.0 ), 12.0 );
+            // Tegen de zon in lichten de punten op.
+            float rim = pow( 1.0 - saturate( abs( dot( normalize( vNormal ), geometryViewDir ) ) ), 2.0 ) * pow( saturate( - dot( geometryViewDir, toSun ) * 0.7 + 0.3 ), 2.0 );
+            reflectedLight.directSpecular = directLight.color * vUp * ( shine * facing * gloss + plainHair * rim * 0.32 );
+          }
+          #endif
+          if ( vExtra.y > 0.01 ) reflectedLight.directDiffuse += sunThrough( normalize( vNormal ), geometryViewDir ) * plainHair * vec3( 1.25, 0.72, 0.5 ) * vExtra.y;`)
+        .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+          float open = mix( 1.0, mix( 0.32, 1.0, smoothstep( 0.0, 0.8, vUp ) ), smoothstep( 0.001, 0.006, vLong ) * 0.75 + 0.25 );
+          // Tussen lichte haren kaatst het licht vaker heen en weer, dus een witte vacht heeft bijna geen donkere kieren.
+          open = mix( open, 1.0, max( 0.6 * dot( plainHair, vec3( 0.33 ) ), 0.6 * vExtra.y ) );
+          reflectedLight.indirectDiffuse *= open;
+          reflectedLight.indirectSpecular *= open * 0.35;
+          reflectedLight.directDiffuse *= mix( open, 1.0, 0.35 );`);
+    },
+  });
+}
