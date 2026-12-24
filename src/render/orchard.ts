@@ -163,7 +163,7 @@ export function buildOrchard(): OrchardView {
   }
 
   // --- Vijver ---
-  const pool = pond({ shape: 'round', radius: layout.pond.radius, depthLook: 0.36, seed: 3, walls: layout.bounds });
+  const pool = pond({ shape: 'round', radius: layout.pond.radius, depthLook: 0.36, seed: 3 });
   pool.position.set(layout.pond.x, 0, layout.pond.z);
   root.add(pool);
   const stones = layout.stones.map(({ x, z, r }, i) => {

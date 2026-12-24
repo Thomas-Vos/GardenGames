@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { garden, layout as gardenLayout } from '../maps/garden';
+import { hideHouse } from '../maps/hideHouse';
+import { orchard, orchardLayout } from '../maps/orchard';
 import type { GameMap } from '../maps/types';
 import { bake } from './bake';
 import { quality } from './quality';
@@ -17,6 +20,9 @@ const FOOT_COUNT = 6;
 
 type Bounds = Pick<GameMap['bounds'], 'minX' | 'maxX' | 'minZ' | 'maxZ'>;
 
+/** Waar de schuttingen staan. Bij sommige tuinen hoort er buiten de schutting nog een huis of een schuur bij de map. */
+const fencesOf = (map: GameMap): Bounds => (map === garden || map === hideHouse ? gardenLayout.bounds : map === orchard ? orchardLayout.bounds : map.bounds);
+
 const isRich = () => quality().post;
 
 /** Een foto rondom, met de doos waar hij in past: zo klopt de spiegeling ook als je niet precies in het midden kijkt. */
@@ -32,7 +38,10 @@ const surroundings = (): Surroundings => ({ picture: { value: null }, at: { valu
 /** De tuin waar je nu bent, gezien vanuit het midden. Voor ramen. */
 export const GARDEN_VIEW = surroundings();
 
-/** `aroundFrom` kijkt vanaf een plek een kant op en geeft wat daar staat. Alleen als er een foto is. */
+/**
+ * `aroundFrom` kijkt vanaf een plek een kant op en geeft wat daar staat: 0 is scherp, elke stap verder half zo scherp.
+ * Voor gebruik samen met `ownLight`.
+ */
 export const SURROUNDINGS_GLSL = /* glsl */`
 #ifdef HAS_SURROUNDINGS
   uniform samplerCube aroundPicture;
@@ -45,6 +54,13 @@ export const SURROUNDINGS_GLSL = /* glsl */`
     vec3 hit = place + dir * clamp( min( reach.x, reach.y ), 0.5, 60.0 );
     return min( textureLod( aroundPicture, hit - aroundAt, blur ).rgb, vec3( 6.0 ) );
   }
+#else
+  // Zonder foto van de tuin: de hemel, met een donkere rand van schutting en struiken.
+  vec3 aroundFrom( vec3 place, vec3 dir, float blur ) {
+    float hedge = 0.2 + 0.16 * placeNoise( vec3( dir.xz * 5.0, 1.0 ) );
+    float soft = 0.03 + blur * 0.04;
+    return mix( vec3( 0.1, 0.105, 0.05 ) * ( skyAround( vec3( 0.0, 1.0, 0.0 ), 1.0 ) + 0.35 ), skyAround( dir, 0.06 ), smoothstep( hedge - soft, hedge + soft, dir.y ) );
+  }
 #endif`;
 
 export const surroundingsUniforms = ({ picture, at, walls }: Surroundings) => ({ aroundPicture: picture, aroundAt: at, aroundWalls: walls });
@@ -53,7 +69,7 @@ export const surroundingsDefines = (): Record<string, string> => (isRich() ? { H
 
 /** Water dat meedoet met de spiegeling. */
 export class Mirror {
-  readonly around = surroundings();
+  readonly around: Surroundings;
   readonly picture: { value: THREE.Texture | null } = { value: null };
   /** Van een plek in de wereld naar een plek in `picture`. */
   readonly matrix = { value: new THREE.Matrix4() };
@@ -62,8 +78,9 @@ export class Mirror {
   readonly centre = new THREE.Vector3();
   shot = false;
 
-  /** `reach` is de afstand van het midden tot de verste rand. Zonder `own` spiegelt alleen de hemel. */
-  constructor(readonly surface: THREE.Object3D, readonly reach: number, readonly own: boolean, readonly walls?: Bounds) {
+  /** `reach` is de afstand van het midden tot de verste rand. Zonder `own` spiegelt alleen de tuin, zoals bij een raam. */
+  constructor(readonly surface: THREE.Object3D, readonly reach: number, readonly own: boolean) {
+    this.around = own ? surroundings() : GARDEN_VIEW;
     mirrors.push(this);
   }
 
@@ -180,15 +197,16 @@ export class Reflections {
   }
 
   private photograph(map: GameMap, shown: readonly Mirror[]): void {
-    const { minX, maxX, minZ, maxZ } = map.bounds;
+    const walls = fencesOf(map);
+    const { minX, maxX, minZ, maxZ } = walls;
     const middle = new THREE.Vector3((minX + maxX) / 2, 1.2, (minZ + maxZ) / 2);
     const hidden = [...this.movers(), ...shown.map(({ surface }) => surface)];
-    this.capture(GARDEN_VIEW, middle, map.bounds, 0.4, 256, hidden);
+    this.capture(GARDEN_VIEW, middle, walls, 0.4, 384, hidden);
     for (const mirror of shown) {
       if (!mirror.own || mirror.shot) continue;
       mirror.shot = true;
       // Wat vlak bij het water staat, zit al in het bewegende spiegelbeeld.
-      this.capture(mirror.around, mirror.centre.clone().setY(mirror.centre.y + 0.04), mirror.walls ?? map.bounds, mirror.reach * 0.55, 384, hidden);
+      this.capture(mirror.around, mirror.centre.clone().setY(mirror.centre.y + 0.04), walls, mirror.reach * 0.55, 384, hidden);
     }
   }
 

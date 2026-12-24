@@ -9,6 +9,7 @@ import type { GameMap } from '../maps/types';
 import { yard } from '../maps/yard';
 import { bakeAll } from '../render/baker';
 import { drum, inMetres, slab } from '../render/metric';
+import { buildWindow, type WindowOptions } from '../render/panes';
 import { animalPortraits } from '../render/portraits';
 import { SceneView, type AnimalView } from '../render/scene';
 import { grainOf, surface } from '../render/surface';
@@ -32,6 +33,8 @@ interface Shot {
   happens?: (view: SceneView) => void;
   /** Laat in plaats van de tuin dit zien. */
   stage?: () => THREE.Object3D;
+  /** Zet `stage` in de tuin neer in plaats van in het niets, bijvoorbeeld omdat de tuin erin spiegelt. */
+  inGarden?: boolean;
 }
 
 const animal = (kind: AnimalKind, x: number, z: number, yaw: number, speed = 0): Spot => ({ kind, x, z, yaw, speed });
@@ -39,6 +42,26 @@ const crowd = (spots: readonly (readonly [number, number, number])[]) => {
   const kinds: readonly AnimalKind[] = ['rabbit-brown', 'chicken-white', 'hedgehog', 'rooster', 'frog', 'rabbit-dutch', 'chicken-brown', 'pigeon', 'rabbit-lop', 'chicken-black', 'rabbit-white'];
   return spots.map(([x, z, yaw], i) => animal(kinds[i % kinds.length]!, x, z, yaw, i % 3 === 0 ? 0.6 : 0));
 };
+/** Een muurtje op het gazon met allerlei ramen, met de voorkant naar de zon of ervan af. */
+function windows(turn: number): THREE.Object3D {
+  const stage = new THREE.Group();
+  const wall = new THREE.Mesh(slab(5.6, 2.6, 0.2), surface('baksteenRood'));
+  wall.position.set(0, 1.3, -0.1);
+  wall.castShadow = wall.receiveShadow = true;
+  stage.add(wall);
+  const put = (options: WindowOptions, x: number, y: number) => {
+    const window_ = buildWindow(options);
+    window_.position.set(x, y, 0);
+    stage.add(window_);
+  };
+  put({ width: 1.3, height: 1.25, columns: 2, rows: 2, style: 'keuken', seed: 4, curtains: 0.22, sash: '#1f3b2c' }, -1.9, 1.5);
+  put({ width: 1.2, height: 1.45, columns: 2, seed: 2, curtains: 0.45, lit: true, sill: 'tegel' }, -0.35, 1.45);
+  put({ width: 0.8, height: 1.1, bars: [2, 3], seed: 7, style: 'slaapkamer', curtains: 0.7, color: '#5d7f88' }, 0.95, 1.5);
+  put({ width: 0.72, height: 0.84, bars: [2, 2], seed: 3, style: 'schuur', curtains: 0, color: '#3d4b35' }, 2.05, 1.45);
+  stage.position.set(turn ? 2.2 : 0.4, 0, turn ? 1 : -0.6);
+  stage.rotation.y = turn;
+  return stage;
+}
 /** Een rijtje dieren van dichtbij, schuin van voren. */
 const portrait = (...kinds: AnimalKind[]): Shot => ({
   map: garden,
@@ -98,6 +121,9 @@ export const SHOTS: Record<string, Shot> = {
   'water-recht': { map: yard, from: [-1.1, 0.55, 3.7], to: [-0.2, -0.05, 5.2], animals: [animal('pigeon', 0.35, 4.62, 2.6)] },
   'water-stenen': { map: yard, from: [2.2, 0.6, 6.1], to: [0.2, 0, 4.9], animals: [animal('hedgehog', -1.3, 5, 1.2)] },
   'water-vogelbad': { map: falcon, from: [-3.75, 1.05, 4.2], to: [-4.3, 0.6, 3.5], animals: [] },
+  'raam-zon': { map: garden, from: [0.9, 1.35, 3], to: [0.2, 1.3, -0.6], animals: [], inGarden: true, stage: () => windows(0) },
+  'raam-dichtbij': { map: garden, from: [-0.55, 1.45, 0.75], to: [0.15, 1.42, -0.6], animals: [], inGarden: true, stage: () => windows(0) },
+  'raam-schaduw': { map: garden, from: [-1, 0.9, 2.2], to: [2.2, 1.35, 0.6], animals: [], inGarden: true, stage: () => windows(-Math.PI / 2) },
   'dieren-vogels': portrait('pigeon', 'chicken-brown', 'rooster'),
   'dieren-kippen': portrait('chicken-white', 'chicken-black'),
   'dieren-konijnen': portrait('rabbit-brown', 'rabbit-dutch', 'rabbit-lop', 'rabbit-white'),
@@ -206,7 +232,7 @@ const api = {
     stage?.removeFromParent();
     stage = shot.stage?.() ?? null;
     if (stage) {
-      view.garden.root.visible = false;
+      view.garden.root.visible = shot.inGarden === true;
       scene.add(stage);
     } else if (shot.map === garden || shot.map === hideHouse) view.garden.root.visible = true;
     await document.fonts.ready;

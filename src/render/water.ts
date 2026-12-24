@@ -21,8 +21,6 @@ export type PondOptions = Size & {
   murk?: number;
   /** Deel van de rand waar kroos drijft, van 0 tot 1. */
   weed?: number;
-  /** Waar de schuttingen staan, als dat niet de rand van de map is. Dan klopt hun spiegelbeeld. */
-  walls?: { minX: number; maxX: number; minZ: number; maxZ: number };
   /** Rond: een zachte oever van aarde en mos. Recht: een rand van hardsteen. */
   rim?: boolean;
 };
@@ -192,18 +190,11 @@ const WATER_LIGHT = /* glsl */`
   vec3 bounce = reflect( look, bump );
   bounce.y = abs( bounce.y ) + 0.004;
   bounce = normalize( bounce );
-  vec3 seen = skyAround( bounce, 0.06 );
-  #ifdef HAS_SURROUNDINGS
-    #ifdef HAS_MIRROR
-      seen = aroundFrom( vPlace, bounce, clamp( away * 0.22, 0.0, 2.0 ) );
-      vec4 spot = mirrorMatrix * vec4( vPlace + bounce * 0.3, 1.0 );
-      vec4 close = texture2D( mirrorPicture, spot.xy / spot.w );
-      seen = seen * ( 1.0 - close.a ) + close.rgb;
-    #endif
-  #else
-    // Zonder foto van de tuin: een donkere rand van schutting en struiken.
-    float hedge = 0.2 + 0.16 * placeNoise( vec3( bounce.xz * 5.0, 1.0 ) );
-    seen = mix( vec3( 0.1, 0.105, 0.05 ) * ( sky + 0.35 ), seen, smoothstep( hedge - 0.02, hedge + 0.05, bounce.y ) );
+  vec3 seen = aroundFrom( vPlace, bounce, clamp( away * 0.22, 0.0, 2.0 ) );
+  #ifdef HAS_MIRROR
+    vec4 spot = mirrorMatrix * vec4( vPlace + bounce * 0.3, 1.0 );
+    vec4 close = texture2D( mirrorPicture, spot.xy / spot.w );
+    seen = seen * ( 1.0 - close.a ) + close.rgb;
   #endif
   outgoingLight = mix( under, seen, fresnel );
 
@@ -240,7 +231,7 @@ function waterMaterial(size: PondOptions, waves: readonly number[], mirror: Mirr
     BED_SCALE: (1 / metres[0]).toFixed(4), WEED_SCALE: (1 / recipes.kroos.metres[0]).toFixed(4),
     RIPPLE: mirror.own ? '0.085' : '0.04',
     ...(size.shape === 'rect' && { IS_RECT: '' }),
-    ...(mirror.own && 'HAS_SURROUNDINGS' in surroundingsDefines() && { HAS_MIRROR: '' }),
+    ...(mirror.own && quality().post && { HAS_MIRROR: '' }),
   };
   return finish(material, {
     patches: 0,
@@ -394,7 +385,7 @@ export function pond(options: PondOptions): Pond {
   shape.setAttribute('basin', new THREE.BufferAttribute(Float32Array.from({ length: position!.count * 2 }, (_, i) => (i % 2 ? position!.getZ(i >> 1) : position!.getX(i >> 1))), 2));
   const water = new THREE.Mesh(shape, plain('#23301c', 0.1));
   const reach = isRound ? options.radius : Math.hypot(options.width, options.depth) / 2;
-  const mirror = new Mirror(water, reach, !isDish, options.walls);
+  const mirror = new Mirror(water, reach, !isDish);
   water.material = waterMaterial(options, isDish ? [0, 0, 0, 0] : waves, mirror);
   water.name = 'water';
   water.position.y = level;
