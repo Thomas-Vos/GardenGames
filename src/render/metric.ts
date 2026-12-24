@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { quality } from './quality';
 
 /**
  * Vormen met een uv in meters. Een steen is dan overal even groot, hoe groot de muur ook is, en vormen met hetzelfde
@@ -69,6 +70,8 @@ const BEVEL = 0.008;
  * Het blok wordt niet groter dan gevraagd, dus het past nog steeds in zijn botsvorm.
  */
 export function slab(w: number, h: number, d: number, grain: Grain = 'flat', bevel = BEVEL): THREE.BufferGeometry {
+  // Een rand van een paar millimeter zie je op een telefoon niet, en zonder rand is een blok bijna vier keer zo licht.
+  if (bevel < BEVEL && quality().detail < 0.5) return inMetres(new THREE.BoxGeometry(w, h, d), grain);
   const r = Math.min(bevel, w * 0.3, h * 0.3, d * 0.3);
   const [x, y, z] = [w / 2, h / 2, d / 2];
   const positions: number[] = [];

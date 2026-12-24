@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Thing } from '../maps/thing';
 import { inMetres, slab } from './metric';
+import { quality } from './quality';
 
 /** Gereedschap om een voorwerp uit losse stukken te timmeren. */
 export interface Craft {
@@ -68,7 +69,7 @@ const [BRIGHT, DARK] = [new THREE.Color(1, 1, 1), new THREE.Color(0.1, 0.09, 0.0
 
 /** De bolle kop van een schroef met een gleuf, die naar +z kijkt. Voor een materiaal met `vertexColors`. */
 export function screwHead(r: number, turn: number): THREE.BufferGeometry {
-  const dome = inMetres(new THREE.SphereGeometry(r * 1.2, 14, 3, 0, Math.PI * 2, 0, 0.95).scale(1, 0.75, 1).translate(0, -r * 0.45, 0).rotateX(Math.PI / 2), 'flat', false);
+  const dome = inMetres(new THREE.SphereGeometry(r * 1.2, quality().detail > 0.5 ? 14 : 6, quality().detail > 0.5 ? 3 : 1, 0, Math.PI * 2, 0, 0.95).scale(1, 0.75, 1).translate(0, -r * 0.45, 0).rotateX(Math.PI / 2), 'flat', false);
   const slot = slab(r * 1.8, r * 0.26, r * 0.1, 'flat', 0).rotateZ(turn).translate(0, 0, r * 0.4);
   return mergeGeometries([shaded(dome, () => BRIGHT), shaded(slot, () => DARK)]);
 }

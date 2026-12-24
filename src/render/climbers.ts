@@ -42,6 +42,7 @@ export function ivy({ width, height, seed = 1, coverage = 0.75, hanging = false 
   const nodes: { at: THREE.Vector3; way: number; age: number }[] = [];
   const bark = new THREE.Color(0.95, 0.88, 0.8);
   const step = 0.055;
+  const every = detail > 0.5 ? 2 : 4;
   const climb = (x: number, y: number, way: number, thick: number, depth: number): void => {
     const path = [new THREE.Vector3(x, y, 0.006)];
     const top = reach(x) * between(0.75, 1.02);
@@ -54,7 +55,9 @@ export function ivy({ width, height, seed = 1, coverage = 0.75, hanging = false 
       nodes.push({ at, way, age: 1 - at.y / height });
       if (depth < 2 && random() < 0.17) climb(at.x, at.y, way + (random() < 0.5 ? -1 : 1) * between(0.5, 1.1), thick * 0.6, depth + 1);
     }
-    if (path.length > 2) stems.stem(path, thick, 0.0012, bark, 'twijg', depth ? 3 : 5);
+    // Onder het blad zie je weinig van de ranken. Een paar punten zijn genoeg, en de dunste laat een telefoon weg.
+    const line = path.filter((_, i) => i % every === 0 || i === path.length - 1);
+    if (line.length > 2 && (detail > 0.5 || depth < 2)) stems.stem(line, thick, 0.0012, bark, 'twijg', depth ? 3 : 4);
   };
   const starts = Math.max(2, Math.round(width * (2 + 4 * coverage)));
   for (let i = 0; i < starts; i++) climb(lerp(-half, half, (i + between(0.2, 0.8)) / starts) * 0.94, 0, between(-0.3, 0.3), between(0.004, 0.0085), 0);
