@@ -98,7 +98,7 @@ const atRest = new Map<boolean, THREE.BufferGeometry>();
 function restingFalcon(rough: boolean): THREE.BufferGeometry {
   const known = atRest.get(rough);
   if (known) return known;
-  const [coarse, fine, feet] = rough ? [0.03, 0.018, 0.014] : [0.017, 0.0096, 0.0074];
+  const [coarse, fine, feet] = rough ? [0.03, 0.018, 0.014] : [0.018, 0.0106, 0.008];
   const wide = (cell: number) => cell / 2 - Math.ceil(0.23 / cell) * cell;
   const geometry = skinOf(falcon, [
     { min: [wide(feet), -0.012, -0.05], max: [0.2, 0.115, 0.24], cell: feet },

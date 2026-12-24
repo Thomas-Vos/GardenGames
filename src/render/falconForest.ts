@@ -7,7 +7,6 @@ import { drum, slab } from './metric';
 import { markLoose } from './loose';
 import { patchwork } from './patchwork';
 import { quality } from './quality';
-import { noise } from './roughen';
 import { plain, surface } from './surface';
 import { seededRandom } from './textures';
 import { farTrees, type FarTree, type TreeKind } from './trees';
@@ -20,13 +19,52 @@ const FENCE_HEIGHT = 1.25;
 const GATE = { z: 4.45, width: 1.02 };
 const QUARTER = Math.PI / 2;
 
+/** Zoveel kruinen staan er in de rij heel ver weg. */
+const CROWNS = 58;
+
+/**
+ * De bomen heel ver weg, zodat je tussen de stammen door geen lege lucht ziet. Het is één wand rond de tuin. De shader
+ * tekent er twee rijen ronde kruinen op en laat erboven alles weg, dus dit kost bijna geen driehoeken.
+ */
+function treeLine(): THREE.Mesh {
+  const material = plain('#ffffff', 1, 0, {
+    side: THREE.BackSide, key: 'bosrand',
+    extend: (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <clipping_planes_pars_fragment>', /* glsl */`#include <clipping_planes_pars_fragment>
+        /* Hoe hoog de kruinen op deze plek komen. */
+        float crownTop( float along, float row ) {
+          float top = 0.0;
+          for ( int i = - 1; i <= 1; i ++ ) {
+            float which = floor( along ) + float( i );
+            float luck = fract( sin( mod( which, ${CROWNS}.0 ) * 12.9898 + row * 78.233 ) * 437.585 );
+            float aside = ( along - which - 0.3 - 0.4 * luck ) / ( 0.75 + 0.35 * luck );
+            top = max( top, 5.0 + row * 2.4 + 2.6 * luck - 2.8 * ( 1.0 - sqrt( max( 0.0, 1.0 - aside * aside ) ) ) );
+          }
+          return top;
+        }`).replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
+        float along = atan( vPlace.x, vPlace.z ) * ${(CROWNS / 2 / Math.PI).toFixed(5)};
+        float clump = placeNoise( vPlace * 2.1 ), leafy = placeNoise( vPlace * 6.3 );
+        float ragged = clump * 1.1 + leafy * 0.6 + placeNoise( vPlace * 17.0 ) * 0.3 - 1.0;
+        float front = crownTop( along, 0.0 ) + ragged - vPlace.y, behind = crownTop( along + 0.5, 1.0 ) + ragged - vPlace.y;
+        if ( max( front, behind ) < 0.0 ) discard;
+        /* Bovenop elke kruin valt licht, eronder is het donker. */
+        float below = front > 0.0 ? front : behind + 0.4;
+        float lit = exp( - below * 0.6 ) * ( 0.35 + 0.9 * smoothstep( 0.3, 0.75, clump * 0.55 + leafy * 0.45 ) );
+        diffuseColor.rgb = mix( vec3( 0.007, 0.012, 0.005 ), vec3( 0.105, 0.155, 0.04 ), min( lit, 1.0 ) );`);
+    },
+  });
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(27, 27, 12, 64, 1, true).translate(0, 6, 0), material);
+  mesh.name = 'bosrand';
+  return mesh;
+}
+
 /** De rand van de tuin: een dichte bosheg aan de voorkant, verder een hek van ruwe planken, en daarachter het bos. */
 export function buildForest(root: THREE.Object3D): void {
   const random = seededRandom(2203);
   const between = (from: number, to: number) => from + (to - from) * random();
 
   const hedge = buildHedge(minX, maxX, maxZ, {
-    ...WILD_HEDGE, height: 1.75, unevenness: 0.6, clearance: 0.16, shoots: 40, blossoms: 60, blossomColors: ['#f4ecd8', '#e8dfc4'], greens: ['#33452c', '#45583a', '#5b6f42', '#7e8c52'], fullness: quality().tier === 'laag' ? 0.45 : 0.62,
+    ...WILD_HEDGE, height: 1.75, unevenness: 0.6, clearance: 0.16, shoots: 40, blossoms: 60, blossomColors: ['#f4ecd8', '#e8dfc4'], greens: ['#33452c', '#45583a', '#5b6f42', '#7e8c52'], leaves: quality().tier === 'laag' ? 0.4 : 0.5,
   });
   // Blaadjes, ook die op de grond liggen. De kern van de heg staat buiten de tuin.
   hedge.traverse((object) => object instanceof THREE.InstancedMesh && markLoose(object, 'leaves'));
@@ -85,7 +123,7 @@ export function buildForest(root: THREE.Object3D): void {
     const kinds: readonly TreeKind[] = ['den', 'esdoorn', 'spar', 'esdoorn', 'den', 'berk'];
     const trees: FarTree[] = [];
     const forest = new THREE.Group();
-    const most = quality().tier === 'laag' ? 44 : 98;
+    const most = quality().tier === 'laag' ? 46 : 98;
     for (let attempt = 0; attempt < 5000 && trees.length < most; attempt++) {
       // Vooraan staan ze het dichtst bij elkaar.
       const spread = random() ** 1.7 * 16;
@@ -100,7 +138,7 @@ export function buildForest(root: THREE.Object3D): void {
     const isNear = ({ x, z }: FarTree) => isClear(x, z, 3.2);
     // Verderop is het verschil tussen soorten niet te zien, en elke soort kost vier tekenopdrachten.
     const distant = trees.filter((spot) => !isNear(spot)).map((spot, i): FarTree => ({ ...spot, kind: i % 3 ? 'esdoorn' : 'den' }));
-    forest.add(farTrees(trees.filter(isNear), 220, false), farTrees(distant, 90, false));
+    forest.add(farTrees(trees.filter(isNear), 190, false), farTrees(distant, 70, false));
 
     // Struikgewas achter het hek: kruinen zonder stam, half in de grond.
     const bushes: FarTree[] = [];
@@ -116,23 +154,9 @@ export function buildForest(root: THREE.Object3D): void {
     thicket((z, out) => [minX - out, z], minZ - 0.6, maxZ + 1.5);
     thicket((x, out) => [x, minZ - out], minX, left.minX - 0.9);
     thicket((z, out) => [maxX + out, z], right.maxZ + 0.6, maxZ + 1.5);
-    forest.add(farTrees(bushes, 140, false));
+    forest.add(farTrees(bushes, 110, false));
     patchwork(forest, (x, z) => Math.floor((Math.atan2(x, z) / Math.PI + 1) * 3.999));
     root.add(forest);
-
-    // Heel ver weg is het bos één donkere muur met toppen erop, dan zie je tussen de stammen door geen lucht.
-    const wall = new THREE.CylinderGeometry(27, 27, 1, 320, 3, true);
-    const { position } = wall.attributes;
-    for (let i = 0; i < position!.count; i++) {
-      const [x, y, z] = [position!.getX(i), position!.getY(i) + 0.5, position!.getZ(i)];
-      const far = 1 + 0.05 * noise(x * 0.3, y * 3, z * 0.3);
-      // Bovenaan steken er toppen uit, hoog en spits of laag en rond.
-      const top = 8.5 + 1.8 * noise(x * 0.3, 1, z * 0.3) + 1.7 * Math.abs(noise(x * 1.1, 4, z * 1.1)) + 0.7 * noise(x * 3.7, 8, z * 3.7);
-      position!.setXYZ(i, x * far, y * top, z * far);
-    }
-    wall.computeVertexNormals();
-    const dark = new THREE.Mesh(wall, plain('#1c2616', 1, 0, { side: THREE.BackSide }));
-    dark.name = 'bosrand';
-    root.add(dark);
+    root.add(treeLine());
   }
 }

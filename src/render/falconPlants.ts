@@ -70,7 +70,7 @@ export function buildPlants(garden: THREE.Object3D): void {
         garden.add(birch);
         return;
       }
-      const grown = tree({ kind: i ? 'den' : 'linde', seed: i + 2, size });
+      const grown = tree({ kind: i ? 'den' : 'linde', seed: i + 2, size, leaves: 0.62 });
       grown.position.set(x, terrain(x, z), z);
       // De takken binnenin maken de schaduw en niet elk blaadje apart: dat is sneller, en zo vallen er zonnevlekken op het gras.
       const twigs = grown.children.filter((part) => part instanceof THREE.InstancedMesh);
@@ -83,7 +83,7 @@ export function buildPlants(garden: THREE.Object3D): void {
   function growShrubs(): void {
     shrubs.forEach(({ x, z, r, bloom }, i) => {
       const kind: ShrubKind = bloom === 'lilac' ? 'hortensia' : bloom === 'flower' ? 'roos' : i % 2 ? 'laurier' : 'struik';
-      const { core, leaves } = ballOfLeaves({ kind, radius: r, height: r * 2, bloom: bloom && BLOOM[bloom], seed: i + 3, fullness: (bloom ? 1 : 0.8) * (i < 8 ? 0.3 : 0.21) * (detail > 0.5 ? 1 : 0.6) });
+      const { core, leaves } = ballOfLeaves({ kind, radius: r, height: r * 2, bloom: bloom && BLOOM[bloom], seed: i + 3, leaves: (bloom ? 1 : 0.8) * (i < 8 ? 0.26 : 0.17) * (detail > 0.5 ? 1 : 1.3) });
       const group = new THREE.Group();
       group.name = 'struik';
       group.position.set(x, terrain(x, z) + r * 0.65, z);
@@ -108,7 +108,7 @@ export function buildPlants(garden: THREE.Object3D): void {
         if (groundPlants.some((other) => Math.hypot(other.x - x, other.z - z) < 0.26)) continue;
         if (isOpen(x, z)) put(kind, x, z, kind === 'hosta' ? 0.6 : kind === 'varen' ? 0.62 : 0.78);
       }
-      for (let k = 0; k < 34 * detail; k++) {
+      for (let k = 0; k < 24 * detail; k++) {
         const [x, z] = [between(bed.minX + 0.05, bed.maxX - 0.03), between(bed.minZ + 0.05, bed.maxZ - 0.05)];
         if (isOpen(x, z, 0.85)) put('ondergroei', x, z, between(0.5, 0.85));
       }
@@ -119,7 +119,7 @@ export function buildPlants(garden: THREE.Object3D): void {
   /** Wat er vanzelf komt: varens en bosplanten langs het hek, onder de heg en tegen de oude stam. */
   function growWild(): void {
     const isFree = (x: number, z: number) => isOpen(x, z, 1) && falconThings.every((thing) => thing.name === 'struik' || Math.hypot(thing.x - x, thing.z - z) > (thing.shadow?.[0] ?? 0.4) * 0.42);
-    for (let i = 0; i < 46 * detail; i++) {
+    for (let i = 0; i < 34 * detail; i++) {
       const [x, z] = [bounds.minX + between(0.1, 0.45), between(bounds.minZ + 0.2, bounds.maxZ - 0.3)];
       if (isFree(x, z)) put(i % 7 ? 'ondergroei' : 'varen', x, z, i % 7 ? between(0.6, 1) : 0.7);
     }
@@ -127,7 +127,7 @@ export function buildPlants(garden: THREE.Object3D): void {
       const [x, z] = [between(strip.minX + 0.2, left.minX - 0.15), bounds.minZ + between(0.1, 0.5)];
       if (isFree(x, z)) put(i % 6 ? 'ondergroei' : 'varen', x, z, i % 6 ? between(0.6, 1) : 0.75);
     }
-    for (let i = 0; i < 64 * detail; i++) {
+    for (let i = 0; i < 48 * detail; i++) {
       const [x, z] = [between(bounds.minX + 0.3, bounds.maxX - 0.2), bounds.maxZ - between(0.06, 0.42)];
       if (isFree(x, z)) put(i % 8 ? 'ondergroei' : 'varen', x, z, i % 8 ? between(0.55, 0.95) : 0.7);
     }
@@ -151,7 +151,7 @@ export function buildPlants(garden: THREE.Object3D): void {
       const bloom = thing.parts.map(({ look }) => bloomOf(look)).find(Boolean);
       if (i === 3 || i === 4) {
         // Twee geschoren bollen naast de garagedeur.
-        const { core, leaves } = ballOfLeaves({ kind: 'buxus', radius: 0.27, seed: i, fullness: 0.42 });
+        const { core, leaves } = ballOfLeaves({ kind: 'buxus', radius: 0.27, seed: i, leaves: 0.42 });
         const group = new THREE.Group();
         group.name = 'bloempot';
         group.position.set(x, terrain(x, z) + 0.54, z);

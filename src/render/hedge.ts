@@ -22,8 +22,8 @@ export interface HedgeStyle {
   blossomColors: readonly string[];
   /** Bladkleuren van donker naar licht. */
   greens: readonly string[];
-  /** Deel van het blad dat er staat, standaard 1. Minder blad is groter blad, dus de heg blijft dicht. */
-  fullness?: number;
+  /** Hoeveel blad er groeit, van 0 tot 1. Met minder is het blad groter, dus de heg blijft dicht. */
+  leaves?: number;
 }
 
 export const WILD_HEDGE: HedgeStyle = {
@@ -99,7 +99,7 @@ export function buildHedge(minX: number, maxX: number, z: number, style = WILD_H
   const between = (from: number, to: number) => lerp(from, to, random());
   const noise = createNoise(random);
   // Met minder blad zijn de blaadjes groter, dan blijft de heg even dicht.
-  const spread = (quality().detail * (style.fullness ?? 1)) ** -0.5;
+  const spread = (quality().detail * (style.leaves ?? 1)) ** -0.5;
 
   /** Bovenkant en onderkant van het blad, en hoe ver de struik op die plek naar achteren ligt. */
   const top = (x: number) => style.height + ((noise(x * 0.8, 3.5) - 0.5) * 1.5 + (noise(x * 2.3, 9.5) - 0.5) * 0.7) * style.unevenness;
