@@ -26,6 +26,13 @@ Door de schuurtjestuin lopen kan op http://localhost:5173/tuin.html, en door de 
 | `npm test` | Draait de automatische tests |
 | `npm run check` | Controleert de TypeScript-code |
 | `npm run build` | Maakt een versie om online te zetten |
+| `npm run foto` | Maakt foto's van vaste plekken in alle tuinen, om het beeld te vergelijken. Heeft Chrome nodig |
+
+## Hoe het beeld werkt
+
+Alles staat in [src/render](src/render). Een materiaal vraag je met `surface('baksteenRood')` uit [surface.ts](src/render/surface.ts); de namen staan in [surfaces](src/render/surfaces). Vormen uit [metric.ts](src/render/metric.ts) hebben al de goede maat voor zo'n materiaal. Wat stilstaat, voeg je aan het eind samen met `bakeGarden`, anders wordt het traag.
+
+Met `npm run foto -- --meet tuin-start` maak je een foto en zie je hoe lang één beeld duurt. Zet er `--vraag "beeld=laag"` bij om te zien wat een telefoon krijgt.
 
 ## Een voorwerp toevoegen
 

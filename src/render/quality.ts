@@ -1,6 +1,6 @@
 import { COMPUTER_SLOW, COMPUTER_STEPS, PHONE_SLOW, PHONE_STEPS, type Step } from './sharpness';
 
-/** Hoe rijk het beeld is. Een telefoon krijgt `laag`, een computer begint bij `hoog`. */
+/** Hoe rijk het beeld is. Een telefoon krijgt `laag`, een computer met een eenvoudige videokaart `middel`, en de rest `hoog`. */
 export type Tier = 'laag' | 'middel' | 'hoog';
 
 export interface Quality {
@@ -26,12 +26,22 @@ const TIERS: Record<Tier, Quality> = {
   hoog: { tier: 'hoog', texture: 1024, shadow: 4096, shadowTaps: 16, post: true, detail: 1, steps: COMPUTER_STEPS, slowFrame: COMPUTER_SLOW },
 };
 
+/** Een videokaart die in de processor zit, of helemaal geen. Die redt de rijkste tuin niet. */
+function isModest(): boolean {
+  const gl = document.createElement('canvas').getContext('webgl2');
+  const info = gl?.getExtension('WEBGL_debug_renderer_info');
+  const name = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return /Intel(?!.*\bArc\b)|Radeon\(TM\)( Vega \d+)? Graphics|SwiftShader|llvmpipe|Basic Render/i.test(name);
+}
+
 function choose(): Tier {
   // In de tests is er geen scherm. Daar controleren we de rijkste tuin.
   if (typeof matchMedia === 'undefined' || typeof location === 'undefined') return 'hoog';
   const wanted = new URLSearchParams(location.search).get('beeld');
   if (wanted !== null && wanted in TIERS) return wanted as Tier;
-  return matchMedia('(pointer: coarse)').matches ? 'laag' : 'hoog';
+  if (matchMedia('(pointer: coarse)').matches) return 'laag';
+  return isModest() ? 'middel' : 'hoog';
 }
 
 let chosen: Quality | null = null;

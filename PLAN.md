@@ -35,17 +35,19 @@ De vierde map is de schuurtjestuin, tussen de achtertuin en de boomgaard in qua 
 De vijfde map is de Valkentuin, ook tussen de achtertuin en de boomgaard in qua grootte. Midden in een U-vormig huis met donkere pannendaken ligt een beschutte patio, met een rond wit tafeltje onder een parasol en dichte borders. Een licht pad loopt door de open kant naar buiten. Daar liggen een grasveld en, langs de linkervleugel, een lange strook roodbruine grond: samen een L om het huis. Een overdekte doorgang door de linkervleugel verbindt de strook ook direct met de patio, dus nergens zit je in de val. De tuin heet naar twee beelden van een valk: een van steen op een sokkel, midden in de patio, en een van hout op een stronk, op het grasveld bij de strook. Je sluipt achter een border langs of door een holle boomstam, en springt op de muurtjes, krukjes, kratten, houtstapel en de bank rond de boom. Rondom staat een dicht, donker bos achter een houten hek en een hoge heg. Elke ronde begint in de garage in de rechtervleugel. Hier speel je Tikkertje.
 
 ## Grafische stijl
-Low poly 3D, maar net iets realistischer dan een tekenfilm. Dit geldt voor alles: dieren, voorwerpen en alle maps.
+Zo echt mogelijk, alsof je op kniehoogte een foto maakt in een Nederlandse achtertuin op een zonnige namiddag. Dit geldt voor alles: dieren, voorwerpen en alle maps.
 
-- Dieren hebben één doorlopend lijf met zichtbare vlakken en een natuurlijke tekening, geen losse blokken
-- Simpele, korrelige textures met vlekken, slijtage en vuil
-- Gedempte, natuurlijke kleuren
-- Een sterke zon met duidelijke schaduwen, en donkere randen waar iets de grond raakt
-- Een lucht met zachte wolken en nevel in de verte, met eenvoudige huizen achter de schutting
-- Warm middaglicht. Muren, daken en gras hebben tinten door elkaar, nooit één vlakke kleur
+- Dieren hebben echte veren, vacht of stekels, natte ogen en een natuurlijke tekening. Je herkent ze van ver, en ze houden de maten waar het spel mee rekent
+- Oppervlakken hebben reliëf en slijtage: voegen, nerf, mos, roest en vuil waar je dat verwacht. Een baksteen is overal even groot
+- Niets is messcherp, kaarsrecht of gloednieuw. Planken en tegels liggen elk net anders
+- Gras, blad en riet staan er als losse sprieten en blaadjes. Ze bewegen in de wind en laten de zon door
+- Een lage, warme zon met zachte schaduwen, koel licht in de schaduw en donkere hoeken waar iets de grond raakt
+- Een lucht met echte wolken en nevel in de verte, met huizen en bomen achter de schutting. Nergens zie je de rand van de wereld
+- Gedempte, natuurlijke kleuren. Alleen de borden, de voerbakken en het picknickkleed mogen opvallen
+- Leesbaar gaat voor mooi: borden, dieren en wat je kunt pakken moet je altijd meteen zien
 
 ### Sfeer
-Een gezellig, laagdrempelig partyspel vanuit het perspectief van kleine tuindieren, in een herkenbare Nederlandse achtertuin: een tastbare miniatuurwereld met speelse accenten. De borden in de tuin en de vlakken in beeld horen zichtbaar bij elkaar, met dezelfde ondergrond, randen en letters.
+Een gezellig, laagdrempelig partyspel vanuit het perspectief van kleine tuindieren, in een herkenbare Nederlandse achtertuin: een tastbare wereld met speelse accenten. De borden in de tuin en de vlakken in beeld horen zichtbaar bij elkaar, met dezelfde ondergrond, randen en letters.
 
 ### Kleuren
 | Rol | Kleur | Code | Waar |
@@ -93,7 +95,9 @@ Het spel draait in de webbrowser. Spelers hoeven niets te installeren.
 
 Het spel werkt met muis en toetsenbord en op een touchscherm. Op een telefoon loop je met een joystick onder je linkerduim, stuur je door rechts te vegen en zitten pikken en springen onder knoppen. Dat stuurt precies dezelfde invoer naar het spel, dus iedereen speelt met dezelfde regels.
 
-De low poly duiven en voorwerpen worden eerst zoveel mogelijk in code gemaakt. Eigen modellen, bijvoorbeeld uit Blender, kunnen later.
+Alle dieren, voorwerpen en oppervlakken worden in code gemaakt. De videokaart schildert de oppervlakken zelf als het spel laadt, dus er hoeven geen plaatjes of modellen gedownload te worden. Eigen modellen, bijvoorbeeld uit Blender, kunnen later.
+
+Het beeld past zich aan. Er zijn drie standen: een telefoon krijgt `laag`, een computer met een eenvoudige videokaart `middel` en de rest `hoog`. Hapert het toch, dan laat het spel stap voor stap de duurste dingen weg. Om te vergelijken kun je `?beeld=laag`, `middel` of `hoog` achter het adres zetten.
 
 ## De lobby
 De lobby is geen los menu: **de tuin is het menu**. Je loopt meteen als duif rond en ziet je vrienden daar ook lopen.
