@@ -44,6 +44,8 @@ const library = ({ metres }: Recipe) => /* glsl */`#version 300 es
 precision highp float;
 precision highp int;
 const vec2 METRES = vec2(${glsl(metres[0])}, ${glsl(metres[1])});
+// Altijd 0. De videokaart weet dat vooraf niet en rolt de lussen dus niet uit: dat scheelt ongeveer 15% bij het eerste laden.
+uniform int nothing;
 
 struct Paint {
   vec3 color;    // zoals je hem in een kleurkiezer ziet (sRGB)
@@ -78,7 +80,7 @@ float noise(vec2 p, float period) { return noise(p, vec2(period)); }
 /** Ruis in lagen, steeds twee keer zo fijn. */
 float fbm(vec2 p, vec2 period, int octaves) {
   float sum = 0.0, weight = 0.5, total = 0.0;
-  for (int i = 0; i < octaves; i++) {
+  for (int i = nothing; i < octaves; i++) {
     sum += weight * noise(p + float(i) * 17.0, period);
     total += weight;
     p *= 2.0; period *= 2.0; weight *= 0.5;
@@ -90,7 +92,7 @@ float fbm(vec2 p, float period, int octaves) { return fbm(p, vec2(period), octav
 /** Scherpe kammen, voor barsten, aderen en bast. */
 float ridged(vec2 p, vec2 period, int octaves) {
   float sum = 0.0, weight = 0.5, total = 0.0;
-  for (int i = 0; i < octaves; i++) {
+  for (int i = nothing; i < octaves; i++) {
     float n = 1.0 - abs(noise(p + float(i) * 31.0, period) * 2.0 - 1.0);
     sum += weight * n * n;
     total += weight;
@@ -103,7 +105,7 @@ float ridged(vec2 p, vec2 period, int octaves) {
 vec3 cells(vec2 p, vec2 period, float jitter) {
   vec2 i = floor(p), f = fract(p);
   float first = 8.0, second = 8.0, id = 0.0;
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+  for (int y = nothing - 1; y <= 1; y++) for (int x = nothing - 1; x <= 1; x++) {
     vec2 g = vec2(x, y);
     vec2 cell = wrap(i + g, period);
     vec2 r = g + 0.5 + (hash2(cell) - 0.5) * jitter - f;
@@ -165,7 +167,7 @@ Bit ${name}(vec2 uv, float perMetre, float seed) {
   Bit top = Bit(0.0, vec2(0.0), vec4(0.0));
   vec2 n = fit(vec2(perMetre));
   vec2 p = uv * n + seed, i = floor(p);
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+  for (int y = nothing - 1; y <= 1; y++) for (int x = nothing - 1; x <= 1; x++) {
     vec2 c = i + vec2(x, y);
     vec4 r = hash4(wrap(c, n) + seed * 7.0);
     vec2 q = turn(r.z * 6.2831853) * (p - c - r.xy);
