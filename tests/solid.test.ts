@@ -21,6 +21,7 @@ import {
   type PigeonInput, type PigeonState,
 } from '../src/sim/pigeon';
 import { isOver } from '../src/sim/shape';
+import { Lawn } from '../src/render/lawn';
 import { fakeCanvas } from './fakeCanvas';
 
 /** Zo ver mag beeld opzij en omhoog buiten zijn botsvorm steken: een plint, een klok, de rand onder een tafelblad. */
@@ -134,19 +135,25 @@ describe('alles is solide', () => {
   it('groeit er geen gras door de voerbakken en de zandbak', () => {
     const { bowls, sandbox } = layout;
     const boxes = [...Object.values(bowls).map(({ x, z }) => ({ x, z, r: 0.3 })), { ...sandbox, r: sandbox.depth / 2 }];
-    let blades = 0;
-    root.traverse((object) => {
-      if (!(object instanceof THREE.InstancedMesh) || object.userData.loose !== 'grass') return;
-      const place = new THREE.Matrix4();
-      for (let i = 0; i < object.count; i++) {
-        object.getMatrixAt(i, place);
-        const { x, y, z } = new THREE.Vector3().setFromMatrixPosition(place);
-        if (y < 0) continue;
-        blades++;
-        for (const box of boxes) expect(Math.hypot(x - box.x, z - box.z)).toBeGreaterThan(box.r);
+    const lawns: Lawn[] = [];
+    root.traverse((object) => object instanceof Lawn && lawns.push(object));
+    expect(lawns).toHaveLength(1);
+    const { map: grass } = lawns[0]!;
+    // Elke spriet leest op zijn eigen plek in deze kaart of hij er mag staan.
+    for (const { x, z, r } of boxes) {
+      for (let dx = -r; dx <= r; dx += 0.01) {
+        for (let dz = -r; dz <= r; dz += 0.01) if (Math.hypot(dx, dz) <= r && grass.densityAt(x + dx, z + dz) > 0) expect.fail(`gras op ${(x + dx).toFixed(2)}, ${(z + dz).toFixed(2)}`);
       }
-    });
-    expect(blades).toBeGreaterThan(2000);
+    }
+    const { minX, maxX, minZ, maxZ } = layout.bounds;
+    let [covered, all] = [0, 0];
+    for (let x = minX + 0.05; x < maxX; x += 0.1) {
+      for (let z = minZ + 0.05; z < maxZ; z += 0.1) {
+        all++;
+        if (grass.densityAt(x, z) > 0.5) covered++;
+      }
+    }
+    expect(covered / all).toBeGreaterThan(0.75);
   });
 
   it('ook in de boomgaard kun je nergens doorheen', () => {

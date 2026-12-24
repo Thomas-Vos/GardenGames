@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { garden, layout } from '../maps/garden';
 import { SAND_HEIGHT, bowlBoard, cloth, gardenThings, signBoard, type GardenLook } from '../maps/gardenThings';
 import { MODES, type GameMode } from '../sim/modes';
-import { isOver } from '../sim/shape';
 import { buildHedge } from './hedge';
 import { BowlGlow } from './bowlGlow';
 import { buildHouse } from './house';
 import { CLOSED_DOOR } from './kitchen';
+import { Lawn } from './lawn';
+import { areaOf, growsAround } from './lawnMap';
 import { PALETTE } from './palette';
 import { buildPlant } from './plants';
 import { featherShape } from './puff';
@@ -88,7 +89,6 @@ export function buildGarden(): GardenView {
     return g;
   };
 
-  const grassTexture = tex.grass();
   const fenceTexture = tex.planks('fence');
   const gateTexture = tex.planks('gate');
   const signWood = lambert('#ffffff', tex.planks('sign'));
@@ -138,65 +138,18 @@ export function buildGarden(): GardenView {
   edge(maxX, 0, depth, -Math.PI / 2);
   edge(0, maxZ, width, Math.PI, 0.8);
 
-  // --- Grond ---
-  const outside = add(new THREE.PlaneGeometry(80, 80), tiled(grassTexture, 32, 32), 0, -0.02, 0);
-  outside.rotation.x = -Math.PI / 2;
-  // Droge en donkere plekken, zodat de herhaling van de texture niet opvalt.
-  const lawnShape = new THREE.PlaneGeometry(width, depth, width * 10, depth * 10).rotateX(-Math.PI / 2);
-  // Grove vlekken licht en donker: de grond heeft veel meer punten dan er vlekken zijn.
-  const patches = Array.from({ length: 31 }, () => Array.from({ length: 37 }, () => random()));
-  const patch = (column: number, row: number) => {
-    const [c, r] = [Math.min(35, Math.floor(column)), Math.min(29, Math.floor(row))];
-    const across = (y: number) => THREE.MathUtils.lerp(patches[y]![c]!, patches[y]![c + 1]!, column - c);
-    return THREE.MathUtils.lerp(across(r), across(r + 1), row - r);
-  };
-  const lawnColors: number[] = [];
-  for (let i = 0; i < lawnShape.attributes.position!.count; i++) {
-    const x = lawnShape.attributes.position!.getX(i);
-    const z = lawnShape.attributes.position!.getZ(i);
-    const y = -z;
-    const dry = 0.5 + 0.5 * Math.sin(x * 0.9 + Math.sin(y * 0.7) * 1.7) * Math.cos(y * 1.1 - x * 0.4);
-    const light = 0.86 + patch(((x - minX) / width) * 36, ((z - minZ) / depth) * 30) * 0.14;
-    lawnColors.push(light * (0.88 + dry * 0.12), light, light * (0.95 - dry * 0.12));
-  }
-  lawnShape.setAttribute('color', new THREE.Float32BufferAttribute(lawnColors, 3));
-  const lawnMaterial = tiled(grassTexture, 5, 4.2);
-  lawnMaterial.vertexColors = true;
-  const lawn = add(drape(lawnShape), lawnMaterial, 0, 0, 0);
-  outside.castShadow = lawn.castShadow = false;
-
-  // Graspollen, laag genoeg om eroverheen te kijken.
-  const blade = new THREE.ConeGeometry(0.008, 0.1, 3);
-  blade.translate(0, 0.045, 0);
-  const tufts = new THREE.InstancedMesh(blade, lambert('#ffffff'), 4200);
-  const bladeColors = ['#5f6e42', '#70804d', '#4f5f33', '#86875a'].map((color) => new THREE.Color(color));
-  const place = new THREE.Object3D();
-  /** Geen gras door het kleed, de voerbakken, potten en andere voorwerpen op de grond. */
-  const isCovered = (x: number, z: number) => {
-    const { rug } = layout;
-    if (Math.abs(x - rug.x) < rug.width / 2 + 0.1 && Math.abs(z - rug.z) < rug.depth / 2 + 0.1) return true;
-    const { front, door } = layout.house;
-    if (x > front - door.mat.depth - 0.2 && Math.abs(z - door.z) < door.mat.width / 2 + 0.15) return true;
-    // Ruimte voor de breedte van een pol, die ook nog schuin kan staan.
-    const margin = 0.1;
-    return garden.colliders.some((c) => c.base === undefined && isOver(c, x, z, margin));
-  };
-  for (let i = 0; i < tufts.count; i += 6) {
-    const x = minX + 0.1 + random() * (width - 0.2);
-    const z = minZ + 0.1 + random() * (depth - 0.2);
-    const hidden = isCovered(x, z);
-    for (let j = 0; j < 6; j++) {
-      place.position.set(x + (random() - 0.5) * 0.07, 0, z + (random() - 0.5) * 0.07);
-      place.position.y = hidden ? -1 : garden.terrain(place.position.x, place.position.z);
-      place.rotation.set((random() - 0.5) * 0.7, random() * 3, (random() - 0.5) * 0.7);
-      place.scale.setScalar(0.7 + random() * 0.8);
-      place.updateMatrix();
-      tufts.setMatrixAt(i + j, place.matrix);
-      tufts.setColorAt(i + j, bladeColors[Math.floor(random() * bladeColors.length)]!);
-    }
-  }
-  tufts.receiveShadow = true;
-  root.add(markLoose(tufts, 'grass'));
+  // --- Grond en gras ---
+  const { rug: { x: rugX, z: rugZ, width: rugWidth, depth: rugDepth }, house: { front, door } } = layout;
+  root.add(new Lawn({
+    bounds: layout.bounds,
+    terrain: garden.terrain,
+    bare: [
+      // Met de franjes erbij.
+      { kind: 'box', x: rugX, z: rugZ, halfW: rugWidth / 2, halfD: rugDepth / 2 + 0.07 },
+      areaOf({ minX: front - door.mat.depth - 0.12, maxX: front, minZ: door.z - door.mat.width / 2, maxZ: door.z + door.mat.width / 2 }),
+    ],
+    obstacles: garden.colliders.filter(growsAround),
+  }));
 
   // --- Schutting links, met lampjes ---
   const fence = tiled(fenceTexture, depth / 0.72, 1);

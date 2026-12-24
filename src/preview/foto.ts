@@ -85,6 +85,11 @@ export const SHOTS: Record<string, Shot> = {
   'valk-gazon': { map: falcon, from: [1.6, 0.8, 4.2], to: [-5.2, 0.7, 5.8], animals: crowd([[-1, 5, 0.6], [-2.6, 4.2, 2.4], [-0.2, 5.9, 1.2]]) },
   'valk-strook': { map: falcon, from: [-7.4, 0.8, 4.4], to: [-7.6, 0.7, -5], animals: crowd([[-7, 1.2, 0.6], [-8, -0.8, 2.4]]) },
   'valk-huis': { map: falcon, from: [6.2, 0.9, 6.4], to: [1, 1.5, -3], animals: crowd([[3.6, 3.6, 0.6], [2.2, 2.8, 2.4]]) },
+  // Gras van dichtbij: tegen de zon in, met de zon mee, langs een rand, en recht naar beneden.
+  'gras-tegen-zon': { map: garden, from: [-3.6, 0.6, -0.9], to: [-1.6, 0.05, 1.9], animals: [animal('frog', -2.7, 0.75, 0.6), animal('chicken-white', -1.7, 1.3, 2.2)] },
+  'gras-met-zon': { map: garden, from: [-0.6, 0.6, 2.2], to: [-2.6, 0.05, -0.9], animals: [animal('hedgehog', -1.7, 0.9, 0.6)] },
+  'gras-rand': { map: garden, from: [2.2, 0.42, 4.3], to: [1.3, 0, 3.2], animals: [] },
+  'gras-dichtbij': { map: garden, from: [-3, 0.3, 1.1], to: [-3, 0, 0.72], view: 45, animals: [] },
   'dieren-vogels': portrait('pigeon', 'chicken-brown', 'rooster'),
   'dieren-kippen': portrait('chicken-white', 'chicken-black'),
   'dieren-konijnen': portrait('rabbit-brown', 'rabbit-dutch', 'rabbit-lop', 'rabbit-white'),
