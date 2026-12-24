@@ -114,7 +114,7 @@ function leafShape(): THREE.BufferGeometry {
   return shape.build();
 }
 
-/** Laat bloemen en blaadjes meebuigen: plat onder een dier, en zachtjes in de wind. */
+/** Laat bloemen en blaadjes meebuigen: plat en in de schaduw onder een dier, en zachtjes in de wind. */
 function floraMaterial(through: string, sway: number): THREE.MeshStandardMaterial {
   return finish(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }), {
     patches: 0.05,
@@ -130,12 +130,15 @@ function floraMaterial(through: string, sway: number): THREE.MeshStandardMateria
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           #ifdef USE_INSTANCING
             vec3 foot = instanceMatrix[ 3 ].xyz;
-            float flat_ = 0.0;
+            float pressed = 0.0, under = 1.0;
             for ( int i = 0; i < ${MOST_FEET}; i ++ ) {
               if ( lawnFeet[ i ].w <= 0.0 ) break;
-              flat_ = max( flat_, ( 1.0 - smoothstep( 0.5, 1.2, distance( foot.xz, lawnFeet[ i ].xz ) / lawnFeet[ i ].w ) ) * ( 1.0 - smoothstep( 0.04, 0.16, lawnFeet[ i ].y - foot.y ) ) );
+              float reach = distance( foot.xz, lawnFeet[ i ].xz ) / lawnFeet[ i ].w, height = lawnFeet[ i ].y - foot.y;
+              pressed = max( pressed, ( 1.0 - smoothstep( 0.5, 1.2, reach ) ) * ( 1.0 - smoothstep( 0.04, 0.16, height ) ) );
+              under *= 1.0 - 0.62 * ( 1.0 - smoothstep( 0.35, 1.35, reach ) ) * ( 1.0 - smoothstep( 0.05, 0.4, height ) );
             }
-            transformed.y *= 1.0 - 0.75 * flat_;
+            vColor.rgb *= under;
+            transformed.y *= 1.0 - 0.75 * pressed;
             transformed.x += ${sway.toFixed(3)} * transformed.y * sin( worldTime * 2.1 + foot.x * 5.0 + foot.z * 3.0 ) * length( worldWind );
           #endif`);
       // De normaal wijst al omhoog, ook aan de onderkant.

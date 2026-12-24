@@ -73,8 +73,8 @@ vec3 lawnGlow( vec3 color, vec3 light, vec3 toEye, vec3 toSun ) {
 const BLADE_GLSL = /* glsl */`
 attribute vec2 tile;
 uniform float lawnPixel;
-varying vec3 vBlade;
-varying vec4 vCare; // zon, hemel, plek over de breedte, hoe dichtbij
+centroid varying vec3 vBlade;
+centroid varying vec4 vCare; // zon, hemel, plek over de breedte, hoe dichtbij
 uvec3 lawnMix( uvec3 v ) {
   v = v * 1664525u + 1013904223u;
   v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
@@ -95,32 +95,32 @@ const BLADE_MAIN = /* glsl */`
   float across = position.x, t = position.y;
   int number = int( position.z + 0.5 );
   ivec2 here = ivec2( floor( tile + 0.5 ) );
-  vec3 r = lawnRandom( ivec3( here, number ) ), q = lawnRandom( ivec3( here.yx, number + 8192 ) );
   // Deze reeks verdeelt elk aantal sprieten netjes, dus er kunnen er steeds minder staan zonder gaten.
   vec2 root = ( vec2( here ) + fract( float( number + 1 ) * vec2( 0.75487766625, 0.569840291 ) + lawnRandom( ivec3( here, -5 ) ).xy ) ) * ${TILE.toFixed(2)};
-  root += ( r.xy - 0.5 ) * 0.024;
-  // Gras groeit in polletjes: naar het hart toe geschoven en ervandaan gebogen.
-  vec2 bunch = floor( root / 0.055 + 0.35 * sin( root.yx * 31.0 ) );
-  vec3 b = lawnRandom( ivec3( ivec2( bunch ), 77 ) );
-  vec2 fromHeart = root / 0.055 + 0.35 * sin( root.yx * 31.0 ) - bunch - 0.2 - 0.6 * b.xy;
-  root -= fromHeart * 0.055 * 0.32;
-
-  vec4 ground = textureLod( lawnGround, lawnSpot( root ), 0.0 );
-  vec4 look = textureLod( lawnLook, lawnSpot( root ), 0.0 );
   float away = distance( root, cameraPosition.xz );
   float share = lawnShare( away );
-  float alive = saturate( ( share - ( position.z + 0.5 ) / lawnReach.x ) / ( share * 0.35 + 1e-5 ) );
-  // Waar weinig staat, staat het in losse pollen.
-  float needs = mix( fract( b.x * 7.3 + b.z * 3.1 ), q.z, 0.25 + 0.75 * ground.w ) * 0.9;
-  float grows = smoothstep( ${GAP}, ${GAP} + 0.016, ground.y - 0.014 * r.z ) * smoothstep( needs, needs + 0.1, ground.w );
-  float high = ground.z * ( 0.55 + 0.75 * q.y ) * ( 0.78 + 0.44 * b.z ) * ( b.z > 0.965 ? 1.45 : 1.0 );
-  high = min( high, 0.115 );
-  float small = grows * alive;
-  vec3 place = vec3( root.x, ground.x, root.y ), objectNormal = vec3( 0.0, 1.0, 0.0 );
+  float small = saturate( ( share - ( position.z + 0.5 ) / lawnReach.x ) / ( share * 0.35 + 1e-5 ) );
+  vec3 place = vec3( root.x, 0.0, root.y ), objectNormal = vec3( 0.0, 1.0, 0.0 );
   vBlade = vec3( 0.0 );
   vCare = vec4( 0.0 );
   // Wie hier niet mag staan, blijft een punt zonder grootte.
   if ( small > 0.0 ) {
+    vec3 r = lawnRandom( ivec3( here, number ) ), q = lawnRandom( ivec3( here.yx, number + 8192 ) );
+    root += ( r.xy - 0.5 ) * 0.024;
+    // Gras groeit in polletjes: naar het hart toe geschoven en ervandaan gebogen.
+    vec2 bunch = floor( root / 0.055 + 0.35 * sin( root.yx * 31.0 ) );
+    vec3 b = lawnRandom( ivec3( ivec2( bunch ), 77 ) );
+    vec2 fromHeart = root / 0.055 + 0.35 * sin( root.yx * 31.0 ) - bunch - 0.2 - 0.6 * b.xy;
+    root -= fromHeart * 0.055 * 0.32;
+
+    vec4 ground = textureLod( lawnGround, lawnSpot( root ), 0.0 );
+    vec4 look = textureLod( lawnLook, lawnSpot( root ), 0.0 );
+    place = vec3( root.x, ground.x, root.y );
+    // Waar weinig staat, staat het in losse pollen.
+    float needs = mix( fract( b.x * 7.3 + b.z * 3.1 ), q.z, 0.25 + 0.75 * ground.w ) * 0.9;
+    small *= smoothstep( ${GAP}, ${GAP} + 0.016, ground.y - 0.014 * r.z ) * smoothstep( needs, needs + 0.1, ground.w );
+    float high = ground.z * ( 0.55 + 0.75 * q.y ) * ( 0.78 + 0.44 * b.z ) * ( b.z > 0.965 ? 1.45 : 1.0 );
+    high = min( high, 0.115 );
 
     // Dieren duwen het gras plat en opzij, en nemen licht weg.
     vec2 push = vec2( 0.0 );
@@ -200,8 +200,8 @@ function bladeMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
         .replace('#include <begin_vertex>', 'vec3 transformed = place;');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>
-          varying vec3 vBlade;
-          varying vec4 vCare;`)
+          centroid varying vec3 vBlade;
+          centroid varying vec4 vCare;`)
         .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${GLOW_GLSL}`)
         // Een lichte nerf in het midden.
         .replace('#include <color_fragment>', `diffuseColor.rgb = vBlade * ( 1.0 + vCare.w * 0.4 * ( 0.35 - abs( vCare.z ) ) );
