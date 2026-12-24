@@ -47,15 +47,20 @@ export interface Finish {
   extend?: (shader: THREE.WebGLProgramParametersWithUniforms) => void;
   /** Verplicht bij `extend`: een naam, zodat materialen met dezelfde shader hem delen. */
   key?: string;
+  /** Kleur, glans, metaal, vlekken en vuil komen per hoekpunt uit `color` en `gloss`. Zie `together`. */
+  pooled?: boolean;
 }
+
+const PATCHES = 0.12;
 
 /**
  * Laat een materiaal meedoen met de wereld: ingepakte plaatjes, vlekken, vuil bij de grond en licht in kamers.
  * Elk vast materiaal in het spel gaat hier doorheen.
  */
-export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patches = 0.12, grime = 0, through, extend, key = '' }: Finish = {}): M {
+export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patches = PATCHES, grime = 0, through, extend, key = '', pooled = false }: Finish = {}): M {
   const { isPacked = false, isPainted = false, fuzz = 0 } = material.userData as { isPacked?: boolean; isPainted?: boolean; fuzz?: number };
   const shine = through === undefined ? null : new THREE.Color(through);
+  const own = pooled ? { rough: 'vGloss.x', metal: 'vGloss.y', patches: 'vGloss.z', grime: 'vGloss.w' } : { rough: 'roughness', metal: 'metalness', patches: 'patches', grime: 'grime' };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, worldUniforms(), { patches: { value: patches }, grime: { value: grime }, through: { value: shine ?? new THREE.Color(0) }, fuzz: { value: fuzz } });
     shader.vertexShader = shader.vertexShader
@@ -79,10 +84,10 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
         ${WORLD_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float patchy = placeNoise( vPlace * 0.9 ) * 0.6 + placeNoise( vPlace * 3.7 + 9.0 ) * 0.4;
-        diffuseColor.rgb *= 1.0 + ( patchy - 0.5 ) * 2.0 * patches;
+        diffuseColor.rgb *= 1.0 + ( patchy - 0.5 ) * 2.0 * ${own.patches};
         #ifdef HAS_GRIME
           float low = 1.0 - smoothstep( 0.0, 0.18 + 0.34 * placeNoise( vPlace * vec3( 5.0, 1.0, 5.0 ) ), vPlace.y );
-          diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.42, 0.44, 0.33 ), low * grime );
+          diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.42, 0.44, 0.33 ), low * ${own.grime} );
         #endif`)
       .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
         #if defined( SHINES_THROUGH ) && NUM_DIR_LIGHTS > 0
@@ -111,16 +116,27 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
             reflectedLight.indirectDiffuse += through * behindIt;
           #endif
         }`);
+    if (pooled) {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec4 gloss;\nvarying vec4 vGloss;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGloss = gloss;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec4 vGloss;')
+        .replace('#include <metalnessmap_fragment>', `float metalnessFactor = ${own.metal};`);
+      if (!isPacked) shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `float roughnessFactor = ${own.rough};`);
+      // Verf heeft de kleur alleen waar hij nog zit, dus daar gaat de kleur hieronder door het plaatje.
+      if (isPainted) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '');
+    }
     if (isPainted) {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <map_fragment>', `vec4 painted = texture2D( map, vMapUv );
-          diffuseColor.rgb = painted.rgb * mix( vec3( 1.0 ), diffuseColor.rgb, painted.a );`);
+          diffuseColor.rgb = painted.rgb * mix( vec3( 1.0 ), diffuseColor.rgb${pooled ? ' * vColor.rgb' : ''}, painted.a );`);
     }
     if (isPacked) {
       // Rood en groen de normaal, blauw de ruwheid, alfa het licht in de kieren. Zie `Baked`.
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <roughnessmap_fragment>', `vec4 packed = texture2D( normalMap, vNormalMapUv );
-          float roughnessFactor = clamp( roughness * packed.b, 0.03, 1.0 );`)
+          float roughnessFactor = clamp( ${own.rough} * packed.b, 0.03, 1.0 );`)
         .replace('#include <normal_fragment_maps>', `vec2 bend = packed.xy * 2.0 - 1.0;
           normal = normalize( tbn * vec3( bend * normalScale, sqrt( saturate( 1.0 - dot( bend, bend ) ) ) ) );`)
         .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= computeMultiBounceOcclusion( packed.a, material.diffuseContribution );
@@ -129,8 +145,8 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
     }
     extend?.(shader);
   };
-  material.defines = { ...material.defines, ...(grime > 0 && { HAS_GRIME: '' }), ...(shine && { SHINES_THROUGH: '' }), ...(fuzz > 0 && { IS_FUZZY: '' }) };
-  material.customProgramCacheKey = () => `wereld ${isPacked} ${isPainted} ${key}`;
+  material.defines = { ...material.defines, ...((grime > 0 || pooled) && { HAS_GRIME: '' }), ...(shine && { SHINES_THROUGH: '' }), ...(fuzz > 0 && { IS_FUZZY: '' }) };
+  material.customProgramCacheKey = () => `wereld ${isPacked} ${isPainted} ${pooled} ${key}`;
   return material;
 }
 
@@ -153,6 +169,40 @@ export const grainOf = (material: THREE.Material): Grain => (material.userData.g
 
 const shared = new Map<string, THREE.MeshStandardMaterial>();
 
+/** Wat materialen met hetzelfde plaatje gemeen hebben. */
+interface Family {
+  key: string;
+  patches: number;
+  grime: number;
+  /** Maakt het ene materiaal waar de hele familie mee getekend kan worden. */
+  build: () => THREE.MeshStandardMaterial;
+}
+const families = new WeakMap<THREE.Material, Family>();
+
+/** Welke materialen samen in één keer getekend kunnen worden. Materialen met een eigen shader of een gloed horen nergens bij. */
+export function familyOf(material: THREE.Material): string | null {
+  const family = families.get(material);
+  if (!family || material.transparent || (material as THREE.MeshStandardMaterial).emissive.getHex() !== 0) return null;
+  return family.key;
+}
+
+/** Zet wat dit materiaal eigen heeft in de hoekpunten van een vorm, en geeft het materiaal terug dat de hele familie deelt. */
+export function together(material: THREE.MeshStandardMaterial, geometry: THREE.BufferGeometry): THREE.MeshStandardMaterial {
+  const { key, patches, grime, build } = families.get(material)!;
+  const { count } = geometry.attributes.position!;
+  const own = material.vertexColors ? geometry.attributes.color : undefined;
+  const { color: { r, g, b }, roughness, metalness } = material;
+  const [colors, gloss] = [new Float32Array(count * 3), new Float32Array(count * 4)];
+  for (let i = 0; i < count; i++) {
+    colors.set(own ? [r * own.getX(i), g * own.getY(i), b * own.getZ(i)] : [r, g, b], i * 3);
+    gloss.set([roughness, metalness, patches, grime], i * 4);
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3)).setAttribute('gloss', new THREE.BufferAttribute(gloss, 4));
+  const known = shared.get(key) ?? build();
+  shared.set(key, known);
+  return known;
+}
+
 /**
  * Een echt oppervlak, zoals `surface('baksteen')`. De vorm heeft een uv in meters nodig: zie src/render/metric.ts.
  * Twee keer hetzelfde vragen geeft hetzelfde materiaal, dan kan het samen getekend worden.
@@ -170,6 +220,11 @@ export function surface(name: SurfaceName, options: SurfaceOptions = {}): THREE.
   material.name = name;
   Object.assign(material.userData, { isPacked: true, isPainted: recipe.painted ?? false, fuzz: recipe.fuzz ?? 0, grain: recipe.grain });
   finish(material, rest);
+  // Bij verf met een kleur per hoekpunt gaat die kleur ook over de kale plekken. Dat kan een familie niet.
+  if (key && !rest.through && !rest.pooled && !(recipe.painted && vertexColors)) {
+    const build = () => surface(name, { relief, side, vertexColors: true, pooled: true });
+    families.set(material, { key: `familie ${name} ${relief} ${side}`, patches: rest.patches ?? PATCHES, grime: rest.grime ?? 0, build });
+  }
   if (key) shared.set(key, material);
   return material;
 }
@@ -181,6 +236,10 @@ export function plain(color: THREE.ColorRepresentation, rough = 0.7, metal = 0, 
   const known = key && shared.get(key);
   if (known) return known;
   const material = finish(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, side, vertexColors }), rest);
+  if (key && !rest.through && !rest.pooled) {
+    const build = () => plain('#ffffff', 1, 0, { side, vertexColors: true, pooled: true });
+    families.set(material, { key: `familie effen ${side}`, patches: rest.patches ?? PATCHES, grime: rest.grime ?? 0, build });
+  }
   if (key) shared.set(key, material);
   return material;
 }
