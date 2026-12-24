@@ -9,6 +9,8 @@ export interface Look {
   mark?: number;
   /** Hoe dun de huid is: door 1 schijnt de zon heen, zoals bij een oor. */
   thin?: number;
+  /** Hoe nat kale huid glimt, van 0 tot 1, zoals een neus. */
+  wet?: number;
   /** Lengte van het haar, in meters. */
   fur?: number;
   /** De kant op waar het haar ligt. Langer is platter; 0 staat rechtop. */
@@ -40,12 +42,12 @@ export class Pelt {
   /** Voegt een punt toe en geeft zijn nummer terug. */
   point(at: Point, normal: Point, look: Look, bones: readonly number[], weights: readonly number[], uv: readonly [number, number] = [0, 0]): number {
     const { data } = this;
-    const { color, mark = -1, thin = 0, fur = 0, comb = [0, 0, 0] } = look;
+    const { color, mark = -1, thin = 0, wet = 0, fur = 0, comb = [0, 0, 0] } = look;
     data.position.push(...at);
     data.normal.push(...normal);
     data.color.push(color.r, color.g, color.b);
     data.uv.push(...uv);
-    data.extra.push(mark, thin);
+    data.extra.push(mark, thin - wet);
     // Haar ligt langs de huid, nooit erin.
     const into = comb[0] * normal[0] + comb[1] * normal[1] + comb[2] * normal[2];
     data.fur.push(comb[0] - normal[0] * into, comb[1] - normal[1] * into, comb[2] - normal[2] * into, fur);

@@ -3,7 +3,7 @@ import { order } from '../baker';
 import { quality } from '../quality';
 import { recipes } from '../surfaces';
 import { AnimalModel, hopPhase, type Motion } from './animal';
-import { Clay, type Cast, type Point } from './clay';
+import { Clay, apart, mix, smooth, type Cast, type Point } from './clay';
 import { eyeMaterial, eyeShape, type EyeKind } from './eyes';
 import { furMaterial, skinMaterial, type Coat } from './fur';
 import { Pelt, dress, skeletonOf, type Layer, type Look, type Spot } from './pelt';
@@ -70,11 +70,6 @@ const BREEDS = {
 
 export type RabbitCoat = keyof typeof BREEDS;
 
-const smooth = (from: number, to: number, x: number) => {
-  const t = Math.max(0, Math.min(1, (x - from) / (to - from)));
-  return t * t * (3 - 2 * t);
-};
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Een plek op de kop, gezien vanuit de tuin in rust. */
 const onHead = ([x, y, z]: Point): Point => [x, y + NECK.y, z + NECK.z];
 
@@ -128,7 +123,6 @@ function sculpt(fine: boolean): Clay {
     .limb(head, onHead([0.001, -0.0072, -0.1055]), onHead([0.0135, -0.0105, -0.09]), 0.0012, 0.0008, { twin: head, blend: 0.002, cut: true });
 }
 
-const apart = (x: number, y: number, z: number, [a, b, c]: Point) => Math.hypot(x - a, y - b, z - c);
 const eyeSpot = onHead(EYE.at);
 const noseSpot = onHead(NOSE);
 /** Boven nul op de kale, heel fijne plekken: de oogleden en de neus. */

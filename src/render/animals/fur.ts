@@ -138,6 +138,8 @@ export function skinMaterial({ second = '#ffffff', deep = '#8a7f78' }: Coat, vei
             inside = texture2D( veins, vSheet ).rgb;
             diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * inside * 1.35, vExtra.y * ( 1.0 - covered ) );
           }` : ''}`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          roughnessFactor = mix( roughnessFactor, 0.24, saturate( - vExtra.y ) );`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           // Fijne poriën en plooitjes, zodat blote huid niet van plastic lijkt.
           vec3 pores = vec3( placeNoise( vRoot * 1700.0 ), placeNoise( vRoot * 1700.0 + 31.0 ), placeNoise( vRoot * 1700.0 + 57.0 ) ) - 0.5;

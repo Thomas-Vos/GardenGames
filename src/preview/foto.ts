@@ -160,12 +160,12 @@ const closeUp = (kind: AnimalKind, turn: number, { far = 0.72, up = 0.3, look = 
 });
 /** De foto valt midden in deze emote. */
 const emoting = (emote: Emote, before = 1): Spot['doing'] => (time) => (time > SETTLED - before ? { emotes: 1, emote } : { emotes: 0, emote: 0 });
-const allAround = (name: string, kind: AnimalKind): Record<string, Shot> => ({
+const allAround = (name: string, kind: AnimalKind, head = 0.21): Record<string, Shot> => ({
   [`${name}-voor`]: closeUp(kind, Math.PI - 0.45),
   [`${name}-zij`]: closeUp(kind, Math.PI / 2 + 0.1),
   [`${name}-achter`]: closeUp(kind, 0.35),
   [`${name}-tegenlicht`]: closeUp(kind, 2.4, { against: true }),
-  [`${name}-kop`]: closeUp(kind, Math.PI - 0.9, { far: 0.42, up: 0.3, look: 0.21 }),
+  [`${name}-kop`]: closeUp(kind, Math.PI - 0.9, { far: 0.42, up: head + 0.09, look: head }),
 });
 
 export const SHOTS: Record<string, Shot> = {
@@ -247,6 +247,10 @@ export const SHOTS: Record<string, Shot> = {
   ...allAround('konijn-wit', 'rabbit-white'),
   ...allAround('konijn-hollander', 'rabbit-dutch'),
   ...allAround('konijn-hangoor', 'rabbit-lop'),
+  ...allAround('egel', 'hedgehog', 0.1),
+  'egel-loopt': closeUp('hedgehog', Math.PI - 0.9, { speed: 1 }),
+  'egel-snuffelt': closeUp('hedgehog', Math.PI - 0.9, { doing: emoting(3) }),
+  'egel-valt': closeUp('hedgehog', Math.PI - 0.6, { up: 0.5, look: 0.08, doing: (time) => ({ dead: time > SETTLED - 1 }) }),
   'konijn-huppelt': closeUp('rabbit-brown', Math.PI / 2 + 0.3, { speed: 1.2 }),
   'konijn-springt': closeUp('rabbit-dutch', Math.PI / 2 + 0.4, { up: 0.45, look: 0.35, doing: () => ({ y: 0.25 }) }),
   'konijn-graaft': { map: garden, from: [2.35, 0.32, 2.15], to: [2.9, 0.13, 1.6], view: 38, animals: [animal('rabbit-dutch', 2.9, 1.6, -2.1)] },

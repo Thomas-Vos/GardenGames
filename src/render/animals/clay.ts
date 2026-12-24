@@ -5,6 +5,14 @@
 
 export type Point = readonly [x: number, y: number, z: number];
 
+export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+/** Loopt vloeiend van 0 bij `from` naar 1 bij `to`. Mag ook andersom. */
+export const smooth = (from: number, to: number, x: number) => {
+  const t = Math.max(0, Math.min(1, (x - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+export const apart = (x: number, y: number, z: number, [a, b, c]: Point) => Math.hypot(x - a, y - b, z - c);
+
 export interface ClayOptions {
   /** Over zoveel meter loopt dit stuk over in wat er al is. */
   blend?: number;
@@ -254,7 +262,7 @@ export class Clay {
     const positions: number[] = [];
     const normals: number[] = [];
     const corners = new Int32Array(nx * ny * nz).fill(-1);
-    const smooth = Math.max(0.0007, cell * 0.3);
+    const about = Math.max(0.0007, cell * 0.3);
     const corner = new Float64Array(8);
     visit(0, (i, j, k, pieces) => {
       let inside = 0;
@@ -282,11 +290,11 @@ export class Clay {
         }
       }
       let [px, py, pz] = [ox + (i + x / count) * cell, oy + (j + y / count) * cell, oz + (k + z / count) * cell];
-      let normal = this.normal(px, py, pz, smooth, pieces);
+      let normal = this.normal(px, py, pz, about, pieces);
       for (let step = 0; step < 2; step++) {
         const d = Math.max(-cell, Math.min(cell, this.distance(px, py, pz, pieces)));
         [px, py, pz] = [px - normal[0] * d, py - normal[1] * d, pz - normal[2] * d];
-        normal = this.normal(px, py, pz, smooth, pieces);
+        normal = this.normal(px, py, pz, about, pieces);
       }
       corners[at(i, j, k)] = positions.length / 3;
       positions.push(px, py, pz);
