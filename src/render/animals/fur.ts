@@ -83,7 +83,7 @@ export interface Coat {
   gloss?: number;
   /** Hoe ver haren in lokken bij elkaar staan, van 0 tot 1. */
   clumps?: number;
-  /** Hoe ver licht onder blote huid door kruipt, van 0 tot 1. Dan wordt de rand van een schaduw warm rood. */
+  /** Hoe ver licht onder blote huid door kruipt, van 0 tot 1. Dan wordt de rand van een schaduw warm rood, en is `Look.uv[0]` hoe diep een plek in een plooi ligt. */
   soft?: number;
 }
 
@@ -95,18 +95,18 @@ export const thinCoat = (coat: Coat, spacing: number): Coat => ({
 /** Licht van de zon dat door iets duns heen komt, ook als het zichzelf in de schaduw zet. `thick` is ruim de dikte. */
 export const SUN_THROUGH = /* glsl */`
 #if NUM_DIR_LIGHTS > 0
-  /** Of iets anders in de zon staat. Het dunne ding zelf telt niet. */
-  float sunShade() {
+  /** Of iets anders in de zon staat. Wat dichterbij is dan skip (als deel van de diepte van de schaduwkaart) telt niet. */
+  float sunShade( float skip ) {
     #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
       DirectionalLightShadow lit = directionalLightShadows[ 0 ];
-      return getShadow( directionalShadowMap[ 0 ], lit.shadowMapSize, lit.shadowIntensity, lit.shadowBias - 0.0011, lit.shadowRadius, vDirectionalShadowCoord[ 0 ] );
+      return getShadow( directionalShadowMap[ 0 ], lit.shadowMapSize, lit.shadowIntensity, lit.shadowBias - skip, lit.shadowRadius, vDirectionalShadowCoord[ 0 ] );
     #else
       return 1.0;
     #endif
   }
   vec3 sunThrough( vec3 normal, vec3 viewDir ) {
     vec3 toSun = directionalLights[ 0 ].direction;
-    float shade = sunShade();
+    float shade = sunShade( 0.0011 );
     float behind = 0.45 + 0.55 * pow( saturate( dot( viewDir, - toSun ) ), 2.0 );
     return directionalLights[ 0 ].color * shade * saturate( - dot( normal, toSun ) ) * behind * RECIPROCAL_PI;
   }
@@ -120,7 +120,7 @@ const SUN_UNDER = /* glsl */`
   vec3 sunUnder( vec3 normal ) {
     float facing = dot( normal, directionalLights[ 0 ].direction );
     vec3 wrapped = max( vec3( 0.0 ), ( facing + vec3( 0.32, 0.14, 0.09 ) ) / ( 1.0 + vec3( 0.32, 0.14, 0.09 ) ) );
-    return directionalLights[ 0 ].color * max( vec3( 0.0 ), wrapped - saturate( facing ) ) * sunShade() * RECIPROCAL_PI;
+    return directionalLights[ 0 ].color * max( vec3( 0.0 ), wrapped - saturate( facing ) ) * sunShade( 0.0001 ) * RECIPROCAL_PI;
   }
 #else
   vec3 sunUnder( vec3 normal ) { return vec3( 0.0 ); }
@@ -184,12 +184,22 @@ export function skinMaterial({ second = '#ffffff', deep = '#8a7f78', soft = 0 }:
         .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${SUN_THROUGH}${SUN_UNDER}`)
         .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
           if ( vExtra.y > 0.01 ) reflectedLight.directDiffuse += sunThrough( geometryNormal, geometryViewDir ) * inside * vec3( 1.25, 0.5, 0.34 ) * vExtra.y * 1.5;
+          // Onder mensenhuid zit overal bloed. Groen licht van het gras komt er niet groen of geel van terug.
+          irradiance = mix( irradiance, dot( irradiance, vec3( 0.3, 0.5, 0.2 ) ) * vec3( 1.1, 0.97, 0.95 ), min( 1.0, 2.0 * soft ) );
           if ( soft > 0.0 ) reflectedLight.directDiffuse += sunUnder( geometryNormal ) * diffuseColor.rgb * soft;`)
         .replace('#include <aomap_fragment>', `#include <aomap_fragment>
           float open = mix( 1.0, mix( 0.72, 0.35, smoothstep( 0.002, 0.007, vLong ) ), covered );
           reflectedLight.indirectDiffuse *= open;
           reflectedLight.indirectSpecular *= open * 0.6;
-          reflectedLight.directSpecular *= open * open;`);
+          reflectedLight.directSpecular *= open * open;
+          if ( soft > 0.0 ) {
+            // In een plooi blijft vooral rood licht hangen, en er spiegelt geen lucht in. De schaduwkaart is te grof voor een mondhoek.
+            float shut = saturate( vSheet.x );
+            reflectedLight.indirectDiffuse *= pow( vec3( 1.0 - shut ), vec3( 0.75, 1.0, 1.05 ) );
+            reflectedLight.indirectSpecular *= ( 1.0 - shut ) * ( 1.0 - shut );
+            reflectedLight.directDiffuse *= 1.0 - shut;
+            reflectedLight.directSpecular *= 1.0 - shut;
+          }`);
     },
   });
 }

@@ -25,7 +25,7 @@ const EYES = {
   pink: { iris: '#c9868a', rim: '#9c3d48', pupil: '#7a1220', white: '#d9b3b0', depth: 0.42, hole: [0.46, 0.5], glow: 0.5 },
   bead: { iris: '#1c120d', rim: '#0a0706', pupil: '#030303', white: '#0a0706', depth: 0.3, hole: [0.8, 0.8], glow: 0.1 },
   frog: { iris: '#927540', rim: '#3a2810', pupil: '#060504', white: '#2c2411', depth: 0.36, hole: [0.54, 0.3], glow: 0.3 },
-  child: { iris: '#5d8296', rim: '#22343f', pupil: '#060606', white: '#ece5de', depth: 0.82, hole: [0.42, 0.42], glow: 0.35 },
+  child: { iris: '#8a6342', rim: '#38220f', pupil: '#070505', white: '#e2d9d1', depth: 0.845, hole: [0.46, 0.46], glow: 0.3 },
 } satisfies Record<string, Eye>;
 
 export type EyeKind = keyof typeof EYES;

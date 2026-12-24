@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Clay, mix, smooth, type Net, type NetOptions, type Point } from './animals/clay';
 import { order } from './baker';
 import { finish, plain, surface } from './surface';
@@ -269,14 +270,14 @@ const drop = (net: Net): THREE.BufferGeometry => {
 };
 
 /** Twee koperen knopen, op de borst waar de banden vastzitten. */
-function buttons(clay: Clay): THREE.BufferGeometry[] {
-  return [-1, 1].map((side) => {
+function buttons(clay: Clay, sides: number): THREE.BufferGeometry {
+  return mergeGeometries([-1, 1].map((side) => {
     const [x, y, z] = clay.land([side * 0.0475, 0.664, -0.2], [0, 0, 1]);
     const [nx, ny, nz] = clay.normal(x, y, z, 0.004);
     const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(nx, ny, nz));
     const profile = [[0, 0.0042], [0.0045, 0.004], [0.0058, 0.0046], [0.0078, 0.0044], [0.0086, 0.003], [0.0082, 0]] as const;
-    return new THREE.LatheGeometry(profile.map(([r, up]) => new THREE.Vector2(r, up)).reverse(), 18).applyQuaternion(turn).translate(x, y, z);
-  });
+    return new THREE.LatheGeometry(profile.map(([r, up]) => new THREE.Vector2(r, up)).reverse(), sides).applyQuaternion(turn).translate(x, y, z);
+  }));
 }
 
 export interface Garment {
@@ -284,24 +285,29 @@ export interface Garment {
   material: THREE.Material;
 }
 
-/** Wat om het lijf en de benen zit. */
-export function bodyClothes(): Garment[] {
+let fabrics: { body: THREE.Material; sleeve: THREE.Material; boots: THREE.Material } | null = null;
+const materials = () => (fabrics ??= { body: clothes(true), sleeve: clothes(false), boots: rubber() });
+
+/** Wat om het lijf en de benen zit. `isFine` is voor dichtbij. */
+export function bodyClothes(isFine: boolean): Garment[] {
   const clay = trunk();
   const net = (from: Clay, options: NetOptions, folds: (x: number, y: number, z: number) => number) => pleat(from.net(options), folds);
   const collar = (_x: number, y: number) => y - 0.768;
-  const [brass, wool] = [plain('#b98f4e', 0.36, 1), clothes(true)];
-  const axis = () => [0, 0.004] as const;
+  const cell = (near: number, far: number) => (isFine ? near : far);
+  const wool = (shape: Net) => rolled(shape, () => [0, 0.004], 3);
   return [
-    { shape: rolled(net(clay, { cell: 0.0135, within: (x, y) => -collar(x, y) }, trouserFolds), axis, 3), material: wool },
-    { shape: rolled(net(clay, { cell: 0.0092, within: collar }, () => 0), axis, 3), material: wool },
-    { shape: drop(flatten(boots().net({ cell: 0.0125 }))), material: rubber() },
-    ...buttons(clay).map((shape) => ({ shape, material: brass })),
+    { shape: mergeGeometries([
+      wool(net(clay, { cell: cell(0.0138, 0.04), within: (x, y) => -collar(x, y) }, trouserFolds)),
+      wool(net(clay, { cell: cell(0.0095, 0.018), within: collar }, () => 0)),
+    ]), material: materials().body },
+    { shape: drop(flatten(boots().net({ cell: cell(0.0125, 0.035) }))), material: materials().boots },
+    { shape: buttons(clay, cell(18, 6)), material: plain('#b98f4e', 0.36, 1) },
   ];
 }
 
 /** Eén mouw, met zijn schouder op nul. Buigt bij de elleboog: gewricht 0 is de schouder, 1 de onderarm. */
-export function sleeveClothes(): Garment {
-  const cast = sleeve().cast({ cell: 0.0118 }, 0.01);
+export function sleeveClothes(isFine: boolean): Garment {
+  const cast = sleeve().cast({ cell: isFine ? 0.012 : 0.026 }, 0.01);
   const axis = (y: number) => {
     const t = Math.max(0, Math.min(1, (y - ELBOW[1]) / (WRIST[1] - ELBOW[1])));
     return [mix(ELBOW[0], WRIST[0], t), mix(ELBOW[2], WRIST[2], t)] as const;
@@ -318,5 +324,5 @@ export function sleeveClothes(): Garment {
   }
   shape.setAttribute('skinIndex', new THREE.BufferAttribute(bones, 4));
   shape.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));
-  return { shape, material: clothes(false) };
+  return { shape, material: materials().sleeve };
 }

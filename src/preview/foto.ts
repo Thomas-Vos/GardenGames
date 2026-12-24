@@ -301,6 +301,11 @@ export const SHOTS: Record<string, Shot> = {
   'kindje-roept': child(-0.35, 1.9, 0.5, 0.6, 42, true),
   'kindje-gezicht': child(0.35, 0.75, 0.86, 0.9, 30),
   'kindje-gezicht-roept': child(-0.5, 0.75, 0.8, 0.9, 32, true),
+  'kindje-gezicht-recht': child(0, 0.75, 0.9, 0.92, 28),
+  'kindje-gezicht-zij': child(1.45, 0.75, 0.9, 0.92, 28),
+  /** Zoals een dier het kindje ziet, van een paar meter en van ver. */
+  'kindje-3m': child(0.25, 3, 0.42, 0.6, 50),
+  'kindje-7m': child(0.5, 7, 0.55, 0.7, 50),
   'kindje-romp': child(0.5, 0.75, 0.62, 0.56, 38),
   'kindje-laarzen': child(0.7, 0.75, 0.35, 0.16, 36),
   /** Zoals een dier het ziet. */
