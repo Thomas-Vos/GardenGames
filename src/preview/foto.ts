@@ -27,6 +27,8 @@ interface Shot {
   /** Kijkhoek in graden, voor een close-up. */
   view?: number;
   animals: readonly Spot[];
+  /** Gebeurt vlak voor de foto. Daarna staat de tijd stil. */
+  happens?: (view: SceneView) => void;
   /** Laat in plaats van de tuin dit zien. */
   stage?: () => THREE.Object3D;
 }
@@ -60,6 +62,12 @@ export const SHOTS: Record<string, Shot> = {
   'hemel-zon': { map: garden, from: [0, 2, 0], to: [0.5, 2.6, 1], view: 75, animals: [], stage: () => new THREE.Group() },
   tegenlicht: { map: orchard, from: [-2.4, 0.6, -4.2], to: [0.6, 0.75, 2.4], animals: crowd([[-1.4, -2.2, 0.6], [0.2, -1.4, 1.4], [-0.6, 0.4, 2.6]]) },
   voeten: { map: garden, from: [0.75, 0.24, 1.55], to: [0.1, 0.06, 0.9], view: 40, animals: [animal('chicken-white', 0.1, 0.9, 1.2), animal('rabbit-brown', -0.35, 1.05, 0.4)] },
+  /** Een dier dat verandert, en twee dieren in het zandbad. */
+  stof: {
+    map: garden, from: [1.5, 0.55, 3.1], to: [2.75, 0.2, 1.5], view: 50,
+    animals: [animal('chicken-white', 2.75, 1.45, 0.6), animal('rabbit-brown', 3.25, 1.75, 1.8), animal('pigeon', 1.7, 1.4, 2)],
+    happens: (view) => view['puff']({ id: 9, x: 1.7, y: garden.terrain(1.7, 1.4), z: 1.4, yaw: 0, speed: 0, pecks: 0 }),
+  },
   keuken: { map: hideHouse, from: [6.9, 0.75, 5.2], to: [9.4, 0.8, 2.2], animals: crowd([[8.3, 3.2, 1.2]]) },
   woonkamer: { map: hideHouse, from: [9.7, 0.8, -0.7], to: [7.4, 0.55, -4.4], animals: crowd([[8.4, -3, 2.4], [8.9, -2, 0.4]]) },
   slaapkamer: { map: hideHouse, from: [10.8, 0.9, -0.8], to: [12.8, 0.5, -4.3], animals: crowd([[11.6, -2.4, 0.4]]) },
@@ -170,7 +178,12 @@ const api = {
       bakeAll();
     } else if (shot.map === garden || shot.map === hideHouse) view.garden.root.visible = true;
     await document.fonts.ready;
-    for (let i = 0; i < 90; i++) draw(shot, 1 / 30, i < 80 ? 0 : 1 / 60);
+    // Een kip schudt zand op als ze een kleine 2 seconden stilstaat.
+    const last = shot.happens ? 66 : 80;
+    for (let i = 0; i < last + 10; i++) {
+      if (i === last) shot.happens?.(view);
+      draw(shot, 1 / 30, i < last ? 0 : 1 / 60);
+    }
     shown = shot;
     for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
   },
@@ -199,7 +212,9 @@ Object.assign(window, { foto: api });
 
 const wanted = new URLSearchParams(location.search).get('plek');
 if (wanted) void api.show(wanted);
-(function loop() {
-  if (shown) draw(shown, 1 / 60, 1 / 60);
+function loop(): void {
+  const step = shown?.happens ? 0 : 1 / 60;
+  if (shown) draw(shown, step, step);
   requestAnimationFrame(loop);
-})();
+}
+loop();

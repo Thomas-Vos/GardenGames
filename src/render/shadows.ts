@@ -5,7 +5,7 @@ const SUN_SIZE = 0.0085;
 /** Zoveel meter diep kijkt de schaduwkaart, in elke tuin evenveel. */
 export const SHADOW_DEPTH = 48;
 /** Zoveel beeldpunten van de schaduwkaart is een rand minstens en hoogstens zacht. */
-const SOFT = { least: 1.1, most: 8 };
+const SOFT = { least: 1.1, most: 7 };
 /** Zoveel meter tussen een ding en zijn schaduw meten we. Verder weg is de rand toch al zo zacht als kan. */
 const GAPS = [0, 0.12, 0.35, 0.8, 1.6, 2.8, 4.4];
 
@@ -50,6 +50,18 @@ float getShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowInte
   float light = 0.0;
   for ( int i = 0; i < ${taps}; i ++ ) light += texture( shadowMap, vec3( spot.xy + vogelDiskSample( i, ${taps}, phi ) * 1.7 / shadowMapSize, spot.z ) );
   return mix( 1.0, light / ${taps}.0, shadowIntensity );
+}`;
+
+/** De schaduwkaart van de zon, voor wie zelf een shader schrijft. `Daylight` houdt hem bij. */
+export const SUN_MAP = { sunMap: { value: null as THREE.DepthTexture | null }, toSunMap: { value: new THREE.Matrix4() } };
+export const SUN_MAP_GLSL = /* glsl */`
+uniform highp sampler2DShadow sunMap;
+uniform mat4 toSunMap;
+/** Schijnt de zon op deze plek in de wereld? */
+float inSun( vec3 place ) {
+  vec3 s = ( toSunMap * vec4( place, 1.0 ) ).xyz;
+  if ( s.x < 0.0 || s.x > 1.0 || s.y < 0.0 || s.y > 1.0 || s.z > 1.0 ) return 1.0;
+  return textureLod( sunMap, vec3( s.xy, s.z - 0.0002 ), 0.0 );
 }`;
 
 /** Vervangt de schaduw van Three.js. Roep dit aan voordat er iets getekend is. */

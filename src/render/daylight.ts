@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { GameMap } from '../maps/types';
 import { useHaze } from './haze';
 import { quality } from './quality';
-import { fitShadow, useSoftShadows } from './shadows';
+import { fitShadow, SUN_MAP, useSoftShadows } from './shadows';
 import { bakeClouds, skyEnvironment, skyMaterial, SUN } from './sky';
 import { WORLD } from './surface';
 
@@ -50,9 +50,16 @@ export class Daylight {
     this.clouds?.dispose();
     scene.environment?.dispose();
     const low = quality().tier === 'laag';
-    this.clouds = low ? bakeClouds(renderer, 1024, 0.05) : bakeClouds(renderer, 2048, 0.02);
+    this.clouds = low ? bakeClouds(renderer, 1024, 0.03) : bakeClouds(renderer, 2048, 0.02);
     dome.material.uniforms.cloudMap!.value = this.clouds.texture;
     scene.environment = skyEnvironment(renderer, this.clouds.texture);
+  }
+
+  /** Vlak voor het tekenen. De schaduwkaart zelf is er pas na het eerste beeld. */
+  update(): void {
+    const { map, matrix } = this.sun.shadow;
+    SUN_MAP.sunMap.value = map?.depthTexture ?? null;
+    SUN_MAP.toSunMap.value = matrix;
   }
 
   /** Legt de schaduwkaart strak om de tuin, zodat er geen beeldpunt verloren gaat. */

@@ -18,6 +18,7 @@ import { EXPOSURE } from './film';
 import { buildHideHouse } from './hideHouse';
 import { buildOrchard } from './orchard';
 import { createLeaf } from './leaf';
+import { Motes } from './motes';
 import { Post } from './post';
 import { Puff } from './puff';
 import { quality } from './quality';
@@ -105,6 +106,7 @@ export class SceneView {
   private time = 0;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly spray: SandSpray;
+  private readonly motes = new Motes();
   private puffs: Puff[] = [];
   private fallen: Fallen[] = [];
   /** Dieren die knipperen, en tot welk moment. */
@@ -131,7 +133,8 @@ export class SceneView {
     this.daylight.cover(map);
 
     this.spray = new SandSpray(tier === 'laag');
-    this.scene.add(this.spray.root);
+    this.motes.cover(map.bounds);
+    this.scene.add(this.spray.root, this.motes.root);
     this.garden = buildGarden();
     this.scene.add(this.garden.root);
     bakeAll();
@@ -162,6 +165,7 @@ export class SceneView {
     this.placeChild(map);
     this.showPetryk(null, false);
     this.daylight.cover(map);
+    this.motes.cover(map.bounds);
     bakeAll();
     this.sharpness.rest();
     this.clearAnimals();
@@ -423,6 +427,8 @@ export class SceneView {
       this.leaf.position.set(x, y + 0.05 + Math.sin(this.time * 2.5) * 0.025, z);
       this.leaf.rotation.set(-0.45, this.time * 1.2, 0, 'YXZ');
     }
+    this.daylight.update();
+    this.motes.update(this.time, this.canvas.height, this.calm.matches);
     if (this.post) this.post.render(this.scene, this.camera);
     else this.renderer.render(this.scene, this.camera);
   }
