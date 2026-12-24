@@ -1,23 +1,11 @@
 import * as THREE from 'three';
 import { order, type Recipe } from './baker';
 import type { Grain } from './metric';
+import { ROOMS_GLSL, roomUniforms } from './rooms';
 import { recipes, type SurfaceName } from './surfaces';
 
-/** Een kamer waar geen hemellicht komt. Binnen dit blok gelden een eigen kleur licht en een lamp. */
-export interface Room {
-  min: readonly [number, number, number];
-  max: readonly [number, number, number];
-  /** Licht van alle kanten, bijvoorbeeld door de ramen weerkaatst. */
-  ambient: THREE.ColorRepresentation;
-  strength: number;
-  lamp?: { at: readonly [number, number, number]; color: THREE.ColorRepresentation; strength: number };
-}
-
-const MOST_ROOMS = 8;
 /** Zoveel dieren tegelijk duwen het gras opzij. */
 export const MOST_FEET = 24;
-
-const vectors = (count: number) => Array.from({ length: count }, () => new THREE.Vector3(0, -99, 0));
 
 /** Waarden die voor alle materialen hetzelfde zijn. Elke shader verwijst naar deze objecten zelf, dus één keer aanpassen is genoeg. */
 export const WORLD = {
@@ -29,40 +17,13 @@ export const WORLD = {
   sunColor: { value: new THREE.Color() },
   /** Waar dieren staan: x, y, z en hoe breed ze zijn. Breedte 0 telt niet mee. */
   feet: { value: Array.from({ length: MOST_FEET }, () => new THREE.Vector4(0, -99, 0, 0)) },
-  roomCount: { value: 0 },
-  roomMin: { value: vectors(MOST_ROOMS) },
-  roomMax: { value: vectors(MOST_ROOMS) },
-  roomAmbient: { value: vectors(MOST_ROOMS) },
-  roomLampAt: { value: vectors(MOST_ROOMS) },
-  roomLamp: { value: vectors(MOST_ROOMS) },
 };
-
-/** Zet de kamers van deze map klaar. */
-export function setRooms(rooms: readonly Room[]): void {
-  WORLD.roomCount.value = Math.min(MOST_ROOMS, rooms.length);
-  const color = new THREE.Color();
-  rooms.slice(0, MOST_ROOMS).forEach(({ min, max, ambient, strength, lamp }, i) => {
-    WORLD.roomMin.value[i]!.set(...min);
-    WORLD.roomMax.value[i]!.set(...max);
-    color.set(ambient).multiplyScalar(strength);
-    WORLD.roomAmbient.value[i]!.set(color.r, color.g, color.b);
-    WORLD.roomLampAt.value[i]!.set(...(lamp?.at ?? [0, -99, 0]));
-    color.set(lamp?.color ?? '#000000').multiplyScalar(lamp?.strength ?? 0);
-    WORLD.roomLamp.value[i]!.set(color.r, color.g, color.b);
-  });
-}
 
 /** Ruis en kamerlicht, voor wie zelf een shader schrijft. `vPlace` is de plek in de wereld. */
 export const WORLD_GLSL = /* glsl */`
 uniform float worldTime;
 uniform vec2 worldWind;
 uniform vec3 worldSun;
-uniform int roomCount;
-uniform vec3 roomMin[${MOST_ROOMS}];
-uniform vec3 roomMax[${MOST_ROOMS}];
-uniform vec3 roomAmbient[${MOST_ROOMS}];
-uniform vec3 roomLampAt[${MOST_ROOMS}];
-uniform vec3 roomLamp[${MOST_ROOMS}];
 float placeHash(vec3 p) { p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float placeNoise(vec3 x) {
   vec3 i = floor(x), f = fract(x);
@@ -70,31 +31,10 @@ float placeNoise(vec3 x) {
   return mix(mix(mix(placeHash(i), placeHash(i + vec3(1, 0, 0)), f.x), mix(placeHash(i + vec3(0, 1, 0)), placeHash(i + vec3(1, 1, 0)), f.x), f.y),
     mix(mix(placeHash(i + vec3(0, 0, 1)), placeHash(i + vec3(1, 0, 1)), f.x), mix(placeHash(i + vec3(0, 1, 1)), placeHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
-/** Hoeveel hemellicht hier komt (1 is buiten) en welk licht er in de kamer zelf is. */
-float skyShare(vec3 place, vec3 normal, out vec3 inside) {
-  inside = vec3(0.0);
-  float outdoors = 1.0;
-  for (int i = 0; i < roomCount; i++) {
-    vec3 within = smoothstep(vec3(-0.12), vec3(0.05), min(place - roomMin[i], roomMax[i] - place));
-    float share = within.x * within.y * within.z;
-    if (share <= 0.0) continue;
-    vec3 toLamp = roomLampAt[i] - place;
-    float d2 = dot(toLamp, toLamp);
-    float facing = dot(normal, toLamp) / sqrt(d2 + 0.0001);
-    // Een grote, zachte lamp: ook wat er schuin van af staat krijgt nog licht.
-    vec3 light = roomAmbient[i] * (0.82 + 0.18 * normal.y) + roomLamp[i] * max(0.0, facing * 0.7 + 0.3) / (1.0 + d2);
-    inside += light * share;
-    outdoors *= 1.0 - share;
-  }
-  return outdoors;
-}`;
+${ROOMS_GLSL}`;
 
 /** De uniforms bij `WORLD_GLSL`. */
-export const worldUniforms = () => ({
-  worldTime: WORLD.time, worldWind: WORLD.wind, worldSun: WORLD.sunDirection,
-  roomCount: WORLD.roomCount, roomMin: WORLD.roomMin, roomMax: WORLD.roomMax, roomAmbient: WORLD.roomAmbient,
-  roomLampAt: WORLD.roomLampAt, roomLamp: WORLD.roomLamp,
-});
+export const worldUniforms = () => ({ worldTime: WORLD.time, worldWind: WORLD.wind, worldSun: WORLD.sunDirection, ...roomUniforms() });
 
 export interface Finish {
   /** Grote lichte en donkere vlekken over het hele ding, zodat je de herhaling van een plaatje niet ziet. Standaard 0.12. */
@@ -152,16 +92,25 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
         #endif`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
         vec3 roomLight;
-        float outdoors = skyShare( vPlace, inverseTransformDirection( geometryNormal, viewMatrix ), roomLight );
+        vec3 outward = inverseTransformDirection( geometryNormal, viewMatrix );
+        float outdoors = skyShare( vPlace, outward, roomLight );
+        // Ook onder een bed of in een kast moet je een dier nog zien zitten. In het licht merk je hier niets van.
+        roomLight = sqrt( roomLight * roomLight + ( 1.0 - outdoors ) * vec3( 0.034, 0.032, 0.03 ) );
         irradiance = irradiance * outdoors + roomLight * PI;
         #ifdef IS_FUZZY
           // Haartjes op de rand vangen licht van opzij.
           float rim = 1.0 - saturate( dot( geometryNormal, geometryViewDir ) );
           irradiance *= 1.0 + fuzz * 1.6 * rim * rim * rim;
         #endif
-        #ifdef USE_ENVMAP
-          radiance = radiance * mix( 0.25, 1.0, outdoors ) * ( outdoors + ( 1.0 - outdoors ) * min( 1.0, dot( roomLight, vec3( 0.33 ) ) * 3.0 ) );
-        #endif`);
+        if ( outdoors < 1.0 ) {
+          radiance = radiance * outdoors + roomMirror( vPlace, reflect( inverseTransformDirection( - geometryViewDir, viewMatrix ), outward ), material.roughness ) * ( 1.0 - outdoors );
+          #ifdef SHINES_THROUGH
+            // Het licht aan de andere kant van een gordijn.
+            vec3 behindIt;
+            skyShare( vPlace - outward * 0.12, - outward, behindIt );
+            reflectedLight.indirectDiffuse += through * behindIt;
+          #endif
+        }`);
     if (isPainted) {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <map_fragment>', `vec4 painted = texture2D( map, vMapUv );

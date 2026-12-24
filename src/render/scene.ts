@@ -16,6 +16,7 @@ import { bakeAgain, bakeSome, isBaking } from './baker';
 import { Daylight } from './daylight';
 import { EXPOSURE } from './film';
 import { buildHideHouse } from './hideHouse';
+import { indoorsOf } from './houseRooms';
 import { buildOrchard } from './orchard';
 import { createLeaf } from './leaf';
 import { Reflections } from './mirror';
@@ -23,6 +24,7 @@ import { Motes } from './motes';
 import { Post } from './post';
 import { Puff } from './puff';
 import { quality } from './quality';
+import { isLighting, lightRooms, relightRooms, setRooms } from './rooms';
 import { SandSpray } from './sandSpray';
 import { drawsFloats } from './sky';
 import { Sharpness } from './sharpness';
@@ -156,7 +158,11 @@ export class SceneView {
     this.garden = buildGarden();
     this.scene.add(this.garden.root);
     prepareAnimals();
-    canvas.addEventListener('webglcontextrestored', bakeAgain);
+    setRooms(indoorsOf(map));
+    canvas.addEventListener('webglcontextrestored', () => {
+      bakeAgain();
+      relightRooms();
+    });
     this.unveil(false);
     this.sharpness.rest();
     this.resize();
@@ -182,6 +188,7 @@ export class SceneView {
     }
     if (this.hideHouse) this.hideHouse.visible = inHouse;
     this.garden.innerDoor.visible = !inHouse;
+    setRooms(indoorsOf(map));
     this.placeChild(map);
     this.showPetryk(null, false);
     this.daylight.cover(map);
@@ -488,11 +495,12 @@ export class SceneView {
   render(dt: number, hurry = false): void {
     // Achter de sluier merk je niet dat het maken van oppervlakken een beeld kost.
     bakeSome(this.veil > 0 ? 14 : undefined);
+    lightRooms(this.renderer, WORLD.sunDirection.value, WORLD.sunColor.value, hurry);
     if (hurry) this.unveil(true);
     if (this.veil > 0) {
       this.veil -= dt;
       if (this.veil > 0 && !this.hasShaders()) return;
-      if (this.veil <= 0 || (this.rehearse() && !isBaking())) this.unveil(true);
+      if (this.veil <= 0 || (this.rehearse() && !isBaking() && !isLighting())) this.unveil(true);
     }
     if (this.sharpness.frame(dt)) this.post?.use(this.sharpness.step);
     this.resize();
