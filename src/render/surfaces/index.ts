@@ -1,12 +1,13 @@
 import type { Recipe } from '../baker';
 import { fabric } from './fabric';
 import { ground } from './ground';
+import { hard } from './hard';
 import { masonry } from './masonry';
 import { roof } from './roof';
 import { timber } from './timber';
 
 /** Alle oppervlakken, op naam. Bekijk er een met `npm run foto -- oppervlak-baksteenRood`. */
-const all = { ...masonry, ...roof, ...timber, ...ground, ...fabric } satisfies Record<string, Recipe>;
+const all = { ...masonry, ...roof, ...timber, ...ground, ...fabric, ...hard } satisfies Record<string, Recipe>;
 
 export type SurfaceName = keyof typeof all;
 export const recipes: Record<SurfaceName, Recipe> = all;
