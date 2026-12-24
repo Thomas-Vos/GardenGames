@@ -7,7 +7,7 @@ import { backShed, gardenGate } from './backShed';
 import { bakeGarden } from './bake';
 import { BowlGlow } from './bowlGlow';
 import { codeBoard, feedingBowls } from './bowls';
-import { shaded } from './joinery';
+import { lathe, shaded } from './joinery';
 import { fence } from './fences';
 import type { Spot } from './foliage';
 import { bench, hammock, hydrangea, sandbox, standingTable, wickerChair } from './gardenFurniture';
@@ -50,8 +50,19 @@ export interface GardenView {
 /** De tuin van de lobby, met alles wat stilstaat samengevoegd. Dat scheelt honderden keren tekenen. */
 export function buildGarden(): GardenView {
   const view = buildGardenParts();
+  if (!quality().post) dropSmallShadows(view.root);
   bakeGarden(view.root, [view.innerDoor, ...view.bowlGlow.moving]);
   return view;
+}
+
+/** Een telefoon tekent geen schaduw van schroeven, haakjes en potjes: die is daar toch te vaag om te zien. */
+function dropSmallShadows(root: THREE.Group): void {
+  root.traverse((part) => {
+    if (!(part instanceof THREE.Mesh) || part instanceof THREE.InstancedMesh) return;
+    const geometry = part.geometry as THREE.BufferGeometry;
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+    if (geometry.boundingSphere!.radius < 0.17) part.castShadow = false;
+  });
 }
 
 /** Elk voorwerp nog los en met zijn naam, zodat de tests kunnen zeggen wat er mis is. Plekken en maten komen uit de map. */
@@ -106,6 +117,7 @@ export function buildGardenParts(): GardenView {
   for (const thing of gardenThings.filter(({ name }) => name.startsWith('lantaarn'))) {
     const lantern = buildThing(thing as Thing<keyof typeof looks>, looks, garden.terrain(thing.x, thing.z));
     lightLantern(lantern, { flame: glow, wax }, thing.x);
+    foldRoof(lantern);
     root.add(lantern);
   }
   if (!quality().post) root.add(softShadows([...Object.values(bowls), ...lanterns, layout.chair, layout.table, layout.flowerPot, ...layout.plants]));
@@ -152,6 +164,25 @@ function fencePost(x: number, z: number, random: () => number): THREE.Group {
   root.position.set(x, 0, z);
   root.rotation.y = (random() - 0.5) * 0.03;
   return root;
+}
+
+/** Een dakje van gevouwen blik op een lantaarn, met een omgezette rand en een schoorsteentje. De botsvorm is een gladde punt. */
+function foldRoof(lantern: THREE.Group): void {
+  const [box, size] = [new THREE.Box3(), new THREE.Vector3()];
+  // De punt is het enige brede stuk dat zo hoog komt.
+  const old = lantern.children.find((part): part is THREE.Mesh => {
+    if (!(part instanceof THREE.Mesh)) return false;
+    part.updateMatrix();
+    box.setFromBufferAttribute((part.geometry as THREE.BufferGeometry).attributes.position as THREE.BufferAttribute).applyMatrix4(part.matrix);
+    return box.max.y > 0.45 && box.getSize(size).x > 0.2;
+  })!;
+  const roof = lathe([[0.2, 0.37], [0.227, 0.362], [0.23, 0.366], [0.226, 0.373], [0.205, 0.381], [0.13, 0.418], [0.066, 0.456], [0.043, 0.466], [0.04, 0.468], [0.04, 0.484], [0.054, 0.486], [0.054, 0.49], [0.024, 0.504], [0, 0.506]], 4).rotateY(Math.PI / 4).toNonIndexed();
+  roof.computeVertexNormals();
+  const sheet = new THREE.Mesh(roof, plain('#26282a', 0.45, 0.7, { side: THREE.DoubleSide }));
+  sheet.castShadow = sheet.receiveShadow = true;
+  sheet.name = old.name;
+  old.removeFromParent();
+  lantern.add(sheet);
 }
 
 /** Zonder nabewerking is er geen omgevingsschaduw. Een zachte donkere vlek laat dingen dan toch op de grond staan. */

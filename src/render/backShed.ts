@@ -34,7 +34,7 @@ export function backShed(): THREE.Group {
   const pipe = craft('regenpijp van de schuur');
   const zinc = surface('zink');
   const at = SHED.right - 0.16;
-  pipe.add(limb([v(at, 0.05, minZ + 0.045), v(at, 0.4, minZ + 0.045), v(at, 2.42, minZ + 0.045), v(at, 2.52, minZ + 0.06)], () => 0.036, isRich() ? 18 : 10, zinc), zinc);
+  pipe.add(limb([v(at, 0.035, minZ + 0.058), v(at, 0.07, minZ + 0.05), v(at, 0.12, minZ + 0.045), v(at, 0.4, minZ + 0.045), v(at, 2.42, minZ + 0.045), v(at, 2.52, minZ + 0.06)], () => 0.036, isRich() ? 18 : 10, zinc), zinc);
   for (const y of [0.34, 1.32, 2.28]) pipe.add(drum(0.041, 0.041, 0.024, 18), zinc, at, y, minZ + 0.045);
   root.add(pipe.root);
 
@@ -199,7 +199,9 @@ function insectHotel(): THREE.Group {
   add(slab(wide, tall + 0.1, 0.008), plain('#2b2219', 1), x, low + tall / 2 + 0.05, minZ + 0.006);
   const [cane, hole] = [plain('#ffffff', 0.6, 0, { vertexColors: true }), plain('#120d09', 1)];
   /** Vult een vak met rietjes, zo dicht als ze passen. */
-  const fill = (y: number, height: number, half: (up: number) => number, r: number) => {
+  const sides = isRich() ? 12 : 6;
+  const fill = (y: number, height: number, half: (up: number) => number, thick: number) => {
+    const r = isRich() ? thick : thick * 1.5;
     const [tubes, dark]: [THREE.BufferGeometry[], THREE.BufferGeometry[]] = [[], []];
     for (let row = 0; row * r * 1.76 + r < height; row++) {
       const up = r + row * r * 1.76;
@@ -207,8 +209,8 @@ function insectHotel(): THREE.Group {
         const own = r * (0.72 + 0.26 * random());
         const z = front - 0.004 - random() * 0.012;
         const tone = new THREE.Color('#b99a63').multiplyScalar(0.6 + 0.6 * random());
-        tubes.push(shaded(inMetres(new THREE.RingGeometry(own * 0.58, own, 12).translate(x + at, y + up, z), 'flat', false), () => tone), shaded(inMetres(new THREE.CylinderGeometry(own, own, 0.03, 12, 1, true).rotateX(Math.PI / 2).translate(x + at, y + up, z - 0.015), 'flat', false), () => tone));
-        dark.push(new THREE.CircleGeometry(own * 0.6, 10).translate(x + at, y + up, z - 0.002));
+        tubes.push(shaded(inMetres(new THREE.RingGeometry(own * 0.58, own, sides).translate(x + at, y + up, z), 'flat', false), () => tone), shaded(inMetres(new THREE.CylinderGeometry(own, own, 0.03, sides, 1, true).rotateX(Math.PI / 2).translate(x + at, y + up, z - 0.015), 'flat', false), () => tone));
+        dark.push(new THREE.CircleGeometry(own * 0.6, sides).translate(x + at, y + up, z - 0.002));
       }
     }
     add(mergeGeometries(tubes), cane);

@@ -68,7 +68,7 @@ function pole(foot: THREE.Vector3, top: THREE.Vector3, thick: number, thin: numb
 const rope = (points: readonly THREE.Vector3[], r: number, sides = 7) => limb(points, () => r, some(sides), surface('touw'));
 
 /** Drie strengen om elkaar heen, zoals de rand van een rieten stoel. */
-function braid(path: readonly THREE.Vector3[], r: number, turnsPerMetre = 9): THREE.BufferGeometry {
+function braid(path: readonly THREE.Vector3[], r: number, turnsPerMetre = isRich() ? 9 : 5): THREE.BufferGeometry {
   const [along, side, up] = [v(0, 0, 0), v(0, 0, 0), v(0, 0, 0)];
   const material = surface('riet');
   const strands = [0, 1, 2].map((strand) => {
@@ -81,7 +81,7 @@ function braid(path: readonly THREE.Vector3[], r: number, turnsPerMetre = 9): TH
       const angle = far * turnsPerMetre * Math.PI * 2 + (strand * Math.PI * 2) / 3;
       return at.clone().addScaledVector(side, Math.cos(angle) * r).addScaledVector(up, Math.sin(angle) * r);
     });
-    return limb(points, () => r * 0.95, 6, material);
+    return limb(points, () => r * 0.95, some(6), material);
   });
   return mergeGeometries(strands);
 }
@@ -365,8 +365,8 @@ export function sandbox(): THREE.Group {
   const [thick, high] = [0.05, 0.1];
   const [rimX, rimZ] = [(width + thick) / 2, (depth + thick) / 2];
 
-  // Vloeiende hoopjes, die ook over de plank aan de voorkant lopen.
-  const front = depth / 2 + 0.052;
+  // Vloeiende hoopjes, tot net over de rand van de plank aan de voorkant.
+  const front = depth / 2 + 0.04;
   const lumps = Array.from({ length: 9 }, () => ({ x: nudge(width), z: nudge(depth), r: 0.09 + random() * 0.16, h: nudge(0.012) }));
   add(sheet(some(110), some(64), (u, w) => {
     // Bij de voorste plank liggen de punten dichter bij elkaar, want daar loopt het zand in slierten over het hout.
@@ -376,8 +376,9 @@ export function sandbox(): THREE.Group {
     // Tegen de planken waait het zand op, het hoogst in de hoeken achteraan.
     const [bySide, byBack] = [Math.exp(-(width / 2 - Math.abs(x)) / 0.06), Math.exp(-(z + depth / 2) / 0.07)];
     y += (bySide + byBack + 1.3 * bySide * byBack) * 0.012 * (0.7 + 0.3 * Math.sin(x * 7 + z * 5));
-    // Op de plank ligt nog maar hier en daar wat.
-    if (z > depth / 2 - 0.02) y = lerp(y, SAND_HEIGHT + 0.0026 * (Math.sin(x * 13 + 1) + 0.6 * Math.sin(x * 31 + z * 40) + 0.5 * Math.sin(x * 67 - z * 90)) - 0.0024, smoothstep(z, depth / 2 - 0.02, depth / 2 + 0.02));
+    // Op de voorste plank loopt het zand uit in een grillige rand.
+    const over = z - depth / 2 + 0.004;
+    if (over > -0.03) y = lerp(y, SAND_HEIGHT + 0.0022 - Math.max(0, over) * 0.17 + 0.0011 * (Math.sin(x * 41 + z * 30) + Math.sin(x * 97 - z * 80) + 1.5 * Math.sin(x * 9 + 2)), smoothstep(over, -0.03, 0));
     return { p: v(x, y, z), uv: [x, z] };
   }), surface('zand')).castShadow = false;
 

@@ -219,7 +219,7 @@ interface Dish { bowl: THREE.Object3D; heightAt: (x: number, z: number) => numbe
 
 /** Losse zaadjes boven op het voer, van alle bakken samen. Zo zie je van dichtbij dat het echt los spul is. */
 function looseSeeds(dishes: readonly Dish[], random: () => number): THREE.InstancedMesh {
-  const each = Math.round(270 * quality().detail);
+  const each = isRich() ? Math.round(270 * quality().detail) : 45;
   const seeds = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 5, 3).scale(0.0026, 0.0019, 0.0044), plain('#ffffff', 0.5), dishes.length * each);
   seeds.name = 'voerbak';
   seeds.receiveShadow = true;

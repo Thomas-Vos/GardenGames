@@ -3,11 +3,15 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { craft, lathe } from './joinery';
 import { slab } from './metric';
 import { neighbourHouse, type NeighbourOptions } from './neighbours';
+import { quality } from './quality';
 import { plain } from './surface';
 import { seededRandom } from './textures';
 import { farTrees, tree, type FarTree } from './trees';
 
 /** Alles achter de schutting, de schuur en de heg van de lobby: de buren, hun bomen en de kerktoren van het dorp. */
+
+/** Een telefoon tekent de helft van het groen in de verte. */
+const share = () => (quality().detail > 0.5 ? 1 : 0.5);
 
 type House = NeighbourOptions & { x: number; z: number; turn: number };
 
@@ -41,11 +45,12 @@ const SHRUBS: readonly (readonly [fromX: number, fromZ: number, toX: number, toZ
 
 /** Bossages rondom het dorp. Zo zie je tussen de huizen door nergens waar de wereld ophoudt. */
 function woods(): FarTree[] {
+  const many = 64 * share();
   const random = seededRandom(17);
   const kinds = ['linde', 'esdoorn', 'linde'] as const;
-  return Array.from({ length: 64 }, (_, i): FarTree => {
+  return Array.from({ length: many }, (_, i): FarTree => {
     // Afwisselend een boom en een grote struik, die elkaars gaten vullen.
-    const [angle, isTree] = [((i + random() * 0.7) / 64) * Math.PI * 2, i % 2 === 0];
+    const [angle, isTree] = [((i + random() * 0.7) / many) * Math.PI * 2, i % 2 === 0];
     const [far, size] = [isTree ? 47 + random() * 8 : 38 + random() * 5, isTree ? 1.5 + random() * 0.5 : 1.15 + random() * 0.3];
     return { kind: kinds[i % 3]!, x: Math.sin(angle) * far, z: Math.cos(angle) * far, y: isTree ? -1 : -3.4 * size, size };
   });
@@ -55,8 +60,9 @@ function shrubs(): THREE.Group {
   const random = seededRandom(83);
   const nudge = (size: number) => (random() - 0.5) * size;
   const kinds = ['linde', 'linde', 'esdoorn'] as const;
-  return farTrees(SHRUBS.flatMap(([fromX, fromZ, toX, toZ, count, size]) => Array.from({ length: count }, (_, i): FarTree => {
-    const [t, own] = [(i + 0.5) / count, size * (0.8 + 0.45 * random())];
+  return farTrees(SHRUBS.flatMap(([fromX, fromZ, toX, toZ, count, size]) => Array.from({ length: Math.ceil(count * share()) }, (_, i): FarTree => {
+    // Minder struiken zijn ook grotere struiken.
+    const [t, own] = [(i + 0.5) / Math.ceil(count * share()), size * (0.8 + 0.45 * random()) * share() ** -0.4];
     // De stam zit onder de grond, dan is een kleine boom een struik.
     return { kind: kinds[i % 3]!, x: THREE.MathUtils.lerp(fromX, toX, t) + nudge(0.9), z: THREE.MathUtils.lerp(fromZ, toZ, t) + nudge(0.9), y: -3.1 * own, size: own };
   })), 60, false);
