@@ -345,8 +345,8 @@ export function windowFrame(options: FrameOptions): THREE.Group {
     root.add(mesh);
     return mesh;
   };
-  const paint = plain(color, 0.42, 0, { patches: 0.07 });
-  const inner = plain(sash, 0.4, 0, { patches: 0.07 });
+  const paint = surface('geverfdHout', { tint: color });
+  const inner = surface('geverfdHout', { tint: sash });
   /** Een balk van de muur tot `front`. */
   const beam = (material: THREE.Material, w: number, h: number, x: number, y: number, front: number, bevel = 0.005) => add(slab(w, h, front + 0.01, 'long', bevel), material, x, y, (front - 0.01) / 2);
 
