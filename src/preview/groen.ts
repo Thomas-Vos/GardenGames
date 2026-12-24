@@ -1,8 +1,11 @@
 // Vaste plekken om de planten te bekijken, op een kaal grasveld. Hoort bij foto.ts.
 import * as THREE from 'three';
 import { clumpMaterial, leafMaterial, sprayMaterial, withShadow } from '../render/foliage';
+import { shrub } from '../render/bushes';
+import { ivy } from '../render/climbers';
 import { buildHedge, hedgeBlock } from '../render/hedge';
-import { inMetres } from '../render/metric';
+import { inMetres, slab } from '../render/metric';
+import { buildPlant, plant, pumpkin, type PlantKind } from '../render/plants';
 import { surface } from '../render/surface';
 import { farTrees, tree, type TreeKind } from '../render/trees';
 
@@ -52,6 +55,41 @@ const hedges = () => field(
   at(hedgeBlock({ width: 0.7, height: 0.5, depth: 0.5, kind: 'buxus' }), 2.8, -1.2),
 );
 
+/** Een rij planten naast elkaar, met zo'n ruimte ertussen. */
+const row = (gap: number, ...kinds: PlantKind[]) => () => field(...kinds.map((kind, i) => at(plant(kind, { seed: i }), (i - (kinds.length - 1) / 2) * gap, 0)));
+
+function shrubs(): THREE.Object3D {
+  return field(
+    at(shrub({ kind: 'buxus', radius: 0.3 }), -2, 0), at(shrub({ kind: 'hortensia', radius: 0.42, height: 0.75, bloom: '#c98aa6' }), -1.05, 0),
+    at(shrub({ kind: 'roos', radius: 0.4, bloom: '#c23a4e' }), 0, 0), at(shrub({ kind: 'laurier', radius: 0.45, bloom: '#ffffff' }), 1.05, 0), at(shrub({ kind: 'struik', radius: 0.42 }), 2.1, 0),
+  );
+}
+
+function tubs(): THREE.Object3D {
+  return field(...[0, 1].map((i) => {
+    const { tub, leaves } = buildPlant(i);
+    return at(new THREE.Group().add(tub, leaves), i * 1.5 - 0.75, 0);
+  }));
+}
+
+function patch(): THREE.Object3D {
+  return field(
+    at(plant('kool'), -1.05, 0), at(plant('kool', { seed: 1 }), -0.62, 0.1), at(plant('sla'), -0.2, 0), at(plant('sla', { seed: 1 }), 0.08, 0.08),
+    ...[0, 1, 2, 3].map((i) => at(plant('wortel', { seed: i }), 0.36 + i * 0.13, (i % 2) * 0.1)), at(plant('pompoenblad'), 1.4, 0.2), at(pumpkin(0.17), 1.25, -0.12), at(pumpkin(0.12, 1), 1.6, -0.05),
+  );
+}
+
+/** Klimop die tegen een bakstenen muur omhoog groeit, en rechts klimop die eroverheen hangt. */
+function climbing(): THREE.Object3D {
+  const wall = new THREE.Mesh(slab(5, 1.8, 0.2), surface('baksteenRood'));
+  wall.position.set(0, 0.9, 0.1);
+  wall.castShadow = wall.receiveShadow = true;
+  const [up, down] = [ivy({ width: 2.2, height: 1.7, seed: 3 }), ivy({ width: 1.4, height: 0.9, seed: 5, coverage: 0.6, hanging: true })];
+  up.position.set(-0.9, 0, 0.2);
+  down.position.set(1.4, 0.92, 0.2);
+  return field(wall, up, down);
+}
+
 export const GREEN: Record<string, GreenShot> = {
   'groen-platen': { from: [0, 0.95, 2.6], to: [0, 0.95, 0], view: 40, stage: plates },
   'groen-trossen': { from: [1.7, 0.95, 1.25], to: [1.7, 0.95, 0], view: 66, stage: plates },
@@ -62,6 +100,16 @@ export const GREEN: Record<string, GreenShot> = {
   'groen-bos': { from: [0, 0.8, 9], to: [0, 2.6, -4], view: 70, stage: forest },
   'groen-kruin': { from: [1.2, 0.7, 2.2], to: [0.4, 2.7, 0.2], view: 40, stage: trees('esdoorn') },
   'groen-schaduw': { from: [1.5, 0.75, -6.5], to: [-1.6, 0.1, -3.4], view: 62, stage: trees('linde', 'appel') },
+  'groen-planten': { from: [0, 0.75, 2.3], to: [0, 0.35, 0], view: 62, stage: row(0.75, 'lavendel', 'siergras', 'geranium', 'rozen', 'vingerhoedskruid') },
+  'groen-bak': { from: [0.1, 0.95, 1.9], to: [0, 0.55, 0], view: 52, stage: tubs },
+  'groen-struiken': { from: [0, 0.75, 2.7], to: [0, 0.35, 0], view: 62, stage: shrubs },
+  'groen-moestuin': { from: [0.2, 0.6, 1.5], to: [0.2, 0.08, 0], view: 60, stage: patch },
+  'groen-kruiden': { from: [0, 0.3, 0.75], to: [0, 0.09, 0], view: 48, stage: row(0.27, 'basilicum', 'bieslook', 'tijm') },
+  'groen-water': { from: [0, 0.7, 2.1], to: [0, 0.3, 0], view: 62, stage: row(0.8, 'riet', 'waterlelie', 'lisdodde', 'grasrand') },
+  'groen-kamerplant': { from: [0.5, 1, 1.5], to: [0, 0.75, 0], view: 52, stage: row(1, 'gatenplant') },
+  'groen-hoog': { from: [0.2, 0.85, 3], to: [0, 0.8, 0], view: 55, stage: row(1.4, 'zonnebloem', 'gatenplant', 'ondergroei') },
+  'groen-klimop': { from: [0.5, 0.8, 2.9], to: [0, 0.8, 0.2], view: 58, stage: climbing },
+  'groen-klimop-dichtbij': { from: [-0.5, 0.75, 1.15], to: [-0.8, 0.75, 0.2], view: 48, stage: climbing },
   'groen-heg': { from: [-0.4, 0.7, -0.7], to: [-1.8, 0.65, 1.5], view: 62, stage: hedges },
   'groen-heg-dichtbij': { from: [-3.2, 0.8, 0.75], to: [-3.6, 0.95, 1.6], view: 50, stage: hedges },
   'groen-heg-geknipt': { from: [0.2, 0.75, -4.2], to: [0, 0.4, -1.2], view: 55, stage: hedges },
