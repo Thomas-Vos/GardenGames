@@ -201,6 +201,10 @@ export const SHOTS: Record<string, Shot> = {
   ...bird('kip-zwart', 'chicken-black', 0.425),
   ...bird('haan', 'rooster', 0.425),
   'vogel-zandbad': { map: garden, from: [2.3, 0.62, 3.05], to: [2.85, 0.12, 1.65], view: 34, animals: [animal('chicken-brown', 2.6, 1.75, 2.2), animal('chicken-white', 3.1, 1.6, 0.6)] },
+  'vogel-drukte': {
+    map: garden, from: [0, 1.1, 5.2], to: [0, 0.1, 1.9], view: 50,
+    animals: Array.from({ length: 24 }, (_, i) => animal((['pigeon', 'chicken-brown', 'chicken-white', 'chicken-black', 'rooster'] as const)[i % 5]!, ((i % 6) - 2.5) * 0.62, 3.4 - Math.floor(i / 6) * 0.75, i * 2.4)),
+  },
   'vogel-veren': { map: garden, from: [2.8, 0.75, 2.35], to: [2.9, 0.02, 1.55], view: 50, animals: [] },
   'vogel-om': {
     map: garden, from: [0, 0.6, 4.05], to: [0, 0.12, 2.3], view: 35, freeze: 1.4,
@@ -297,7 +301,7 @@ function showPortraits(): HTMLElement {
 
 const api = {
   view,
-  names: [...Object.keys(SHOTS).filter((name) => !/^(oppervlak|dichtbij)-/.test(name)), PORTRAITS],
+  names: [...Object.keys(SHOTS).filter((name) => !/^(oppervlak|dichtbij|vogel)-/.test(name)), PORTRAITS],
   /** Zet een plek klaar: alle dieren zijn geland en alles is geladen. */
   async show(name: string): Promise<void> {
     grid?.remove();

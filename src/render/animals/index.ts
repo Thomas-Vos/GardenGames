@@ -1,9 +1,9 @@
 import type { AnimalKind } from '../../sim/animals';
 import type { AnimalModel } from './animal';
-import { ChickenModel } from './chicken';
+import { ChickenModel, chickenShape } from './chicken';
 import { FrogModel } from './frog';
 import { HedgehogModel } from './hedgehog';
-import { PigeonModel } from './pigeon';
+import { PigeonModel, pigeonShape } from './pigeon';
 import { plumageMaterial } from './plumage';
 import { RabbitModel } from './rabbit';
 
@@ -23,7 +23,16 @@ const MAKERS: Record<AnimalKind, () => AnimalModel> = {
 
 export const createAnimal = (kind: AnimalKind): AnimalModel => MAKERS[kind]();
 
-/** Bestelt de plaatjes van alle dieren, zodat ze klaar zijn voordat het eerste dier landt. */
+/** Een vogel heeft duizenden veren, en die uitrekenen duurt even. */
+const SHAPES = [pigeonShape, () => chickenShape('brown'), () => chickenShape('white'), () => chickenShape('black'), () => chickenShape('rooster')];
+
+/** Maakt plaatjes en vormen klaar terwijl het spel laadt, zodat het niet hapert als er een nieuw dier landt. */
 export function prepareAnimals(): void {
   plumageMaterial();
+  const waiting = [...SHAPES];
+  const next = () => {
+    waiting.shift()?.();
+    if (waiting.length > 0) setTimeout(next, 30);
+  };
+  setTimeout(next, 30);
 }

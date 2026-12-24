@@ -6,9 +6,10 @@ import { add, clamp, cross, dot, lerp, minus, spin, times, unit, type Flesh, typ
 export interface Pore { at: V3; normal: V3 }
 
 /** Verdeelt veren over de huid. `gap` geeft hoe ver ze daar uit elkaar staan, of 0 waar er geen horen. */
-export function scatter(flesh: Flesh, { positions, index }: { positions: readonly number[]; index: readonly number[] }, gap: (at: V3) => number, most: number, random: () => number): Pore[] {
+export function scatter(flesh: Flesh, { positions, index }: { positions: readonly number[]; index: readonly number[] }, gap: (at: V3) => number, random: () => number): Pore[] {
   const pores: Pore[] = [];
   const grid = new Map<number, V3[]>();
+  const cellOf = ([x, y, z]: V3): V3 => [Math.floor(x / 0.01), Math.floor(y / 0.01), Math.floor(z / 0.01)];
   const key = (x: number, y: number, z: number) => (x + 512) * 1048576 + (y + 512) * 1024 + z + 512;
   const corner = (i: number): V3 => [positions[i * 3]!, positions[i * 3 + 1]!, positions[i * 3 + 2]!];
   // Per hoekpunt van de huid één keer opzoeken hoe dicht de veren er staan.
@@ -24,10 +25,11 @@ export function scatter(flesh: Flesh, { positions, index }: { positions: readonl
       let [u, v] = [random(), random()];
       if (u + v > 1) [u, v] = [1 - u, 1 - v];
       const at = add(add(a, minus(b, a), u), minus(c, a), v);
-      const [x, y, z] = [Math.floor(at[0] / most), Math.floor(at[1] / most), Math.floor(at[2] / most)];
       let free = true;
-      for (let i = 0; i < 27 && free; i++) {
-        for (const other of grid.get(key(x + (i % 3) - 1, y + (Math.floor(i / 3) % 3) - 1, z + Math.floor(i / 9) - 1)) ?? []) {
+      // Alleen de vakjes doorzoeken waar een veer kan zitten die te dichtbij staat.
+      const [low, high] = [cellOf(add(at, [-space, -space, -space])), cellOf(add(at, [space, space, space]))];
+      for (let x = low[0]; x <= high[0] && free; x++) for (let y = low[1]; y <= high[1] && free; y++) for (let z = low[2]; z <= high[2] && free; z++) {
+        for (const other of grid.get(key(x, y, z)) ?? []) {
           if ((at[0] - other[0]) ** 2 + (at[1] - other[1]) ** 2 + (at[2] - other[2]) ** 2 < space * space) {
             free = false;
             break;
@@ -35,7 +37,7 @@ export function scatter(flesh: Flesh, { positions, index }: { positions: readonl
         }
       }
       if (!free) continue;
-      const here = key(x, y, z);
+      const here = key(...cellOf(at));
       const list = grid.get(here);
       if (list) list.push(at);
       else grid.set(here, [at]);
@@ -109,7 +111,7 @@ export type Style = (at: V3, normal: V3) => Contour | null;
 export function dress(coat: Coat, flesh: Flesh, skin: Skin, style: Style, pull: (at: V3) => Pull, level: Level, coarse: number, random: () => number): void {
   const cover = 0.49 * coarse;
   const gap = (at: V3) => (style(at, [0, 1, 0])?.width ?? 0) * cover;
-  for (const pore of scatter(flesh, skin, gap, 0.02 * coarse, random)) {
+  for (const pore of scatter(flesh, skin, gap, random)) {
     flesh.distance(...pore.at);
     const contour = style(pore.at, pore.normal);
     if (!contour) continue;

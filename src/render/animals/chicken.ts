@@ -279,7 +279,7 @@ function createShape(name: ChickenPlumage): BirdShape {
 }
 
 const shapes = new Map<ChickenPlumage, BirdShape>();
-function shapeOf(name: ChickenPlumage): BirdShape {
+export function chickenShape(name: ChickenPlumage): BirdShape {
   let shape = shapes.get(name);
   if (!shape) shapes.set(name, (shape = createShape(name)));
   return shape;
@@ -295,7 +295,7 @@ const PECK_TWIST = 0.8;
 
 export class ChickenModel extends Bird {
   constructor(plumage: ChickenPlumage) {
-    super(0.4, 0.55, PLAN, shapeOf(plumage));
+    super(0.4, 0.55, PLAN, chickenShape(plumage));
   }
 
   protected animate(motion: Readonly<Motion>): void {

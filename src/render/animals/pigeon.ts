@@ -182,6 +182,7 @@ function createShape(): BirdShape {
 }
 
 let shape: BirdShape | null = null;
+export const pigeonShape = (): BirdShape => (shape ??= createShape());
 
 /** Een duif heeft een lange nek: zijn lijf draait bijna niet mee. */
 const TWIST = 0.1;
@@ -190,7 +191,7 @@ const PECK_TWIST = 0.8;
 
 export class PigeonModel extends Bird {
   constructor() {
-    super(0.34, 0.5, PLAN, (shape ??= createShape()));
+    super(0.34, 0.5, PLAN, pigeonShape());
   }
 
   protected animate(motion: Readonly<Motion>): void {
