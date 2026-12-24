@@ -1,0 +1,139 @@
+// Vaste plekken om het beeld te vergelijken, voor en na een verandering. Openen via /foto.html?plek=tuin-start,
+// of alle foto's tegelijk maken met `npm run foto`. Deze pagina zit niet in de versie voor spelers.
+import * as THREE from 'three';
+import { falcon } from '../maps/falcon';
+import { garden } from '../maps/garden';
+import { hideHouse } from '../maps/hideHouse';
+import { orchard } from '../maps/orchard';
+import type { GameMap } from '../maps/types';
+import { yard } from '../maps/yard';
+import { SceneView, type AnimalView } from '../render/scene';
+import type { AnimalKind } from '../sim/animals';
+import { groundHeight } from '../sim/pigeon';
+
+type Place = readonly [x: number, y: number, z: number];
+interface Spot { kind: AnimalKind; x: number; z: number; yaw: number; speed?: number }
+
+interface Shot {
+  map: GameMap;
+  /** Zoals een speler het ziet: de camera volgt het eerste dier. Anders staat de camera vrij. */
+  follow?: { pitch: number; side: -1 | 0 | 1 };
+  from?: Place;
+  to?: Place;
+  /** Kijkhoek in graden, voor een close-up. */
+  view?: number;
+  animals: readonly Spot[];
+}
+
+const animal = (kind: AnimalKind, x: number, z: number, yaw: number, speed = 0): Spot => ({ kind, x, z, yaw, speed });
+const crowd = (spots: readonly (readonly [number, number, number])[]) => {
+  const kinds: readonly AnimalKind[] = ['rabbit-brown', 'chicken-white', 'hedgehog', 'rooster', 'frog', 'rabbit-dutch', 'chicken-brown', 'pigeon', 'rabbit-lop', 'chicken-black', 'rabbit-white'];
+  return spots.map(([x, z, yaw], i) => animal(kinds[i % kinds.length]!, x, z, yaw, i % 3 === 0 ? 0.6 : 0));
+};
+/** Een rijtje dieren van dichtbij, schuin van voren. */
+const portrait = (...kinds: AnimalKind[]): Shot => ({
+  map: garden,
+  // Niet verder naar achteren dan de heg.
+  from: [-0.1, 0.42, Math.min(4.65, 3.15 + 0.55 * kinds.length)],
+  to: [0, 0.16, 2.3],
+  view: 34,
+  animals: kinds.map((kind, i) => animal(kind, (i - (kinds.length - 1) / 2) * 0.55, 2.3, Math.PI - 0.75 + i * 0.25)),
+});
+
+export const SHOTS: Record<string, Shot> = {
+  'tuin-start': { map: garden, follow: { pitch: 0.16, side: 1 }, animals: [animal('pigeon', 0, 3.3, 0), ...crowd([[-1.2, 1.9, 0.6], [1.5, 1.7, -0.5], [-2.2, 0.9, 1.4], [0.7, 1.2, 2.6], [-0.6, 0.9, -2], [2.9, 1.6, 1]])] },
+  'tuin-heg': { map: garden, from: [-2.6, 0.75, 0.6], to: [1.6, 0.55, 5], animals: crowd([[-0.4, 2.4, 2.4], [0.8, 3, -2], [1.6, 3.6, 1.2]]) },
+  'tuin-huis': { map: garden, from: [0.6, 0.95, 4.2], to: [6, 1.35, 0.4], animals: crowd([[2.2, 3, 0.4], [3.6, 2.8, 2], [4.2, 1.6, -1.4]]) },
+  'tuin-hoek': { map: garden, from: [1.2, 0.7, 0.4], to: [-5.4, 0.7, -3.4], animals: crowd([[-1.8, -1.6, 0.8], [-3.2, -2.4, 2.2]]) },
+  keuken: { map: hideHouse, from: [6.9, 0.75, 5.2], to: [9.4, 0.8, 2.2], animals: crowd([[8.3, 3.2, 1.2]]) },
+  woonkamer: { map: hideHouse, from: [9.7, 0.8, -0.7], to: [7.4, 0.55, -4.4], animals: crowd([[8.4, -3, 2.4], [8.9, -2, 0.4]]) },
+  slaapkamer: { map: hideHouse, from: [10.8, 0.9, -0.8], to: [12.8, 0.5, -4.3], animals: crowd([[11.6, -2.4, 0.4]]) },
+  badkamer: { map: hideHouse, from: [11.2, 0.95, 2.9], to: [12.7, 0.45, 5], animals: crowd([[12.1, 4, 0.4]]) },
+  'boomgaard-start': { map: orchard, follow: { pitch: 0.15, side: 1 }, animals: [animal('rabbit-brown', -1, -5.4, Math.PI), ...crowd([[0.6, -3, 0.6], [-2.4, -2.2, 1.4], [1.8, -1.4, 2.6], [-0.6, -0.6, -2], [3, 0.2, 1]])] },
+  'boomgaard-vijver': { map: orchard, from: [1.7, 0.75, -1.4], to: [5.6, 0.25, -4.2], animals: crowd([[3.2, -2.6, 0.6], [4.2, -1.2, 2.4]]) },
+  'boomgaard-schuur': { map: orchard, from: [2.4, 0.85, -1.2], to: [-1.6, 1.15, -8], animals: crowd([[-0.4, -4.4, 0.4], [-1.6, -5.4, 2.6]]) },
+  'boomgaard-moestuin': { map: orchard, from: [-2.6, 0.85, 0.2], to: [-6.8, 0.45, -4.4], animals: crowd([[-4.6, -1.4, 0.8]]) },
+  'schuurtjes-gazon': { map: yard, follow: { pitch: 0.15, side: 1 }, animals: [animal('chicken-brown', -0.2, 1.4, 0.4), ...crowd([[-1.4, -0.6, 0.6], [1.3, -0.8, 1.4], [-0.4, -1.8, 2.6], [2.2, -1.8, -2]])] },
+  'schuurtjes-vijver': { map: yard, from: [-1.6, 0.8, 2.7], to: [0.4, 0.35, 5.6], animals: crowd([[0.6, 3.8, 0.6], [1.9, 4.6, 2.4]]) },
+  'schuurtjes-schuren': { map: yard, from: [1, 0.85, 0.4], to: [-4, 1, -5], animals: crowd([[-0.6, -1.8, 0.6], [-2.4, -3.6, 2.4]]) },
+  'schuurtjes-terras': { map: yard, from: [2.6, 0.9, 1.2], to: [8.6, 1.05, 3.6], animals: crowd([[4.4, 1.8, 0.6], [5.6, 2.6, 2.4]]) },
+  'valk-patio': { map: falcon, follow: { pitch: 0.15, side: 1 }, animals: [animal('rooster', 0.6, 2.3, 0.05), ...crowd([[0.2, 0.7, 0.6], [1.3, 0.2, 1.4], [0.6, -1.6, 2.6]])] },
+  'valk-gazon': { map: falcon, from: [1.6, 0.8, 4.2], to: [-5.2, 0.7, 5.8], animals: crowd([[-1, 5, 0.6], [-2.6, 4.2, 2.4], [-0.2, 5.9, 1.2]]) },
+  'valk-strook': { map: falcon, from: [-7.4, 0.8, 4.4], to: [-7.6, 0.7, -5], animals: crowd([[-7, 1.2, 0.6], [-8, -0.8, 2.4]]) },
+  'valk-huis': { map: falcon, from: [6.2, 0.9, 6.4], to: [1, 1.5, -3], animals: crowd([[3.6, 3.6, 0.6], [2.2, 2.8, 2.4]]) },
+  'dieren-vogels': portrait('pigeon', 'chicken-brown', 'rooster'),
+  'dieren-kippen': portrait('chicken-white', 'chicken-black'),
+  'dieren-konijnen': portrait('rabbit-brown', 'rabbit-dutch', 'rabbit-lop', 'rabbit-white'),
+  'dieren-klein': portrait('hedgehog', 'frog'),
+};
+
+const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
+const view = new SceneView(canvas, garden);
+const camera = view['camera'] as THREE.PerspectiveCamera;
+let shown: Shot | null = null;
+
+/** Eén beeld van deze plek. */
+function draw(shot: Shot, dt: number, time: number): void {
+  const poses = shot.animals.map(({ kind, x, z, yaw, speed = 0 }, id): AnimalView => ({
+    id, kind, x, z, yaw, speed, y: groundHeight(x, z, shot.map.terrain(x, z) + 0.02, shot.map), pecks: 0,
+  }));
+  view.updateAnimals(poses, dt);
+  const [first] = poses;
+  if (shot.follow && first) view.updateCamera(first.x, first.y, first.z, first.yaw, shot.follow.pitch, shot.follow.side, dt);
+  else {
+    camera.position.set(...shot.from!);
+    camera.lookAt(...shot.to!);
+  }
+  const before = camera.fov;
+  if (shot.view) {
+    camera.fov = shot.view;
+    camera.updateProjectionMatrix();
+  }
+  view.render(time);
+  camera.fov = before;
+  camera.updateProjectionMatrix();
+}
+
+const api = {
+  names: Object.keys(SHOTS),
+  /** Zet een plek klaar: alle dieren zijn geland en alles is geladen. */
+  async show(name: string): Promise<void> {
+    const shot = SHOTS[name];
+    if (!shot) throw new Error(`Er is geen plek "${name}". Kies uit: ${api.names.join(', ')}`);
+    shown = null;
+    view.setMap(shot.map);
+    view.clearAnimals();
+    await document.fonts.ready;
+    for (let i = 0; i < 90; i++) draw(shot, 1 / 30, i < 80 ? 0 : 1 / 60);
+    shown = shot;
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+  },
+  /** Zoveel milliseconden kost één beeld, met wachten tot de videokaart klaar is. */
+  measure(count = 60): { ms: number; calls: number; triangles: number } {
+    const renderer = view['renderer'] as THREE.WebGLRenderer;
+    const gl = renderer.getContext();
+    const pixel = new Uint8Array(4);
+    const finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    if (!shown) return { ms: 0, calls: 0, triangles: 0 };
+    renderer.info.autoReset = false;
+    renderer.info.reset();
+    draw(shown, 0, 1 / 60);
+    const { calls, triangles } = renderer.info.render;
+    renderer.info.autoReset = true;
+    finish();
+    const start = performance.now();
+    for (let i = 0; i < count; i++) {
+      draw(shown, 0, 1 / 60);
+      finish();
+    }
+    return { ms: (performance.now() - start) / count, calls, triangles };
+  },
+};
+Object.assign(window, { foto: api });
+
+const wanted = new URLSearchParams(location.search).get('plek');
+if (wanted) void api.show(wanted);
+(function loop() {
+  if (shown) draw(shown, 1 / 60, 1 / 60);
+  requestAnimationFrame(loop);
+})();
