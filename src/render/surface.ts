@@ -114,10 +114,10 @@ export interface Finish {
  * Elk vast materiaal in het spel gaat hier doorheen.
  */
 export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patches = 0.12, grime = 0, through, extend, key = '' }: Finish = {}): M {
-  const isPacked = material.userData.packed === true;
+  const { isPacked = false, isPainted = false, fuzz = 0 } = material.userData as { isPacked?: boolean; isPainted?: boolean; fuzz?: number };
   const shine = through === undefined ? null : new THREE.Color(through);
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, worldUniforms(), { patches: { value: patches }, grime: { value: grime }, through: { value: shine ?? new THREE.Color(0) } });
+    Object.assign(shader.uniforms, worldUniforms(), { patches: { value: patches }, grime: { value: grime }, through: { value: shine ?? new THREE.Color(0) }, fuzz: { value: fuzz } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vPlace;')
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -135,6 +135,7 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
         uniform float patches;
         uniform float grime;
         uniform vec3 through;
+        uniform float fuzz;
         ${WORLD_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float patchy = placeNoise( vPlace * 0.9 ) * 0.6 + placeNoise( vPlace * 3.7 + 9.0 ) * 0.4;
@@ -153,9 +154,19 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
         vec3 roomLight;
         float outdoors = skyShare( vPlace, inverseTransformDirection( geometryNormal, viewMatrix ), roomLight );
         irradiance = irradiance * outdoors + roomLight * PI;
+        #ifdef IS_FUZZY
+          // Haartjes op de rand vangen licht van opzij.
+          float rim = 1.0 - saturate( dot( geometryNormal, geometryViewDir ) );
+          irradiance *= 1.0 + fuzz * 1.6 * rim * rim * rim;
+        #endif
         #ifdef USE_ENVMAP
           radiance = radiance * mix( 0.25, 1.0, outdoors ) * ( outdoors + ( 1.0 - outdoors ) * min( 1.0, dot( roomLight, vec3( 0.33 ) ) * 3.0 ) );
         #endif`);
+    if (isPainted) {
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <map_fragment>', `vec4 painted = texture2D( map, vMapUv );
+          diffuseColor.rgb = painted.rgb * mix( vec3( 1.0 ), diffuseColor.rgb, painted.a );`);
+    }
     if (isPacked) {
       // Rood en groen de normaal, blauw de ruwheid, alfa het licht in de kieren. Zie `Baked`.
       shader.fragmentShader = shader.fragmentShader
@@ -169,8 +180,8 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
     }
     extend?.(shader);
   };
-  material.defines = { ...material.defines, ...(grime > 0 && { HAS_GRIME: '' }), ...(shine && { SHINES_THROUGH: '' }) };
-  material.customProgramCacheKey = () => `wereld ${isPacked} ${key}`;
+  material.defines = { ...material.defines, ...(grime > 0 && { HAS_GRIME: '' }), ...(shine && { SHINES_THROUGH: '' }), ...(fuzz > 0 && { IS_FUZZY: '' }) };
+  material.customProgramCacheKey = () => `wereld ${isPacked} ${isPainted} ${key}`;
   return material;
 }
 
@@ -179,6 +190,7 @@ export interface SurfaceOptions extends Finish {
   tint?: THREE.ColorRepresentation;
   /** Vermenigvuldigt de ruwheid van het plaatje: onder 1 glimt meer. */
   rough?: number;
+  /** Standaard zoals het recept zegt. */
   metal?: number;
   /** Hoe sterk het reliëf is. Standaard 1. */
   relief?: number;
@@ -197,18 +209,17 @@ const shared = new Map<string, THREE.MeshStandardMaterial>();
  * Twee keer hetzelfde vragen geeft hetzelfde materiaal, dan kan het samen getekend worden.
  */
 export function surface(name: SurfaceName, options: SurfaceOptions = {}): THREE.MeshStandardMaterial {
-  const { tint = '#ffffff', rough = 1, metal = 0, relief = 1, vertexColors = false, side = THREE.FrontSide, ...rest } = options;
+  const recipe: Recipe = recipes[name];
+  const { tint = '#ffffff', rough = 1, metal = recipe.metal ?? 0, relief = 1, vertexColors = false, side = THREE.FrontSide, ...rest } = options;
   const key = options.extend ? null : JSON.stringify([name, new THREE.Color(tint).getHexString(), rough, metal, relief, vertexColors, side, rest]);
   const known = key && shared.get(key);
   if (known) return known;
-  const recipe: Recipe = recipes[name];
   const { color, detail } = order(name, recipe);
   const material = new THREE.MeshStandardMaterial({
     map: color, normalMap: detail, normalScale: new THREE.Vector2(relief, relief), color: tint, roughness: rough, metalness: metal, vertexColors, side,
   });
   material.name = name;
-  material.userData.packed = true;
-  material.userData.grain = recipe.grain;
+  Object.assign(material.userData, { isPacked: true, isPainted: recipe.painted ?? false, fuzz: recipe.fuzz ?? 0, grain: recipe.grain });
   finish(material, rest);
   if (key) shared.set(key, material);
   return material;

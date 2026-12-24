@@ -10,7 +10,7 @@ import { yard } from '../maps/yard';
 import { bakeAll } from '../render/baker';
 import { drum, inMetres, slab } from '../render/metric';
 import { SceneView, type AnimalView } from '../render/scene';
-import { surface } from '../render/surface';
+import { grainOf, surface } from '../render/surface';
 import { recipes, type SurfaceName } from '../render/surfaces';
 import type { AnimalKind } from '../sim/animals';
 import { groundHeight } from '../sim/pigeon';
@@ -77,6 +77,7 @@ export const SHOTS: Record<string, Shot> = {
 function samples(name: SurfaceName): THREE.Object3D {
   const stage = new THREE.Group();
   const material = surface(name);
+  const grain = grainOf(material);
   const show = (shape: THREE.BufferGeometry, x: number, y: number, z: number) => {
     const mesh = new THREE.Mesh(shape, material);
     mesh.position.set(x, y, z);
@@ -84,15 +85,29 @@ function samples(name: SurfaceName): THREE.Object3D {
     stage.add(mesh);
     return mesh;
   };
-  show(slab(6, 0.1, 5), 0, -0.05, 0);
-  show(slab(6, 2.4, 0.2), 0, 1.2, -1.2);
-  show(inMetres(new THREE.SphereGeometry(0.3, 64, 48)), -0.75, 0.3, 0).geometry.computeVertexNormals();
+  if (grain === 'flat') {
+    show(slab(6, 0.1, 5), 0, -0.05, 0);
+    show(slab(6, 2.4, 0.2), 0, 1.2, -1.2);
+  } else {
+    // Iets met een nerf is in het echt een plank.
+    for (let i = 0; i < 40; i++) show(slab(0.146, 2.4, 0.03, grain), (i - 19.5) * 0.15, 1.2, -1.2);
+    for (let i = 0; i < 30; i++) show(slab(6, 0.03, 0.146, 'long'), 0, -0.015, 2 - i * 0.15);
+  }
+  show(inMetres(new THREE.SphereGeometry(0.3, 64, 48), grain, false), -0.75, 0.3, 0).geometry.computeVertexNormals();
   show(slab(1, 0.16, 0.16, 'long'), 0.35, 0.08, 0.35).rotation.y = 0.4;
-  show(drum(0.14, 0.14, 0.7), 0.9, 0.35, -0.4);
+  const post = drum(0.14, 0.14, 0.7);
+  if (grain !== 'flat') {
+    // Op een paal loopt u omhoog.
+    const uv = post.attributes.uv!;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i));
+  }
+  show(post, 0.9, 0.35, -0.4);
   return stage;
 }
 for (const name of Object.keys(recipes) as SurfaceName[]) {
   SHOTS[`oppervlak-${name}`] = { map: garden, from: [0.2, 0.85, 2], to: [0, 0.42, -0.4], view: 48, animals: [], stage: () => samples(name) };
+  // Zoals een dier het ziet: met de neus erop.
+  SHOTS[`dichtbij-${name}`] = { map: garden, from: [0.5, 0.42, 1.25], to: [0.2, 0.06, 0.15], view: 40, animals: [], stage: () => samples(name) };
 }
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
@@ -125,7 +140,7 @@ function draw(shot: Shot, dt: number, time: number): void {
 }
 
 const api = {
-  names: Object.keys(SHOTS).filter((name) => !name.startsWith('oppervlak-')),
+  names: Object.keys(SHOTS).filter((name) => !/^(oppervlak|dichtbij)-/.test(name)),
   /** Zet een plek klaar: alle dieren zijn geland en alles is geladen. */
   async show(name: string): Promise<void> {
     const shot = SHOTS[name];

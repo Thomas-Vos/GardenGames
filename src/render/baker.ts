@@ -17,9 +17,15 @@ export interface Recipe {
   grain?: 'long' | 'up';
   /** Hoe donker kieren en gaten zijn, van 0 tot 1. Standaard 0.8. */
   cavity?: number;
+  /** Hoe metaal het is, van 0 tot 1. Standaard 0. */
+  metal?: number;
+  /** Pluis: de rand van een ding vangt extra licht, zoals bij wol en mos. 0 is niets, 1 is veel. */
+  fuzz?: number;
+  /** Alfa is hier geen dekking maar verf: `tint` kleurt alleen waar alfa 1 is, dus niet de roest, de voeg of het kale hout. */
+  painted?: boolean;
   /**
    * `void paint(vec2 uv, inout Paint p)`. `uv` loopt van 0 tot 1 en het plaatje moet aan de randen op zichzelf
-   * aansluiten: gebruik de functies hieronder met een heel aantal cellen als `period`.
+   * aansluiten. `METRES` is de maat hierboven, en met functies als `cloud` reken je in cellen per meter.
    */
   glsl: string;
 }
@@ -31,16 +37,20 @@ export interface Baked {
   detail: THREE.DataTexture;
 }
 
-const LIBRARY = /* glsl */`#version 300 es
+/** Altijd met een punt erin, want GLSL maakt verschil tussen 1 en 1.0. */
+export const glsl = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
+
+const library = ({ metres }: Recipe) => /* glsl */`#version 300 es
 precision highp float;
 precision highp int;
+const vec2 METRES = vec2(${glsl(metres[0])}, ${glsl(metres[1])});
 
 struct Paint {
   vec3 color;    // zoals je hem in een kleurkiezer ziet (sRGB)
   float height;  // 0 is diep, 1 is hoog
   float rough;   // 0 is een spiegel, 1 is dof
   float ao;      // 1 is open, 0 is helemaal in het donker
-  float alpha;   // dekking
+  float alpha;   // dekking, of waar de verf zit als het recept \`painted\` is
 };
 
 uint mixBits(uvec2 q) {
@@ -49,17 +59,19 @@ uint mixBits(uvec2 q) {
 }
 /** Willekeurig getal van 0 tot 1 bij een heel punt. */
 float hash(vec2 p) { ivec2 i = ivec2(floor(p)); return float(mixBits(uvec2(i + 32768)) >> 8U) / 16777216.0; }
-vec2 hash2(vec2 p) { return vec2(hash(p), hash(p + 71.0)); }
-vec3 hash3(vec2 p) { return vec3(hash(p), hash(p + 71.0), hash(p + 137.0)); }
+vec2 hash2(vec2 p) { uint h = mixBits(uvec2(ivec2(floor(p)) + 32768)); return vec2(float(h >> 20U), float((h >> 8U) & 4095U)) / 4095.0; }
+vec3 hash3(vec2 p) { return vec3(hash(p), hash2(p + 71.0)); }
+vec4 hash4(vec2 p) { return vec4(hash2(p), hash2(p + 71.0)); }
 vec2 wrap(vec2 p, vec2 period) { return mod(p, period); }
 
 /** Vloeiende ruis van 0 tot 1. Er passen \`period\` cellen in het plaatje: geef uv * period als p. */
 float noise(vec2 p, vec2 period) {
   vec2 i = floor(p), f = fract(p);
   vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-  float a = hash(wrap(i, period)), b = hash(wrap(i + vec2(1, 0), period));
-  float c = hash(wrap(i + vec2(0, 1), period)), d = hash(wrap(i + vec2(1, 1), period));
-  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+  // Elk hoekpunt heeft een helling in plaats van een hoogte, dan zie je de vakjes niet.
+  float a = dot(hash2(wrap(i, period)) - 0.5, f), b = dot(hash2(wrap(i + vec2(1, 0), period)) - 0.5, f - vec2(1, 0));
+  float c = dot(hash2(wrap(i + vec2(0, 1), period)) - 0.5, f - vec2(0, 1)), d = dot(hash2(wrap(i + vec2(1, 1), period)) - 0.5, f - 1.0);
+  return clamp(0.5 + 2.5 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y), 0.0, 1.0);
 }
 float noise(vec2 p, float period) { return noise(p, vec2(period)); }
 
@@ -103,6 +115,27 @@ vec3 cells(vec2 p, vec2 period, float jitter) {
   return vec3(first, second - first, id);
 }
 
+/** Zoveel cellen passen er in het plaatje bij \`perMetre\` cellen per meter. Altijd een heel aantal, dus het sluit aan. */
+vec2 fit(vec2 perMetre) { return max(vec2(1.0), round(METRES * perMetre)); }
+/** Wolkige ruis met cellen op ware grootte. Een ander \`seed\` geeft een ander patroon. */
+float cloud(vec2 uv, vec2 perMetre, int octaves, float seed) { vec2 n = fit(perMetre); return fbm(uv * n + seed, n, octaves); }
+float cloud(vec2 uv, float perMetre, int octaves, float seed) { return cloud(uv, vec2(perMetre), octaves, seed); }
+/** Haarscheuren met knikken erin, hier en daar: 1 in de scheur. \`thin\` is de dikte in cellen. */
+float cracks(vec2 uv, vec2 perMetre, float thin, float seed) {
+  vec2 n = fit(perMetre);
+  vec2 jag = vec2(fbm(uv * n * 5.0 + seed, n * 5.0, 3), fbm(uv * n * 5.0 + seed + 50.0, n * 5.0, 3)) - 0.5;
+  float line = 1.0 - smoothstep(thin * 0.3, thin, cells(uv * n + seed + jag * 0.3, n, 1.0).y);
+  return line * smoothstep(0.56, 0.72, noise(uv * n + seed + 9.0, n));
+}
+/** Losse stipjes: korrels, gaatjes, spatten. \`share\` is het deel van de cellen waar er een in zit. */
+float dots(vec2 uv, float perMetre, float share, float seed) {
+  vec2 n = fit(vec2(perMetre));
+  vec2 q = uv * n + seed;
+  vec4 r = hash4(wrap(floor(q), n) + seed);
+  float size = 0.14 + 0.32 * r.z * r.z;
+  return step(r.w, share) * (1.0 - smoothstep(size * 0.5, size, length(fract(q) - size - (1.0 - 2.0 * size) * r.xy)));
+}
+
 /** Afstand tot de rand van een rechthoek met ronde hoeken, negatief is binnen. */
 float roundRect(vec2 p, vec2 halfSize, float radius) {
   vec2 q = abs(p) - halfSize + radius;
@@ -112,6 +145,36 @@ mat2 turn(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 vec3 hex(int c) { return vec3(float((c >> 16) & 255), float((c >> 8) & 255), float(c & 255)) / 255.0; }
 /** Verzadiging en lichtheid bijstellen. */
 vec3 grade(vec3 c, float saturation, float light) { float g = dot(c, vec3(0.299, 0.587, 0.114)); return clamp(mix(vec3(g), c, saturation) * light, 0.0, 1.0); }
+
+/** Eén los ding uit \`scatter\`. */
+struct Bit {
+  float height; // 0 is niets
+  vec2 at;      // plek in het ding zelf, in cellen vanaf het midden
+  vec4 random;
+};
+`;
+
+/**
+ * Strooit losse dingen over elkaar, zoals kiezels, blaadjes en strootjes. Maakt `Bit name(vec2 uv, float perMetre, float seed)`.
+ * `shape` is GLSL dat voor één ding de hoogte `h` uitrekent uit `q` (de plek in het ding, in cellen vanaf het midden en al
+ * gedraaid) en `r` (vier willekeurige getallen, waarvan `r.z` ook de draaiing is). Het hoogste ding ligt bovenop.
+ * Een ding mag niet verder dan één cel van zijn midden komen.
+ */
+export const scatter = (name: string, shape: string) => /* glsl */`
+Bit ${name}(vec2 uv, float perMetre, float seed) {
+  Bit top = Bit(0.0, vec2(0.0), vec4(0.0));
+  vec2 n = fit(vec2(perMetre));
+  vec2 p = uv * n + seed, i = floor(p);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 c = i + vec2(x, y);
+    vec4 r = hash4(wrap(c, n) + seed * 7.0);
+    vec2 q = turn(r.z * 6.2831853) * (p - c - r.xy);
+    float h = 0.0;
+    ${shape}
+    if (h > top.height) top = Bit(h, q, r);
+  }
+  return top;
+}
 `;
 
 const PAINT_MAIN = /* glsl */`
@@ -211,7 +274,7 @@ class Oven {
   /** Alle recepten tegelijk aan de gang zetten scheelt veel tijd: de browser vertaalt ze naast elkaar. */
   bake(list: readonly Order[]): void {
     const { gl } = this;
-    const programs = list.map(({ recipe }) => this.start(`${LIBRARY}\n${recipe.glsl}\n${PAINT_MAIN}`));
+    const programs = list.map(({ recipe }) => this.start(`${library(recipe)}\n${recipe.glsl}\n${PAINT_MAIN}`));
     list.forEach((item, i) => {
       const program = this.link(programs[i]!, item.name);
       this.make(item, program);
