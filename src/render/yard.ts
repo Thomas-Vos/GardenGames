@@ -5,7 +5,7 @@ import { groundPlants, yardThings, type YardLook } from '../maps/yardThings';
 import { buildHedge } from './hedge';
 import { Lawn } from './lawn';
 import { areaOf, growsAround } from './lawnMap';
-import { buildPlant } from './plants';
+import { plant } from './plants';
 import { box, lambert, lumpy } from './shapes';
 import { brigStatue } from './ship';
 import * as tex from './textures';
@@ -17,8 +17,6 @@ const FENCE_HEIGHT = 1.8;
 /** Hoe ver de schuurdeuren opendraaien, en hoeveel seconden dat duurt. */
 const DOOR_ANGLE = 1.9;
 const DOOR_TIME = 0.8;
-/** Een plant uit een bak begint op deze hoogte. In de volle grond zakt hij zoveel. */
-const TUB_SOIL = 0.36;
 
 type Rect = { minX: number; maxX: number; minZ: number; maxZ: number };
 const isIn = (r: Rect, x: number, z: number, margin = 0) => x > r.minX - margin && x < r.maxX + margin && z > r.minZ - margin && z < r.maxZ + margin;
@@ -193,13 +191,10 @@ export function buildYard(): YardView {
   }));
 
   // --- Hosta's en varens in de volle grond ---
-  const species = [buildPlant(0), buildPlant(1)].map(({ leaves }) => leaves);
   groundPlants.forEach(({ x, z }, i) => {
-    const plant = markLoose(species[i % 2]!.clone(), 'leaves');
-    plant.scale.setScalar(0.85 + (i % 3) * 0.12);
-    plant.position.set(x, terrain(x, z) - TUB_SOIL * plant.scale.y, z);
-    plant.rotation.y = i * 1.7;
-    root.add(plant);
+    const green = plant(i % 2 ? 'varen' : 'hosta', { seed: i, size: 0.85 + (i % 3) * 0.12 });
+    green.position.set(x, terrain(x, z), z);
+    root.add(green);
   });
 
   // --- Heg met een doorgang ---

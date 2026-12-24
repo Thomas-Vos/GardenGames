@@ -6,7 +6,7 @@ import { bakeGarden } from './bake';
 import { WILD_HEDGE, buildHedge } from './hedge';
 import { Lawn } from './lawn';
 import { areaOf, growsAround } from './lawnMap';
-import { buildPlant } from './plants';
+import { plants } from './plants';
 import { box, lambert, lumpy } from './shapes';
 import { falconStatue } from './statue';
 import * as tex from './textures';
@@ -19,8 +19,6 @@ const FENCE_HEIGHT = 1.25;
 /** Hoe ver de garagedeuren opendraaien, en hoeveel seconden dat duurt. */
 const DOOR_ANGLE = 1.9;
 const DOOR_TIME = 0.8;
-/** Een plant uit een bak begint op deze hoogte. In de volle grond zakt hij zoveel. */
-const TUB_SOIL = 0.36;
 const ROOF_THICKNESS = 0.1;
 
 type Rect = { minX: number; maxX: number; minZ: number; maxZ: number };
@@ -296,21 +294,8 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
 
   function buildPlants(): void {
     // Hosta's en varens in de volle grond.
-    [buildPlant(0), buildPlant(1)].forEach(({ leaves }, kind) => {
-      const spots = groundPlants.filter((_, i) => i % 2 === kind);
-      const mesh = new THREE.InstancedMesh(leaves.geometry, leaves.material, spots.length);
-      mesh.castShadow = mesh.receiveShadow = true;
-      if (leaves.customDepthMaterial) mesh.customDepthMaterial = leaves.customDepthMaterial;
-      spots.forEach(({ x, z }, i) => {
-        const size = 0.85 + (i % 3) * 0.12;
-        place.position.set(x, terrain(x, z) - TUB_SOIL * size, z);
-        place.rotation.set(0, i * 1.7 + kind, 0);
-        place.scale.setScalar(size);
-        place.updateMatrix();
-        mesh.setMatrixAt(i, place.matrix);
-      });
-      root.add(markLoose(mesh, 'leaves'));
-    });
+    (['hosta', 'varen'] as const).forEach((kind, which) => root.add(plants(kind, groundPlants.filter((_, i) => i % 2 === which)
+      .map(({ x, z }, i) => ({ at: new THREE.Vector3(x, terrain(x, z), z), spin: i * 1.7 + which, size: 0.85 + (i % 3) * 0.12 })))));
 
     // Klimop tegen de muren van de patio.
     const vines: [x: number, y: number, z: number, turn: number][] = [];
