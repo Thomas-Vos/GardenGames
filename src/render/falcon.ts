@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { falcon } from '../maps/falcon';
 import { falconLayout } from '../maps/falconLayout';
 import { falconThings, groundPlants, type FalconLook } from '../maps/falconThings';
-import { isOver } from '../sim/shape';
 import { bakeGarden } from './bake';
 import { WILD_HEDGE, buildHedge } from './hedge';
 import { Lawn } from './lawn';
@@ -45,7 +44,7 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
   const root = new THREE.Group();
   const layout = falconLayout;
   const { minX, maxX, minZ, maxZ } = layout.bounds;
-  const [width, depth] = [maxX - minX, maxZ - minZ];
+  const depth = maxZ - minZ;
   const { terrain } = falcon;
   const random = seededRandom(613);
   const { start, house, passage, terrace, apron, strip, beds, log } = layout;
@@ -269,38 +268,22 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
     root.add(paving);
 
     // Gras, niet door pad, tegels en voorwerpen heen. Op kale grond staat er hier en daar een spriet.
-    const solid = falcon.colliders.filter(growsAround);
     const thin = { density: 0.1, height: 0.045, dryness: 0.35 };
     root.add(new Lawn({
       bounds: layout.bounds,
       terrain,
       bare: [...areas.map(([area]) => areaOf(area)), areaOf(start), { kind: 'line', points: line, width: layout.path.width }],
-      obstacles: solid,
+      obstacles: falcon.colliders.filter(growsAround),
       patches: [
         // De strook loopt schuin uit in het gras.
         { ...thin, area: areaOf({ ...strip, maxZ: left.maxZ }), soft: 0.3 },
         { ...thin, area: areaOf({ minX: strip.minX + 0.3, maxX: strip.maxX - 0.9, minZ: left.maxZ - 0.5, maxZ: strip.maxZ + 0.2 }), soft: 0.8 },
         ...beds.map((bed) => ({ ...thin, area: areaOf(bed), soft: 0.2 })),
       ],
+      // Uit het bos waait dor blad aan, vooral op de strook.
+      flora: { trees: layout.trees, litter: [{ ...strip, count: 340 }, { minX, maxX, minZ: maxZ - 1.6, maxZ: maxZ - 0.1, count: 90 }] },
       seed: 37,
     }));
-
-    // Dor blad uit het bos, vooral op de strook.
-    const litter = new THREE.InstancedMesh(new THREE.CircleGeometry(0.035, 5).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#ffffff', side: THREE.DoubleSide }), 420);
-    const browns = ['#8a6f45', '#7a4d32', '#9a7a42', '#6b4a33'].map((color) => new THREE.Color(color));
-    for (let i = 0; i < litter.count; i++) {
-      const onEarth = i % 4 > 0;
-      const x = onEarth ? strip.minX + 0.1 + random() ** 1.4 * (strip.maxX - strip.minX - 0.2) : minX + random() * width;
-      const z = onEarth ? strip.minZ + random() * (strip.maxZ - strip.minZ) : maxZ - 0.1 - random() ** 2 * 3;
-      place.position.set(x, solid.some((c) => isOver(c, x, z, 0.04)) ? -1 : terrain(x, z) + 0.026, z);
-      place.rotation.set((random() - 0.5) * 0.5, random() * 6, (random() - 0.5) * 0.5);
-      place.scale.set(0.6 + random() * 0.8, 1, 0.5 + random() * 0.5);
-      place.updateMatrix();
-      litter.setMatrixAt(i, place.matrix);
-      litter.setColorAt(i, browns[i % browns.length]!);
-    }
-    litter.receiveShadow = true;
-    root.add(markLoose(litter, 'leaves'));
   }
 
   function buildPlants(): void {

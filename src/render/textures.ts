@@ -66,17 +66,6 @@ function weather(ctx: CanvasRenderingContext2D, random: Random, size: number, la
   ctx.putImageData(image, 0, 0);
 }
 
-export const grass = () =>
-  pixelTexture(256, 11, (ctx, random, size) => {
-    ctx.fillStyle = '#5d6b41';
-    ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 13000; i++) {
-      ctx.fillStyle = pick(random, ['#505f36', '#66764a', '#727f52', '#46552f', '#7f8059', '#586b3d']);
-      ctx.fillRect(Math.floor(random() * size), Math.floor(random() * size), 1, 2 + Math.floor(random() * 3));
-    }
-    weather(ctx, random, size, [[5, 0.09], [16, 0.1], [size, 0.1]]);
-  });
-
 const PLANK_TONES = {
   fence: ['#8c7155', '#977a5c', '#81674c', '#a08363'],
   gate: ['#6d5340', '#765b47', '#634a39', '#7d624d'],

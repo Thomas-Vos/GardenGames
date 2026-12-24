@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { scatterFlora, type Flora } from './lawnFlora';
 import { GAP, LawnMap, type LawnPlan } from './lawnMap';
 import { quality } from './quality';
 import { MOST_FEET, WORLD, finish, surface } from './surface';
@@ -315,7 +316,7 @@ export class Lawn extends THREE.LOD {
   /** Per tegel de hoogte van de grond, of NaN als er niets groeit. */
   private readonly tiles: { x: number; z: number; columns: number; rows: number; floor: Float32Array };
 
-  constructor(plan: LawnPlan & { tint?: THREE.ColorRepresentation }) {
+  constructor(plan: LawnPlan & { tint?: THREE.ColorRepresentation; flora?: Flora }) {
     super();
     this.name = 'gazon';
     const { map, reach } = { map: (this.map = new LawnMap(plan)), reach: this.reach };
@@ -329,6 +330,8 @@ export class Lawn extends THREE.LOD {
     };
     this.addGround(plan, groundMaterial(uniforms));
     this.stages = this.addBlades(perTile, bladeMaterial(uniforms));
+    const flora = scatterFlora(map, plan.flora ?? {}, plan.seed ?? 1);
+    if (flora.length) this.add(...flora);
 
     const most = Math.ceil(reach.end / TILE) + 1;
     const steps = Array.from({ length: (2 * most + 1) ** 2 }, (_, i) => [(i % (2 * most + 1)) - most, Math.floor(i / (2 * most + 1)) - most] as const);

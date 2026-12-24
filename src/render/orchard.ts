@@ -71,6 +71,7 @@ export function buildOrchard(): OrchardView {
     terrain,
     bare: [{ kind: 'circle', x: layout.pond.x, z: layout.pond.z, r: layout.pond.radius + 0.12 }],
     obstacles: orchard.colliders.filter(growsAround),
+    flora: { trees: layout.trees, leaves: 0.5 },
     seed: 11,
   }));
 

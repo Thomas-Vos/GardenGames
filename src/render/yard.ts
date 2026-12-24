@@ -185,6 +185,7 @@ export function buildYard(): YardView {
     terrain,
     bare: [areaOf(terrace), areaOf(dark), areaOf(start), { kind: 'line', points: line, width: layout.path.width - 0.04 }],
     obstacles: yard.colliders.filter(growsAround),
+    flora: { trees: layout.trees, leaves: 0.5 },
     seed: 23,
   }));
 
