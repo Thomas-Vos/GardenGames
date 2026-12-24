@@ -124,7 +124,7 @@ export function codeBoard(): { root: THREE.Group; text: TextBoard } {
   const screws = [-1, 1].flatMap((side) => [[0.035 * side, 0.315], [0.035 * side, -0.315]] as const);
   const root = signOf(CODE, {
     width: 1.26, height: 0.8, rail: 0.046, proud: 0.012, back: signBoard.thickness - 0.004, screws, text, seed: 3,
-    frame: surface('houtOud', { tint: '#c9b79c' }),
+    frame: surface('hout', { tint: '#c4bfb4' }),
   });
   root.position.set(layout.sign.x + signBoard.thickness, signBoard.middle, layout.sign.z);
   root.rotation.set(0, Math.PI / 2, 0.004);
@@ -247,7 +247,7 @@ function looseSeeds(dishes: readonly Dish[], random: () => number): THREE.Instan
 export function feedingBowls(glow: BowlGlow): { root: THREE.Group; texts: Record<BowlId, TextBoard> } {
   const root = new THREE.Group();
   const random = seededRandom(311);
-  const timber = surface('houtOud', { tint: '#a08c74', grime: 0.6 });
+  const timber = surface('hout', { tint: '#a89a86', grime: 0.6 });
   const texts: Partial<Record<BowlId, TextBoard>> = {};
   const dishes = (Object.keys(layout.bowls) as BowlId[]).map((id, i): Dish => {
     const at: { x: number; z: number; turn: number; size?: number } = layout.bowls[id];

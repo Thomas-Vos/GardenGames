@@ -20,6 +20,8 @@ const SHED = { right: maxX - GATE_WIDTH, height: 2.5, depth: 2.4 };
 const isRich = () => quality().detail > 0.5;
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const iron = () => surface('gietijzer', { rough: 0.85 });
+/** Hout dat jaren buiten hing en grijs is geworden. */
+const greyWood = () => surface('hout', { tint: '#c4bfb4', vertexColors: true, grime: 0.35 });
 
 export function backShed(): THREE.Group {
   const root = new THREE.Group();
@@ -95,7 +97,7 @@ function wallRack(): THREE.Group {
   const { root, add } = craft('rek aan de muur');
   const random = seededRandom(17);
   const [x, z] = [2.6, minZ + 0.12];
-  const wood = surface('houtOud', { vertexColors: true, grime: 0.35 });
+  const wood = greyWood();
   const clay = surface('terracotta', { vertexColors: true });
   const metal = iron();
   const herbs: Record<string, PlantKind> = { '1.6 0': 'basilicum', '1.6 1': 'tijm', '1.6 2': 'bieslook', '1.15 1': 'tijm' };
@@ -131,9 +133,9 @@ function wallRack(): THREE.Group {
 function tools(): THREE.Group {
   const { root, add } = craft('gereedschap aan de muur');
   const random = seededRandom(63);
-  const [wood, steel] = [surface('houtLicht', { tint: '#b79a74', rough: 1.2 }), surface('roest', { tint: '#8d8782', rough: 0.8 })];
+  const [wood, steel] = [surface('hout', { tint: '#f0d2a4', relief: 0.35 }), surface('gietijzer', { tint: '#a87c60', rough: 1.1 })];
   const [x, y] = [-2.84, 1.84];
-  add(board(1.12, 0.075, 0.022, random, 0.1), surface('houtOud', { vertexColors: true, grime: 0.35 }), x, y, minZ + 0.012);
+  add(board(1.12, 0.075, 0.022, random, 0.1), greyWood(), x, y, minZ + 0.012);
   const out = minZ + 0.052;
   /** Een steel die iets krom is, van boven naar beneden. */
   const handle = (at: number, from: number, to: number, r: number) => {
@@ -156,7 +158,7 @@ function tools(): THREE.Group {
     points.setXYZ(i, px * (1 - down * 1.1), py - (1 - (px / 0.0925) ** 2) * 0.035 * Number(py < -0.1), -0.02 * (px / 0.0925) ** 2 + 0.05 * down);
   }
   blade.computeVertexNormals();
-  add(inMetres(blade, 'flat', false), surface('roest', { tint: '#8d8782', rough: 0.8, side: THREE.DoubleSide }), spade, 0.735, out + 0.012);
+  add(inMetres(blade, 'flat', false), surface('gietijzer', { tint: '#a87c60', rough: 1.1, side: THREE.DoubleSide }), spade, 0.735, out + 0.012);
 
   // De hark hangt met zijn tanden omhoog.
   const rake = x - 0.02;
@@ -186,7 +188,7 @@ function tools(): THREE.Group {
 function insectHotel(): THREE.Group {
   const { root, add } = craft('insectenhotel');
   const random = seededRandom(29);
-  const wood = surface('houtOud', { vertexColors: true, grime: 0.35 });
+  const wood = greyWood();
   const [x, low, deep] = [0.92, 1.16, 0.085];
   const [wide, tall] = [0.32, 0.36];
   const front = minZ + deep;
@@ -225,7 +227,7 @@ function insectHotel(): THREE.Group {
   for (let i = 0; i < 4; i++) {
     const r = 0.034 + random() * 0.004;
     const at = x + (i - 1.5) * 0.076;
-    add(inMetres(new THREE.CircleGeometry(r, 22), 'flat', false), surface('kopshout'), at, low + 0.133 + r, front - 0.008);
+    add(shaded(new THREE.CircleGeometry(r, 22), () => new THREE.Color('#8d6c48').multiplyScalar(0.8 + 0.3 * random())), cane, at, low + 0.133 + r, front - 0.008);
     add(new THREE.CylinderGeometry(r, r, 0.04, 22, 1, true).rotateX(Math.PI / 2), surface('schorsGlad', { tint: '#8a6a50' }), at, low + 0.133 + r, front - 0.028);
     for (let k = 0; k < 7; k++) {
       const [angle, far] = [k * 2.4, Math.sqrt(k / 8) * r * 0.86];

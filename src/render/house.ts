@@ -341,10 +341,10 @@ function doorway(): THREE.Group {
 function doormat(): THREE.Group {
   const { root, add } = craft('deurmat');
   const { width, depth } = DOOR.mat;
-  const mat = surface('tapijt', { tint: '#8f6c42', relief: 1.6 });
+  const mat = surface('wol', { tint: '#8a6538', relief: 1.5 });
   add(slab(width - 0.012, 0.012, depth - 0.012, 'flat', 0.005), mat, 0, 0.017, 0);
   // Een donkere rand met twee ingeverfde lijnen.
-  const dye = surface('tapijt', { tint: '#4a3a29', relief: 1.6 });
+  const dye = surface('wol', { tint: '#40301f', relief: 1.5 });
   for (const inset of [0.035, 0.062]) {
     for (const side of [-1, 1]) {
       add(slab(width - 2 * inset, 0.003, 0.012, 'flat', 0.001), dye, 0, 0.0232, side * (depth / 2 - inset));
@@ -494,7 +494,7 @@ function pavement(): THREE.Group {
       if (row === 0 && random() < 0.35) weeds.push({ at: v(x + nudge(each), 0.004, z - TILE / 2 + 0.045), size: 0.35 + 0.4 * random() });
     }
   });
-  add(mergeGeometries(tiles), surface('tegel', { vertexColors: true, patches: 0.2 }));
+  add(mergeGeometries(tiles), surface('beton', { vertexColors: true, patches: 0.2 }));
   for (const part of ground.children) part.castShadow = false;
   root.add(plants('grasrand', weeds));
   return root;

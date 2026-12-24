@@ -114,7 +114,7 @@ export function hammock(): THREE.Group {
     const at = (y: number) => v(side * (thing.parts[0]!.at[0] ? layout.hammock.length / 2 : 0) + side * Math.sin(lean) * (y - 0.73), y, 0);
     const { wood, end } = pole(at(-0.05), at(1.475), 0.073, 0.056, side + 2);
     add(shaded(wood, () => new THREE.Color(0.86, 0.82, 0.76)), weathered());
-    add(end, surface('kopshout'));
+    add(end, plain('#8f6f4c', 0.9, 0, { patches: 0.3 }));
 
     const ring = v(side * 1.49, 1.275, 0);
     const count = some(13);
@@ -183,7 +183,7 @@ export function wickerChair(): THREE.Group {
   add(braid(rim, 0.0165, 7), plaited);
   for (const end of [from, from + span]) add(limb(down(end), () => 0.017, 9, plaited), plaited);
 
-  const cushion = surface('canvas', { tint: '#c3b493' });
+  const cushion = surface('wol', { tint: '#cbbd9d', relief: 0.35 });
   const pillow = lathe([[0, 0], [0.33, 0], [0.375, 0.012], [0.394, 0.034], [0.399, 0.052], [0.393, 0.07], [0.372, 0.088], [0.32, 0.1], [0.2, 0.106], [0.06, 0.102], [0, 0.094]], some(56));
   const soft = pillow.attributes.position!;
   for (let i = 0; i < soft.count; i++) {
@@ -264,6 +264,9 @@ export function standingTable(): THREE.Group {
   return stand(root, thing);
 }
 
+/** Wilgenhout is veel lichter dan het hout van het plaatje. */
+const WILLOW = new THREE.Color(2.3, 2.15, 1.75);
+
 /** Een klomp van wilgenhout, met de neus naar +z. */
 function clog(): THREE.BufferGeometry {
   const [length, sides] = [0.27, some(28)];
@@ -323,8 +326,8 @@ export function bench(): THREE.Group {
   }
   add(board(0.03, 0.09, 1.25, random, 0.2), wood, 0, 0.2, 0);
 
-  const willow = surface('houtLicht', { tint: '#d8c39a', rough: 0.85, side: THREE.DoubleSide });
-  for (const [x, z, turn] of [[0.09, 0.42, 1.36], [0.075, 0.27, 1.6]] as const) add(clog(), willow, x, 0.001, z).rotation.y = turn;
+  const willow = surface('hout', { tint: '#c9b79f', vertexColors: true, relief: 0.3, side: THREE.DoubleSide });
+  for (const [x, z, turn] of [[0.09, 0.42, 1.36], [0.075, 0.27, 1.6]] as const) add(shaded(clog(), () => WILLOW), willow, x, 0.001, z).rotation.y = turn;
   const can = new THREE.Group();
   const { zinc, dark } = wateringCan();
   const metal = surface('zink', { side: THREE.DoubleSide });
