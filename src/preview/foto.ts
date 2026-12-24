@@ -43,6 +43,8 @@ interface Shot {
   /** Kijkhoek in graden, voor een close-up. */
   view?: number;
   animals: readonly Spot[];
+  /** De schuurdeuren staan open, zoals wanneer de ronde begonnen is. */
+  open?: boolean;
   /** Gebeurt vlak voor de foto. Daarna staat de tijd stil. */
   happens?: (view: SceneView) => void;
   /** Het kindje roept, en het slablaadje ligt op deze plek. */
@@ -202,6 +204,23 @@ export const SHOTS: Record<string, Shot> = {
   'boomgaard-vijver': { map: orchard, from: [1.7, 0.75, -1.4], to: [5.6, 0.25, -4.2], animals: crowd([[3.2, -2.6, 0.6], [4.2, -1.2, 2.4]]) },
   'boomgaard-schuur': { map: orchard, from: [2.4, 0.85, -1.2], to: [-1.6, 1.15, -8], animals: crowd([[-0.4, -4.4, 0.4], [-1.6, -5.4, 2.6]]) },
   'boomgaard-moestuin': { map: orchard, from: [-2.6, 0.85, 0.2], to: [-6.8, 0.45, -4.4], animals: crowd([[-4.6, -1.4, 0.8]]) },
+  'boomgaard-leeg': { map: orchard, from: [-1.2, 0.66, -6.9], to: [-0.9, 0.5, -3], animals: [] },
+  'boomgaard-binnen': { map: orchard, open: true, from: [-1.7, 0.65, -10.7], to: [-0.6, 0.62, -6], animals: crowd([[-1.4, -9.3, 2.9], [-0.5, -8.6, 3.3], [-0.2, -6.6, 2.6]]) },
+  'boomgaard-dicht': { map: orchard, from: [0.9, 0.7, -10.6], to: [-1.8, 0.85, -8.2], animals: crowd([[-1, -9.2, 2.9], [-0.3, -9.7, 3.3], [-2, -9.5, 2.6]]) },
+  'boomgaard-achterwand': { map: orchard, open: true, from: [0.3, 0.75, -8.8], to: [-1.6, 0.95, -11.2], animals: crowd([[-0.9, -10.1, 0.4], [-2.1, -10.4, 5.4]]) },
+  'boomgaard-gevel': { map: orchard, open: true, from: [-2.6, 0.75, -4.9], to: [-1, 1.5, -8], animals: crowd([[-1.6, -6.4, 0.4], [-0.7, -7.1, 2.8]]) },
+  'boomgaard-appelboom': { map: orchard, from: [5.9, 0.5, 1.75], to: [7.3, 1.35, 4.8], animals: crowd([[6.2, 3.1, 1.2], [7.6, 3.9, -2.2]]) },
+  'boomgaard-verschrikker': { map: orchard, from: [-4.5, 0.75, -1.35], to: [-5.2, 1.05, -2.9], animals: [] },
+  'boomgaard-gezicht': { map: orchard, from: [-4.85, 1.35, -2.25], to: [-5.2, 1.4, -2.9], view: 46, animals: [] },
+  'boomgaard-bakken': { map: orchard, from: [-5.75, 0.75, -0.55], to: [-7.7, 0.25, -2.5], animals: crowd([[-6.6, -2.05, 0.5]]) },
+  'boomgaard-kolen': { map: orchard, from: [-6.6, 0.66, -3.75], to: [-7.3, 0.35, -4.75], animals: [] },
+  'boomgaard-kruiwagen': { map: orchard, from: [-3.9, 0.7, -5.3], to: [-5.05, 0.3, -6.45], animals: [] },
+  'boomgaard-stapel': { map: orchard, from: [3.2, 0.6, -5.9], to: [4.1, 0.3, -7.4], animals: [] },
+  'boomgaard-hooi': { map: orchard, from: [7.1, 0.7, -5.3], to: [8.2, 0.5, -7.2], animals: crowd([[7.8, -6, 0.5]]) },
+  'boomgaard-uitzicht': { map: orchard, from: [8.7, 2.05, -6.6], to: [-2, 1.2, 2.5], animals: crowd([[8.1, -7.2, 2.6]]) },
+  'boomgaard-achterom': { map: orchard, from: [6.6, 1.95, -6.2], to: [10, 1.75, -11], animals: crowd([[8.1, -7.2, 2.6]]) },
+  'boomgaard-tafel': { map: orchard, from: [3.7, 0.7, 5], to: [5.6, 0.5, 6.4], animals: crowd([[4.9, 5, 0.5]]) },
+  'boomgaard-zonnebloemen': { map: orchard, from: [7.6, 0.7, -2.4], to: [10, 0.95, 0.6], animals: crowd([[8.9, -0.6, 2.4]]) },
   'schuurtjes-gazon': { map: yard, follow: { pitch: 0.15, side: 1 }, animals: [animal('chicken-brown', -0.2, 1.4, 0.4), ...crowd([[-1.4, -0.6, 0.6], [1.3, -0.8, 1.4], [-0.4, -1.8, 2.6], [2.2, -1.8, -2]])] },
   'schuurtjes-vijver': { map: yard, from: [-1.6, 0.8, 2.7], to: [0.4, 0.35, 5.6], animals: crowd([[0.6, 3.8, 0.6], [1.9, 4.6, 2.4]]) },
   'schuurtjes-schuren': { map: yard, from: [1, 0.85, 0.4], to: [-4, 1, -5], animals: crowd([[-0.6, -1.8, 0.6], [-2.4, -3.6, 2.4]]) },
@@ -399,6 +418,8 @@ const api = {
     view.clearAnimals();
     if (shot.calls !== undefined) view.showPetryk(shot.leaf ?? null, shot.calls);
     passed = 0;
+    view.setShedDoor(shot.open === true);
+    view['roundGarden']?.update(1);
     stage?.removeFromParent();
     stage = shot.stage?.() ?? null;
     if (stage) {

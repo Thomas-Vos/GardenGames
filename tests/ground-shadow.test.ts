@@ -67,7 +67,7 @@ describe('de schaduw onder een dier', () => {
     vi.stubGlobal('document', { createElement: fakeCanvas });
     roots.garden = (await import('../src/render/garden')).buildGarden().root;
     roots.house = (await import('../src/render/hideHouse')).buildHideHouse();
-    roots.orchard = (await import('../src/render/orchard')).buildOrchard().root;
+    roots.orchard = (await import('../src/render/orchard')).buildOrchardParts().root;
     roots.falcon = (await import('../src/render/falcon')).buildFalconParts().root;
     roots.yard = (await import('../src/render/yard')).buildYard().root;
   }, 30_000);
