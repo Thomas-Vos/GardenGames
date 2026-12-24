@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { AIR_FRAGMENT, CALM_FRAGMENT, DEPTH_GLSL } from './air';
 import { EXPOSURE, FILM_GLSL } from './film';
 import { SPREAD_GLSL, useSqueezedLight } from './haze';
+import type { Step } from './sharpness';
 import { WORLD } from './surface';
 
 const VERTEX = /* glsl */`
@@ -15,16 +16,6 @@ const buffer = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatTy
 
 const BLOOM_LEVELS = 5;
 
-/** Welke dure onderdelen aan staan. Een trage computer zet ze een voor een uit, zie `Sharpness`. */
-export interface Effects {
-  /** Zonnestralen in de lucht. */
-  shafts: boolean;
-  /** Schaduw in hoeken en onder dingen. */
-  occlusion: boolean;
-  /** Zoveel metingen per beeldpunt houden randen glad. */
-  samples: number;
-}
-
 /** Nabewerking: het beeld wordt eerst met echte lichtsterktes getekend, en daarna ontwikkeld zoals een foto. */
 export class Post {
   private readonly target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) });
@@ -34,6 +25,8 @@ export class Post {
   private readonly quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   private readonly flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly size = new THREE.Vector2();
+  private hasAir = true;
+  private hasLens = true;
 
   /** Wat de stappen over de camera moeten weten. */
   private readonly view = {
@@ -119,10 +112,9 @@ export class Post {
     float random( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
     /** Van half naar heel: van de vier dichtstbijzijnde metingen tellen die op dezelfde afstand het meest. */
     vec4 airAt( float z ) {
-      vec2 half_ = vec2( textureSize( air, 0 ) );
-      vec2 p = at * half_ - 0.5;
+      vec2 p = at * vec2( textureSize( source, 0 ) ) * 0.5 - 0.25;
       vec2 f = fract( p );
-      ivec2 i = ivec2( floor( p ) ), last = ivec2( half_ ) - 1;
+      ivec2 i = ivec2( floor( p ) ), last = textureSize( air, 0 ) - 1;
       vec4 sum = vec4( 0.0 );
       float total = 0.0;
       for ( int k = 0; k < 4; k ++ ) {
@@ -144,21 +136,26 @@ export class Post {
       vec3 room = sqrt( clamp( min( low, 1.0 - high ) / max( high, vec3( 0.001 ) ), 0.0, 1.0 ) );
       float w = - 0.13 * min( room.r, min( room.g, room.b ) );
       vec3 color = max( ( here + ( a + b + c + d ) * w ) / ( 1.0 + 4.0 * w ), vec3( 0.0 ) );
-      vec4 blurred = texture2D( soft, at );
-      color = spreadLight( mix( color, blurred.rgb, smoothstep( 0.0, 0.6, blurred.a ) ) );
+      #ifdef LENS
+        vec4 blurred = texture2D( soft, at );
+        color = mix( color, blurred.rgb, smoothstep( 0.0, 0.6, blurred.a ) );
+      #endif
+      color = spreadLight( color );
 
-      float z = metresAt( texture2D( depthMap, at ).r );
-      vec4 around = airAt( z );
-      // Lichte dingen kaatsen licht de hoeken in, dus daar wordt het minder donker.
-      vec3 pale = clamp( color * 0.8, 0.0, 0.85 );
-      vec3 open = max( vec3( around.r ), ( ( around.r * ( 2.0404 * pale - 0.3324 ) - 4.7951 * pale + 0.6417 ) * around.r + 2.7552 * pale + 0.6903 ) * around.r );
-      color *= mix( open, vec3( 1.0 ), around.a );
-
-      vec3 ray = normalize( vec3( ( at * 2.0 - 1.0 ) * lens, - 1.0 ) );
-      float toSun = 1.0 + 0.49 - 1.4 * dot( ray, sunInView );
-      color += sunColor * around.b * 0.00045 / ( toSun * sqrt( toSun ) );
-
-      color += texture2D( glow, at ).rgb * 0.1;
+      #ifdef AIR
+        vec4 around = airAt( metresAt( texture2D( depthMap, at ).r ) );
+        // Lichte dingen kaatsen licht de hoeken in, dus daar wordt het minder donker.
+        vec3 pale = clamp( color * 0.8, 0.0, 0.85 );
+        vec3 open = max( vec3( around.r ), ( ( around.r * ( 2.0404 * pale - 0.3324 ) - 4.7951 * pale + 0.6417 ) * around.r + 2.7552 * pale + 0.6903 ) * around.r );
+        color *= mix( open, vec3( 1.0 ), around.a );
+        // Stofjes in de lucht kaatsen vooral vooruit: je ziet de stralen als je naar de zon toe kijkt.
+        vec3 ray = normalize( vec3( ( at * 2.0 - 1.0 ) * lens, - 1.0 ) );
+        float toSun = 1.0 + 0.49 - 1.4 * dot( ray, sunInView );
+        color += sunColor * around.b * 0.00045 / ( toSun * sqrt( toSun ) );
+      #endif
+      #ifdef LENS
+        color += texture2D( glow, at ).rgb * 0.1;
+      #endif
       vec2 off = at - 0.5;
       color *= 1.0 - dot( off, off ) * 0.3;
       color = filmCurve( color * exposure );
@@ -167,7 +164,7 @@ export class Post {
     }`, {
     ...this.view, source: { value: this.target.texture }, glow: { value: this.glow[0]!.texture }, air: { value: this.air[0].texture }, soft: { value: this.soft.texture },
     texel: { value: new THREE.Vector2() }, sunInView: this.look.uniforms.sunInView!, sunColor: WORLD.sunColor, exposure: { value: EXPOSURE }, seed: { value: 0 },
-  });
+  }, { AIR: '', LENS: '' });
 
   /** Kan deze videokaart naar een beeld met hoog contrast tekenen? Anders tekenen we direct naar het scherm. */
   static works(renderer: THREE.WebGLRenderer): boolean {
@@ -180,17 +177,20 @@ export class Post {
   }
 
   /** Zet dure onderdelen aan of uit. */
-  use({ shafts, occlusion, samples }: Effects): void {
-    const { look, target } = this;
+  use({ shafts = true, occlusion = true, samples = 4, lens = true }: Step): void {
+    const { look, develop, target } = this;
+    this.hasAir = shafts || occlusion;
+    this.hasLens = lens;
     look.defines = { SLICES: 3, STEPS: 4, ...(occlusion && { OCCLUSION: '' }), ...(shafts && { SHAFTS: 16 }) };
-    look.needsUpdate = true;
+    develop.defines = { ...(this.hasAir && { AIR: '' }), ...(lens && { LENS: '' }) };
+    look.needsUpdate = develop.needsUpdate = true;
     if (samples === target.samples) return;
     target.samples = samples;
     target.dispose();
   }
 
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
-    const { renderer, size, target, glow, air, soft, view, look, calm, blur, down, up, develop } = this;
+    const { renderer, size, target, glow, air, soft, view, develop } = this;
     renderer.getDrawingBufferSize(size);
     if (size.x !== target.width || size.y !== target.height) {
       target.setSize(size.x, size.y);
@@ -205,7 +205,17 @@ export class Post {
     const tall = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     view.lens.value.set(tall * camera.aspect, tall);
     view.range.value.set(camera.near, camera.far);
-    const { shadow } = this.sun;
+    if (this.hasAir) this.fillAir(camera);
+    if (this.hasLens) this.throughLens();
+    develop.uniforms.texel!.value.set(1 / size.x, 1 / size.y);
+    develop.uniforms.seed!.value = (develop.uniforms.seed!.value + 5.588238) % 64;
+    this.draw(develop, null);
+    renderer.autoClear = autoClear;
+  }
+
+  /** Omgevingsschaduw en zonnestralen, op halve grootte. */
+  private fillAir(camera: THREE.PerspectiveCamera): void {
+    const { look, calm, air, size, sun: { shadow } } = this;
     look.uniforms.sunMap!.value = shadow.map?.depthTexture ?? null;
     look.uniforms.toSunMap!.value.multiplyMatrices(shadow.matrix, camera.matrixWorld);
     look.uniforms.sunInView!.value.copy(WORLD.sunDirection.value).transformDirection(camera.matrixWorldInverse);
@@ -216,6 +226,11 @@ export class Post {
       calm.uniforms.way!.value.set(i === 0 ? 1 / from.width : 0, i === 0 ? 0 : 1 / from.height);
       this.draw(calm, air[1 - i]!);
     });
+  }
+
+  /** Onscherpte van dichtbij en ver weg, en de gloed om felle dingen. */
+  private throughLens(): void {
+    const { blur, soft, down, up, glow, target, size } = this;
     blur.uniforms.texel!.value.set(1 / size.x, 1 / size.y);
     this.draw(blur, soft);
 
@@ -233,10 +248,6 @@ export class Post {
       up.uniforms.texel!.value.set(1 / glow[i]!.width, 1 / glow[i]!.height);
       this.draw(up, glow[i - 1]!);
     }
-    develop.uniforms.texel!.value.set(1 / size.x, 1 / size.y);
-    develop.uniforms.seed!.value = (develop.uniforms.seed!.value + 5.588238) % 64;
-    this.draw(develop, null);
-    renderer.autoClear = autoClear;
   }
 
   private draw(material: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null): void {

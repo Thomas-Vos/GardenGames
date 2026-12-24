@@ -33,6 +33,8 @@ const RUN_VIEW = 5;
 const MIN_WIDE_VIEW = 46;
 /** Onder deze verhouding van breedte en hoogte is een scherm smal. */
 const NARROW = 0.7;
+/** Meer beeldpunten tekenen we nooit. Een nog groter scherm rekt het beeld een beetje op. */
+const MOST_PIXELS = 4_000_000;
 /** Dichterbij dan dit is een dier onzichtbaar, anders kijk je er van binnen tegenaan. */
 const HIDE_DISTANCE = 0.5;
 /** Pas hierna zie je het weer, anders knippert het als de camera precies op de grens staat. */
@@ -111,14 +113,15 @@ export class SceneView {
   private view = FIELD_OF_VIEW;
   private width = 0;
   private height = 0;
-  private readonly sharpness = new Sharpness(window.devicePixelRatio, quality().ratios);
+  private readonly sharpness = new Sharpness(window.devicePixelRatio, quality().steps, quality().slowFrame);
+  /** Telt beelden, want een trage computer tekent de schaduw niet elke keer opnieuw. */
+  private frames = 0;
 
   constructor(private readonly canvas: HTMLCanvasElement, private map: GameMap) {
     const { tier } = quality();
     // Met nabewerking worden de randen al eerder glad gemaakt.
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !quality().post, powerPreference: 'high-performance' });
     const post = quality().post && Post.works(this.renderer);
-    this.renderer.setPixelRatio(this.sharpness.ratio);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = post ? THREE.NoToneMapping : THREE.CustomToneMapping;
@@ -132,6 +135,7 @@ export class SceneView {
     this.garden = buildGarden();
     this.scene.add(this.garden.root);
     bakeAll();
+    this.sharpness.rest();
     this.resize();
   }
 
@@ -159,6 +163,7 @@ export class SceneView {
     this.showPetryk(null, false);
     this.daylight.cover(map);
     bakeAll();
+    this.sharpness.rest();
     this.clearAnimals();
   }
 
@@ -209,11 +214,17 @@ export class SceneView {
     this.roundGarden?.setDoor(open);
   }
 
-  /** Volgt de maat van het canvas zelf. Op een telefoon verandert die ook als de adresbalk verdwijnt. */
+  /**
+   * Volgt de maat van het canvas zelf. Op een telefoon verandert die ook als de adresbalk verdwijnt, en op een computer
+   * verandert de scherpte van het scherm als je het venster naar een ander scherm sleept.
+   */
   private resize(): void {
     const { clientWidth: width, clientHeight: height } = this.canvas;
-    if (width === this.width && height === this.height) return;
+    this.sharpness.deviceRatio = window.devicePixelRatio;
+    const ratio = Math.min(this.sharpness.ratio, Math.sqrt(MOST_PIXELS / Math.max(1, width * height)));
+    if (width === this.width && height === this.height && ratio === this.renderer.getPixelRatio()) return;
     [this.width, this.height] = [width, height];
+    this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / Math.max(1, height);
     this.applyView();
@@ -398,8 +409,10 @@ export class SceneView {
   }
 
   render(dt: number): void {
+    if (this.sharpness.frame(dt)) this.post?.use(this.sharpness.step);
     this.resize();
-    if (this.sharpness.frame(dt)) this.renderer.setPixelRatio(this.sharpness.ratio);
+    const { shadowEvery = 1 } = this.sharpness.step;
+    this.renderer.shadowMap.autoUpdate = this.frames++ % shadowEvery === 0;
     this.roundGarden?.update(dt);
     this.time += dt;
     WORLD.time.value = this.time;

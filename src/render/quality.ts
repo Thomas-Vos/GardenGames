@@ -1,3 +1,5 @@
+import { COMPUTER_SLOW, COMPUTER_STEPS, PHONE_SLOW, PHONE_STEPS, type Step } from './sharpness';
+
 /** Hoe rijk het beeld is. Een telefoon krijgt `laag`, een computer begint bij `hoog`. */
 export type Tier = 'laag' | 'middel' | 'hoog';
 
@@ -12,14 +14,16 @@ export interface Quality {
   readonly post: boolean;
   /** Deel van het gras, de blaadjes en andere kleine dingen dat er staat. */
   readonly detail: number;
-  /** Van scherp naar grof: zoveel beeldpunten per pixel. Zie `Sharpness`. */
-  readonly ratios: readonly number[];
+  /** Van mooi naar snel, voor als het beeld hapert. Zie `Sharpness`. */
+  readonly steps: readonly Step[];
+  /** Zoveel seconden mag een beeld hoogstens duren voordat we het haperen noemen. */
+  readonly slowFrame: number;
 }
 
 const TIERS: Record<Tier, Quality> = {
-  laag: { tier: 'laag', texture: 512, shadow: 1536, shadowTaps: 5, post: false, detail: 0.35, ratios: [2, 1.5, 1.15] },
-  middel: { tier: 'middel', texture: 1024, shadow: 2048, shadowTaps: 8, post: true, detail: 0.65, ratios: [1.5, 1.25, 1] },
-  hoog: { tier: 'hoog', texture: 1024, shadow: 4096, shadowTaps: 12, post: true, detail: 1, ratios: [2, 1.5, 1.25, 1] },
+  laag: { tier: 'laag', texture: 512, shadow: 1536, shadowTaps: 5, post: false, detail: 0.35, steps: PHONE_STEPS, slowFrame: PHONE_SLOW },
+  middel: { tier: 'middel', texture: 1024, shadow: 2048, shadowTaps: 8, post: true, detail: 0.65, steps: COMPUTER_STEPS.slice(1), slowFrame: COMPUTER_SLOW },
+  hoog: { tier: 'hoog', texture: 1024, shadow: 4096, shadowTaps: 12, post: true, detail: 1, steps: COMPUTER_STEPS, slowFrame: COMPUTER_SLOW },
 };
 
 function choose(): Tier {

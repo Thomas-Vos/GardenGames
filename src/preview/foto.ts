@@ -153,6 +153,7 @@ function draw(shot: Shot, dt: number, time: number): void {
 }
 
 const api = {
+  view,
   names: Object.keys(SHOTS).filter((name) => !/^(oppervlak|dichtbij)-/.test(name)),
   /** Zet een plek klaar: alle dieren zijn geland en alles is geladen. */
   async show(name: string): Promise<void> {

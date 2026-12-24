@@ -17,7 +17,6 @@ float metresAt( float d ) { return range.x * range.y / ( range.y - d * ( range.y
  * Rood: hoeveel hemellicht hier komt. Groen: afstand in meters. Blauw: meters zonlicht langs de kijklijn. Alfa: aandeel zon in het licht.
  */
 export const AIR_FRAGMENT = /* glsl */`
-varying vec2 at;
 ${DEPTH_GLSL}
 uniform sampler2DShadow sunMap;
 uniform mat4 toSunMap;
@@ -38,7 +37,7 @@ float inSun( vec3 p ) {
 vec3 nearer( vec3 before, vec3 after ) { return abs( before.z ) < abs( after.z ) ? before : after; }
 
 /** Hoeveel van de hemel je vanaf hier ziet. Zoekt in een paar richtingen hoe hoog de horizon is (GTAO). */
-float skySeen( vec3 p, vec3 n, float turn, float shift ) {
+float skySeen( vec2 from, vec3 p, vec3 n, float turn, float shift ) {
   vec3 v = normalize( - p );
   float reach = ${REACH.toFixed(2)};
   float wide = min( reach * 0.5 / ( lens.y * - p.z ), 0.24 );
@@ -58,7 +57,7 @@ float skySeen( vec3 p, vec3 n, float turn, float shift ) {
       float t = ( float( i ) + shift ) / float( STEPS );
       // Kwadratisch: veel metingen dichtbij, want daar raken de dingen elkaar.
       vec2 o = dir * vec2( lens.y / lens.x, 1.0 ) * ( t * t * wide + 1.5 / pixels );
-      vec3 d0 = placeAt( at + o ) - p, d1 = placeAt( at - o ) - p;
+      vec3 d0 = placeAt( from + o ) - p, d1 = placeAt( from - o ) - p;
       vec2 far = vec2( length( d0 ), length( d1 ) );
       vec2 height = vec2( dot( d0, v ), dot( d1, v ) ) / max( far, vec2( 1e-4 ) );
       // Wat verder weg is telt steeds minder mee, anders krijgen dieren een donkere rand om zich heen.
@@ -84,7 +83,7 @@ void main() {
       vec3 dx = nearer( p - placeOf( here - ivec2( 1, 0 ) ), placeOf( here + ivec2( 1, 0 ) ) - p );
       vec3 dy = nearer( p - placeOf( here - ivec2( 0, 1 ) ), placeOf( here + ivec2( 0, 1 ) ) - p );
       vec3 n = normalize( cross( dx, dy ) );
-      seen = skySeen( p * 0.9995, n, noise, dither( gl_FragCoord.yx + 41.0 ) );
+      seen = skySeen( ( vec2( here ) + 0.5 ) / vec2( textureSize( depthMap, 0 ) ), p * 0.9995, n, noise, dither( gl_FragCoord.yx + 41.0 ) );
       seen = mix( seen, 1.0, smoothstep( 15.0, 30.0, far ) );
       float sun = max( 0.0, dot( n, sunInView ) ) * inSun( p + n * 0.015 ) * ${SUN_TO_SKY.toFixed(1)};
       share = sun / ( 1.0 + sun );
