@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { doorLeaf, house } from '../maps/house';
 import { facadeThings } from '../maps/houseThings';
+import { sunnyWindows } from './houseRooms';
 import { buildKitchen } from './kitchen';
 import { box, lambert } from './shapes';
 import * as tex from './textures';
@@ -96,8 +97,14 @@ export function buildHouse(): THREE.Group {
   // Na het draaien loopt de tekening over z en y, en de dikte het huis in.
   add(new THREE.ExtrudeGeometry(facade, { depth: WALL, bevelEnabled: false }).rotateY(-Math.PI / 2), brick, front + WALL, 0, 0);
 
-  for (const z of [minZ + WALL / 2, maxZ - WALL / 2]) add(box(depth - WALL, eaves, WALL), sideBrick, front + WALL + (depth - WALL) / 2, eaves / 2, z);
+  add(box(depth - WALL, eaves, WALL), sideBrick, front + WALL + (depth - WALL) / 2, eaves / 2, minZ + WALL / 2);
+  // In de muren aan de zonkant zitten gaten, want daar schijnt de zon door de ramen naar binnen.
+  const holes = (axis: 'x' | 'z') => sunnyWindows.filter((window) => window.axis === axis).map(({ from, to, bottom, top }) => new THREE.Path([[from, bottom], [from, top], [to, top], [to, bottom]].map(([along, y]) => new THREE.Vector2(along, y))));
+  const side = new THREE.Shape([[front + WALL, 0], [front + depth, 0], [front + depth, eaves], [front + WALL, eaves]].map(([x, y]) => new THREE.Vector2(x, y)));
+  side.holes.push(...holes('z'));
+  add(new THREE.ExtrudeGeometry(side, { depth: WALL, bevelEnabled: false }), brick, 0, 0, maxZ - WALL);
   const rear = new THREE.Shape([[minZ, 0], [maxZ, 0], [maxZ, eaves], [middle, ridge], [minZ, eaves]].map(([z, y]) => new THREE.Vector2(z, y)));
+  rear.holes.push(...holes('x'));
   add(new THREE.ExtrudeGeometry(rear, { depth: WALL, bevelEnabled: false }).rotateY(-Math.PI / 2), brick, front + depth, 0, 0);
 
   // Donkere plint, onderbroken door de deur, en een lijst tussen de verdiepingen.
