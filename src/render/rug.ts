@@ -15,7 +15,8 @@ const TURN = 0.014;
 /** Zo hoog ligt het doek. Bijna gelijk met het gras, anders zakken poten erin weg. */
 const LIFT = 0.007;
 /** Hoger komt een vouw nergens boven het gras uit. */
-const HIGHEST = 0.022;
+const HIGHEST = 0.024;
+const STEEPER = new THREE.Vector3(1.8, 1, 1.8);
 
 /** Van een plek op de lap (vanaf het midden, in meters) naar een plek in de tuin. De randen golven een beetje. */
 function placeOf(a: number, b: number): readonly [x: number, z: number] {
@@ -31,11 +32,11 @@ interface Crease { a: number; b: number; turn: number; long: number; bend: numbe
 const CREASES: readonly Crease[] = (() => {
   const random = seededRandom(97);
   const spread = (size: number) => (random() - 0.5) * 2 * size;
-  const loose = Array.from({ length: 15 }, (_, i): Crease => {
+  const loose = Array.from({ length: 19 }, (_, i): Crease => {
     // De meeste beginnen bij een rand of hoek: daar trekt iedereen aan.
     const byEdge = i % 3 !== 0;
     const [a, b] = [spread(byEdge ? 0.5 : 0.3) * width, byEdge ? Math.sign(spread(1)) * depth * (0.25 + 0.2 * random()) : spread(0.3) * depth];
-    return { a, b, turn: random() * Math.PI, long: 0.16 + random() * 0.34, bend: spread(0.9), wide: 0.014 + random() * 0.016, high: (byEdge ? 0.011 : 0.007) * (0.6 + 0.6 * random()) };
+    return { a, b, turn: random() * Math.PI, long: 0.16 + random() * 0.34, bend: spread(0.9), wide: 0.014 + random() * 0.016, high: (byEdge ? 0.013 : 0.0095) * (0.6 + 0.6 * random()) };
   });
   const folds = [-0.52, 0.55].map((a): Crease => ({ a, b: 0, turn: Math.PI / 2 + spread(0.02), long: depth * 0.7, bend: spread(0.03), wide: 0.011, high: 0.0048 }));
   return [...folds, { a: 0, b: 0.06, turn: spread(0.015), long: width * 0.7, bend: 0.015, wide: 0.011, high: 0.0045 }, ...loose];
@@ -86,11 +87,16 @@ export function picnicRug(terrain: Terrain): THREE.Group {
 
   const points: number[] = [];
   const uv: number[] = [];
+  const shade: number[] = [];
   const index: number[] = [];
   for (let row = 0; row <= rows; row++) {
     for (let column = 0; column <= columns; column++) {
       const [a, b] = [(column / columns - 0.5) * width, (row / rows - 0.5) * depth];
       points.push(...lay(a, b, heightAt(a, b)));
+      // In het dal naast een kreukel komt minder licht.
+      const around = (rise(a + 0.03, b) + rise(a - 0.03, b) + rise(a, b + 0.03) + rise(a, b - 0.03)) / 4;
+      const light = clamp(1 - (around - rise(a, b)) * 100, 0.55, 1.08);
+      shade.push(light, light, lerp(light, 1, 0.12));
       uv.push(a + width / 2 + 0.17, b);
       if (row === rows || column === columns) continue;
       const i = row * (columns + 1) + column;
@@ -100,9 +106,17 @@ export function picnicRug(terrain: Terrain): THREE.Group {
   const sheet = new THREE.BufferGeometry();
   sheet.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
   sheet.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  sheet.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3));
   sheet.setIndex(index);
   sheet.computeVertexNormals();
-  const cloth = new THREE.Mesh(sheet, surface('picknickkleed', { patches: 0.1 }));
+  // Een kreukel mag niet hoog zijn, maar je moet hem wel zien liggen. Daarom vangt hij licht alsof hij steiler is.
+  const { normal } = sheet.attributes;
+  const bend = new THREE.Vector3();
+  for (let i = 0; i < normal!.count; i++) {
+    bend.fromBufferAttribute(normal as THREE.BufferAttribute, i).multiply(STEEPER).normalize();
+    normal!.setXYZ(i, bend.x, bend.y, bend.z);
+  }
+  const cloth = new THREE.Mesh(sheet, surface('picknickkleed', { patches: 0.1, vertexColors: true }));
   cloth.name = 'kleed';
   cloth.receiveShadow = true;
   root.add(cloth);

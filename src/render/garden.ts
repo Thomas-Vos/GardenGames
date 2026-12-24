@@ -9,16 +9,17 @@ import { BowlGlow } from './bowlGlow';
 import { codeBoard, feedingBowls } from './bowls';
 import { shaded } from './joinery';
 import { fence } from './fences';
+import type { Spot } from './foliage';
 import { bench, hammock, hydrangea, sandbox, standingTable, wickerChair } from './gardenFurniture';
 import { buildHedge } from './hedge';
 import { PAVEMENT, buildHouse } from './house';
 import { CLOSED_DOOR } from './kitchen';
 import { lightLantern, stringLights } from './lamps';
 import { Lawn } from './lawn';
-import { areaOf, growsAround } from './lawnMap';
+import { areaOf, growsAround, type Rect } from './lawnMap';
 import { drum, slab } from './metric';
 import { outlook } from './outlook';
-import { buildPlant } from './plants';
+import { buildPlant, plants } from './plants';
 import { quality } from './quality';
 import { picnicRug, rugAreas } from './rug';
 import { plain, surface } from './surface';
@@ -27,7 +28,11 @@ import { seededRandom, type TextBoard } from './textures';
 import { buildThing, markLoose } from './things';
 
 const FENCE_HEIGHT = 1.9;
-const FENCE_TINT = '#c8a582';
+const FENCE_TINT = '#dabb9a';
+
+/** De voet van de schuur met de poort, en die van de schutting. Daar ligt een randje aarde. */
+const { minX: LEFT, maxX: RIGHT, minZ: BACK, maxZ: FRONT } = layout.bounds;
+const FEET: readonly Rect[] = [{ minX: LEFT, maxX: RIGHT, minZ: BACK, maxZ: BACK + 0.09 }, { minX: LEFT, maxX: LEFT + 0.09, minZ: BACK, maxZ: FRONT }];
 
 export interface GardenView {
   root: THREE.Group;
@@ -60,7 +65,7 @@ export function buildGardenParts(): GardenView {
   root.add(new Lawn({
     bounds,
     terrain: garden.terrain,
-    bare: [...rugAreas(), ...PAVEMENT.map((part) => areaOf(part))],
+    bare: [...rugAreas(), ...PAVEMENT.map((part) => areaOf(part)), ...FEET.map((part) => areaOf(part))],
     obstacles: garden.colliders.filter(growsAround),
     // Onder de franjes ligt het gras plat.
     patches: [{ area: { kind: 'box', x: layout.rug.x, z: layout.rug.z, halfW: layout.rug.width / 2 + 0.02, halfD: layout.rug.depth / 2 + 0.09 }, height: 0.02, soft: 0.05 }],
@@ -74,7 +79,7 @@ export function buildGardenParts(): GardenView {
   const hooks = Array.from({ length: 6 }, (_, i) => new THREE.Vector3(minX + 0.1, FENCE_HEIGHT - 0.05, minZ + (i * depth) / 5));
   root.add(stringLights(hooks, { wall: new THREE.Vector3(-0.1, 0, 0) }));
 
-  root.add(backShed(), gardenGate(), buildHouse());
+  root.add(backShed(), gardenGate(), buildHouse(), weeds());
 
   // --- Heg aan de voorkant ---
   const hedge = buildHedge(minX - 0.15, maxX + 0.1, maxZ);
@@ -113,6 +118,24 @@ export function buildGardenParts(): GardenView {
   texts.start.write([{ text: 'Start', size: 0.38 }]);
 
   return { root, sign, modeBowls, settingsBowl: texts.settings, startBowl: texts.start, bowlGlow, innerDoor: root.getObjectByName(CLOSED_DOOR)! };
+}
+
+/** Onkruid in de naad tussen een muur en het gras, waar de maaier niet bij kan. */
+function weeds(): THREE.Group {
+  const root = new THREE.Group();
+  const random = seededRandom(205);
+  const grown: Record<'grasrand' | 'ondergroei', Spot[]> = { grasrand: [], ondergroei: [] };
+  for (const { minX, maxX, minZ, maxZ } of FEET) {
+    const long = Math.max(maxX - minX, maxZ - minZ);
+    for (let far = 0.1; far < long - 0.1; far += 0.1 + random() ** 2 * 0.62) {
+      const t = far / long;
+      const [x, z] = maxX - minX > maxZ - minZ ? [minX + long * t, minZ + 0.02 + random() * 0.05] : [minX + 0.02 + random() * 0.05, minZ + long * t];
+      const kind = random() < 0.72 ? 'grasrand' : 'ondergroei';
+      grown[kind].push({ at: new THREE.Vector3(x, garden.terrain(x, z), z), size: kind === 'grasrand' ? 0.4 + random() * 0.55 : 0.3 + random() * 0.35 });
+    }
+  }
+  for (const kind of ['grasrand', 'ondergroei'] as const) root.add(plants(kind, grown[kind]));
+  return root;
 }
 
 /** Een paal van de schutting, met een zinken dopje tegen de regen. */

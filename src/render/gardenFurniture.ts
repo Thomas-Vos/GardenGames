@@ -198,23 +198,41 @@ export function wickerChair(): THREE.Group {
   add(new THREE.SphereGeometry(0.014, 12, 6).scale(1, 0.4, 1), cushion, 0, 0.494, 0.01);
 
   // De plaid hangt over de rug: een stuk naar binnen, over de rand en dan achterlangs omlaag.
-  const wool = surface('wol', { tint: '#b08a4e', side: THREE.DoubleSide });
-  const [inner, over, outer, wide] = [0.27, 0.075, 0.42, 0.4];
+  const wool = surface('wol', { vertexColors: true, side: THREE.DoubleSide });
+  const [inner, over, outer, wide] = [0.44, 0.075, 0.5, 0.52];
   const length = inner + over + outer;
-  const edge = turnAt + 0.1;
-  add(sheet(some(44), some(52), (u, w) => {
-    const s = w * length;
-    const angle = edge + ((u - 0.5) * wide) / 0.5 + 0.02 * Math.sin(w * 5);
-    const top = topAt(angle) + 0.022;
-    const fold = (0.5 + 0.5 * Math.sin(u * 21 + Math.sin(w * 3) * 1.2)) * 0.015 * smoothstep(Math.abs(s - inner - over / 2), 0.03, 0.3);
-    let [y, r] = [0, 0];
-    if (s < inner) [y, r] = [top - (inner - s), back(top - (inner - s)) - 0.026 - fold * 0.6];
-    else if (s < inner + over) {
+  const edge = turnAt + 0.13;
+  const drape = (u: number, s: number): THREE.Vector3 => {
+    // Losjes neergegooid: hij ligt scheef en trekt naar onderen toe samen in plooien.
+    const away = smoothstep(Math.abs(s - inner - over / 2), 0.04, 0.42);
+    const angle = edge + ((u - 0.5) * wide * (1 - 0.17 * away)) / 0.5 + 0.09 * (s / length - 0.5);
+    const top = topAt(angle) + 0.021;
+    const fold = (0.5 + 0.5 * Math.sin(u * 24 + Math.sin(s * 7) * 0.9)) * 0.024 * away + (0.5 + 0.5 * Math.sin(u * 51 + s * 9)) * 0.006 * away;
+    const sag = 0.02 * Math.sin(u * 4.4 + 0.6) * away;
+    if (s < inner) return v(Math.sin(angle) * (back(top - inner + s) - 0.026 - fold), top - (inner - s) + sag, Math.cos(angle) * (back(top - inner + s) - 0.026 - fold));
+    if (s < inner + over) {
       const a = ((s - inner) / over) * Math.PI;
-      [y, r] = [top + Math.sin(a) * 0.012, 0.512 - Math.cos(a) * 0.027];
-    } else [y, r] = [top - (s - inner - over), back(top - (s - inner - over)) + 0.026 + fold];
-    return { p: v(Math.sin(angle) * r, y + 0.01 * Math.sin(u * 5 + 1) * (w > 0.5 ? w : 0), Math.cos(angle) * r), uv: [u * wide * 2, s] };
-  }), wool);
+      const r = 0.512 - Math.cos(a) * 0.027;
+      return v(Math.sin(angle) * r, top + Math.sin(a) * 0.012, Math.cos(angle) * r);
+    }
+    const y = top - (s - inner - over);
+    return v(Math.sin(angle) * (back(y) + 0.026 + fold), y + sag, Math.cos(angle) * (back(y) + 0.026 + fold));
+  };
+  const plaid = sheet(some(64), some(88), (u, w) => ({ p: drape(u, w * length), uv: [u * wide, w * length] }));
+  const [cream, blue, rust] = [new THREE.Color('#cfc5b0'), new THREE.Color('#566f82'), new THREE.Color('#a0634a')];
+  const { uv } = plaid.attributes;
+  const colors = new Float32Array(uv!.count * 3);
+  for (let i = 0; i < uv!.count; i++) {
+    // Banen dwars over de lap, aan beide uiteinden hetzelfde.
+    const far = Math.min(uv!.getY(i), length - uv!.getY(i));
+    (far > 0.05 && far < 0.115 ? blue : far > 0.14 && far < 0.163 ? rust : far > 0.185 && far < 0.2 ? blue : cream).toArray(colors, i * 3);
+  }
+  add(plaid.setAttribute('color', new THREE.BufferAttribute(colors, 3)), wool);
+  const tufts = [0, length].flatMap((end) => Array.from({ length: some(46) }, (_, i) => {
+    const from = drape((i + 0.5) / some(46), end);
+    return shaded(limb([from, from.clone().add(v(Math.sin(i * 3.1) * 0.003, -0.022, Math.cos(i * 5.3) * 0.003)), from.clone().add(v(Math.sin(i * 7.7) * 0.007, -0.045 - 0.006 * Math.sin(i * 2.3), Math.cos(i * 4.1) * 0.006))], (k) => 0.0021 - k * 0.0004, 4, wool), () => cream);
+  }));
+  add(mergeGeometries(tufts), wool);
   return stand(root, thing);
 }
 
@@ -271,7 +289,7 @@ function clog(): THREE.BufferGeometry {
 /** Een zinken gieter met een broes, met de tuit naar +x. */
 function wateringCan(): { zinc: THREE.BufferGeometry[]; dark: THREE.BufferGeometry[] } {
   const zinc = [
-    lathe([[0.098, 0], [0.103, 0.004], [0.1, 0.01], [0.1, 0.075], [0.1025, 0.079], [0.1, 0.083], [0.1, 0.175], [0.103, 0.18], [0.1, 0.186], [0.074, 0.206], [0.07, 0.222], [0.066, 0.222], [0.066, 0.2]], some(36)),
+    lathe([[0.098, 0], [0.103, 0.004], [0.1, 0.01], [0.1, 0.075], [0.1025, 0.079], [0.1, 0.083], [0.1, 0.175], [0.103, 0.18], [0.1, 0.186], [0.074, 0.204], [0.0705, 0.207], [0.0705, 0.22], [0.068, 0.222], [0.0665, 0.22], [0.0665, 0.196]], some(36)),
     limb([v(0.09, 0.035, 0), v(0.135, 0.06, 0), v(0.2, 0.145, 0), v(0.255, 0.225, 0)], (i) => [0.022, 0.019, 0.015, 0.0125][i]!, some(14), surface('zink')),
     new THREE.CylinderGeometry(0.03, 0.013, 0.03, some(18)).rotateZ(-0.62).translate(0.264, 0.238, 0),
     limb(Array.from({ length: some(22) }, (_, i) => {
@@ -350,15 +368,16 @@ export function sandbox(): THREE.Group {
   // Vloeiende hoopjes, die ook over de plank aan de voorkant lopen.
   const front = depth / 2 + 0.052;
   const lumps = Array.from({ length: 9 }, () => ({ x: nudge(width), z: nudge(depth), r: 0.09 + random() * 0.16, h: nudge(0.012) }));
-  add(sheet(some(84), some(64), (u, w) => {
-    const [x, z] = [(u - 0.5) * width, lerp(-depth / 2, front, w)];
+  add(sheet(some(110), some(64), (u, w) => {
+    // Bij de voorste plank liggen de punten dichter bij elkaar, want daar loopt het zand in slierten over het hout.
+    const [x, z] = [(u - 0.5) * width, w < 0.5 ? lerp(-depth / 2, depth / 2 - 0.13, w * 2) : lerp(depth / 2 - 0.13, front, w * 2 - 1)];
     let y = SAND_HEIGHT + 0.0016 * Math.sin(x * 21 + z * 9) * Math.sin(z * 17 - x * 6);
     for (const lump of lumps) y += lump.h * Math.exp(-((x - lump.x) ** 2 + (z - lump.z) ** 2) / lump.r ** 2);
     // Tegen de planken waait het zand op, het hoogst in de hoeken achteraan.
     const [bySide, byBack] = [Math.exp(-(width / 2 - Math.abs(x)) / 0.06), Math.exp(-(z + depth / 2) / 0.07)];
     y += (bySide + byBack + 1.3 * bySide * byBack) * 0.012 * (0.7 + 0.3 * Math.sin(x * 7 + z * 5));
     // Op de plank ligt nog maar hier en daar wat.
-    if (z > depth / 2 - 0.02) y = lerp(y, SAND_HEIGHT + 0.0035 * (Math.sin(x * 13 + 1) + 0.6 * Math.sin(x * 31 + z * 40)) - 0.0028, smoothstep(z, depth / 2 - 0.02, depth / 2 + 0.02));
+    if (z > depth / 2 - 0.02) y = lerp(y, SAND_HEIGHT + 0.0026 * (Math.sin(x * 13 + 1) + 0.6 * Math.sin(x * 31 + z * 40) + 0.5 * Math.sin(x * 67 - z * 90)) - 0.0024, smoothstep(z, depth / 2 - 0.02, depth / 2 + 0.02));
     return { p: v(x, y, z), uv: [x, z] };
   }), surface('zand')).castShadow = false;
 

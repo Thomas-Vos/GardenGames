@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { garden, layout } from '../maps/garden';
 import { bowlBoard, signBoard } from '../maps/gardenThings';
 import type { BowlGlow } from './bowlGlow';
-import { craft, lathe, screwHead, stand } from './joinery';
+import { craft, lathe, screwHead, shaded, stand } from './joinery';
 import { standing } from './foliage';
 import { slab } from './metric';
 import { PALETTE } from './palette';
@@ -60,6 +60,8 @@ function boardFace(text: TextBoard, width: number, height: number, screws: reado
   });
 }
 
+const [STEEL, WHITE] = [new THREE.Color('#8d8378'), new THREE.Color('#ffffff')];
+
 interface SignOptions {
   /** Buitenmaat, met de lijst erbij. */
   width: number;
@@ -71,11 +73,13 @@ interface SignOptions {
   screws: readonly (readonly [number, number])[];
   text: TextBoard;
   frame: THREE.Material;
+  /** Kleur van een lijst die met zijn schroeven in één keer getekend wordt. */
+  glaze?: THREE.Color;
   seed: number;
 }
 
 /** Een geschilderde plaat in een houten lijst. Het midden ligt op de oorsprong, de voorkant van de plaat op z = 0. */
-function signOf(name: string, { width, height, rail, proud, back, screws, text, frame, seed }: SignOptions): THREE.Group {
+function signOf(name: string, { width, height, rail, proud, back, screws, text, frame, glaze, seed }: SignOptions): THREE.Group {
   const { root, add } = craft(name);
   const random = seededRandom(seed * 71 + 5);
   const thick = proud + back;
@@ -87,7 +91,16 @@ function signOf(name: string, { width, height, rail, proud, back, screws, text, 
   ]);
   // De achterkant is een dichte plaat in dezelfde verf.
   rails.push(slab(width - rail, height - rail, back * 0.7, 'long', 0.002).translate(0, 0, -back * 0.45));
-  add(mergeGeometries(rails), frame);
+  const heads = mergeGeometries(screws.map(([x, y]) => screwHead(0.0075, random() * 3).translate(x, y, 0.001)));
+  if (glaze) {
+    // De kleur van de verf gaat er straks nog overheen, dus die halen we er bij het metaal vast uit.
+    const [{ color }, { r, g, b }] = [heads.attributes, STEEL];
+    for (let i = 0; i < color!.count; i++) color!.setXYZ(i, (color!.getX(i) * r) / glaze.r, (color!.getY(i) * g) / glaze.g, (color!.getZ(i) * b) / glaze.b);
+    add(mergeGeometries([...rails.map((shape) => shaded(shape, () => WHITE)), heads].map((shape) => (shape.index ? shape.toNonIndexed() : shape))), frame);
+  } else {
+    add(mergeGeometries(rails), frame);
+    add(heads, plain(STEEL, 0.42, 0.75, { vertexColors: true })).castShadow = false;
+  }
 
   const ratio = 384 / 224;
   const wide = width - 2 * rail + 0.006;
@@ -96,7 +109,6 @@ function signOf(name: string, { width, height, rail, proud, back, screws, text, 
   const { uv } = plate.attributes;
   for (let i = 0; i < uv!.count; i++) uv!.setXY(i, uv!.getX(i) * w, uv!.getY(i) * h);
   add(plate, boardFace(text, w, h, screws.map(([x, y]) => [x + w / 2, y + h / 2]), seed)).castShadow = false;
-  add(mergeGeometries(screws.map(([x, y]) => screwHead(0.0075, random() * 3).translate(x, y, 0.001))), plain('#8d8378', 0.42, 0.75, { vertexColors: true })).castShadow = false;
   return root;
 }
 
@@ -208,7 +220,7 @@ interface Dish { bowl: THREE.Object3D; heightAt: (x: number, z: number) => numbe
 /** Losse zaadjes boven op het voer, van alle bakken samen. Zo zie je van dichtbij dat het echt los spul is. */
 function looseSeeds(dishes: readonly Dish[], random: () => number): THREE.InstancedMesh {
   const each = Math.round(270 * quality().detail);
-  const seeds = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1).scale(0.0026, 0.0019, 0.0044), plain('#ffffff', 0.5), dishes.length * each);
+  const seeds = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 5, 3).scale(0.0026, 0.0019, 0.0044), plain('#ffffff', 0.5), dishes.length * each);
   seeds.name = 'voerbak';
   seeds.receiveShadow = true;
   const [turn, size, place, tone] = [new THREE.Quaternion(), new THREE.Vector3(), new THREE.Matrix4(), new THREE.Color()];
@@ -260,7 +272,7 @@ export function feedingBowls(glow: BowlGlow): { root: THREE.Group; texts: Record
     const sign = signOf(SIGN, {
       width: 0.68, height: 0.4, rail: id === 'start' ? 0.043 : 0.028, proud: 0.011, back: depth, text, seed: i + 10,
       screws: [-0.24, 0.24].flatMap((x) => [[x, -0.145], [x, 0.145]] as const),
-      frame: glow.paint(id, 'geverfdHout', { tint: glaze }),
+      frame: glow.paint(id, 'geverfdHout', { tint: glaze, vertexColors: true }), glaze,
     });
     sign.position.set(0, 0.5, front);
     sign.rotation.z = (random() - 0.5) * 0.016;
