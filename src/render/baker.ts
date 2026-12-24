@@ -195,24 +195,25 @@ uniform sampler2D colorMap;
 uniform sampler2D shapeMap;
 uniform vec2 perTexel; // hoogteverschil van 1, gedeeld door de breedte van een beeldpunt
 uniform float cavity;
+uniform float texel; // breedte van een eindpunt, in uv
 in vec2 at;
 layout(location = 0) out vec4 outColor;
 layout(location = 1) out vec4 outDetail;
-float heightAt(vec2 texel) { return texture(shapeMap, at + texel / vec2(textureSize(shapeMap, 0))).x; }
+float heightAt(vec2 away) { return texture(shapeMap, at + away * texel).x; }
 void main() {
   outColor = texture(colorMap, at);
   vec4 shape = texture(shapeMap, at);
-  // Sobel over drie bij drie eindpunten; de bron is twee keer zo fijn.
-  float l = heightAt(vec2(-2, -2)) + 2.0 * heightAt(vec2(-2, 0)) + heightAt(vec2(-2, 2));
-  float r = heightAt(vec2(2, -2)) + 2.0 * heightAt(vec2(2, 0)) + heightAt(vec2(2, 2));
-  float b = heightAt(vec2(-2, -2)) + 2.0 * heightAt(vec2(0, -2)) + heightAt(vec2(2, -2));
-  float t = heightAt(vec2(-2, 2)) + 2.0 * heightAt(vec2(0, 2)) + heightAt(vec2(2, 2));
+  // Sobel over drie bij drie eindpunten.
+  float l = heightAt(vec2(-1, -1)) + 2.0 * heightAt(vec2(-1, 0)) + heightAt(vec2(-1, 1));
+  float r = heightAt(vec2(1, -1)) + 2.0 * heightAt(vec2(1, 0)) + heightAt(vec2(1, 1));
+  float b = heightAt(vec2(-1, -1)) + 2.0 * heightAt(vec2(0, -1)) + heightAt(vec2(1, -1));
+  float t = heightAt(vec2(-1, 1)) + 2.0 * heightAt(vec2(0, 1)) + heightAt(vec2(1, 1));
   vec3 n = normalize(vec3((l - r) * perTexel.x, (b - t) * perTexel.y, 8.0));
   // Wat lager ligt dan zijn omgeving, krijgt minder licht.
   float around = 0.0, weight = 0.0;
   for (int ring = 1; ring <= 4; ring++) for (int i = 0; i < 8; i++) {
     float a = float(i) * 0.7853982 + float(ring) * 0.39;
-    float reach = float(ring * ring) * 2.0;
+    float reach = float(ring * ring);
     around += (heightAt(vec2(cos(a), sin(a)) * reach) - shape.x) / float(ring);
     weight += 1.0 / float(ring);
   }
@@ -332,7 +333,8 @@ class Oven {
 
   private make({ recipe, size, baked }: Order, program: WebGLProgram): void {
     const { gl, finish } = this;
-    const fine = this.target(size * 2, true);
+    // Eerst twee keer zo fijn, dat geeft gladde randen. Een groot plaatje is al fijn genoeg, en zou anders honderden megabytes kosten.
+    const fine = this.target(size > 1024 ? size : size * 2, true);
     gl.useProgram(program);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -346,6 +348,7 @@ class Oven {
     gl.uniform1i(gl.getUniformLocation(finish, 'shapeMap'), 1);
     gl.uniform2f(gl.getUniformLocation(finish, 'perTexel'), (recipe.relief * size) / recipe.metres[0], (recipe.relief * size) / recipe.metres[1]);
     gl.uniform1f(gl.getUniformLocation(finish, 'cavity'), recipe.cavity ?? 0.8);
+    gl.uniform1f(gl.getUniformLocation(finish, 'texel'), 1 / size);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     [baked.color, baked.detail].forEach((texture, i) => {
