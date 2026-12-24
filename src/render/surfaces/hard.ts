@@ -207,9 +207,9 @@ export const hard = {
       void paint(vec2 uv, inout Paint p) {
         float big = cloud(uv, 7.0, 5, 1.0), mid = cloud(uv, 40.0, 4, 2.0), sand = cloud(uv, 330.0, 2, 3.0);
         float streak = cloud(uv, vec2(38.0, 5.0), 4, 4.0);
-        vec3 c = mix(hex(0x3f3529), hex(0x6b5638), smoothstep(0.3, 0.8, big * 0.6 + mid * 0.4) * 0.7) * (0.9 + 0.2 * sand);
+        vec3 c = mix(hex(0x3f3529), hex(0x6b5638), smoothstep(0.2, 0.85, big * 0.35 + mid * 0.65) * 0.7) * (0.9 + 0.2 * sand);
         // Kopergroen zit het meest in de putjes.
-        float green = smoothstep(0.4, 0.85, streak * 0.3 + big * 0.5 + (0.5 - mid) * 0.4 + (sand - 0.5) * 0.3 + 0.08);
+        float green = smoothstep(0.4, 0.85, streak * 0.55 + big * 0.25 + (0.5 - mid) * 0.4 + (sand - 0.5) * 0.3 + 0.08);
         c = mix(c, mix(hex(0x50635a), hex(0x74887d), sand), green * 0.42);
         p.color = c;
         p.height = 0.5 + 0.4 * (mid - 0.5) + 0.25 * (big - 0.5) + 0.1 * (sand - 0.5);

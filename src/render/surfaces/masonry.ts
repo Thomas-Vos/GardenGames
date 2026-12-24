@@ -186,11 +186,11 @@ export const masonry = {
     glsl: /* glsl */`
       void paint(vec2 uv, inout Paint p) {
         float big = cloud(uv, 5.0, 5, 1.0), mid = cloud(uv, 28.0, 4, 2.0), sand = cloud(uv, 620.0, 2, 3.0);
-        float holes = smoothstep(0.6, 0.78, cloud(uv, 60.0, 3, 5.0)) * smoothstep(0.42, 0.6, big);
+        float holes = smoothstep(0.6, 0.78, cloud(uv, 60.0, 3, 5.0)) * smoothstep(0.3, 0.7, big);
         vec3 c = mix(vec3(0.52, 0.49, 0.43), vec3(0.7, 0.67, 0.59), smoothstep(0.25, 0.75, mid * 0.6 + big * 0.4)) * (0.86 + 0.24 * sand);
         // Zwarte korst waar de regen niet komt.
-        float crust = smoothstep(0.48, 0.78, cloud(uv, 7.0, 5, 6.0));
-        c = mix(c, vec3(0.27, 0.265, 0.245) * (0.8 + 0.4 * sand), crust * 0.6);
+        float crust = smoothstep(0.35, 0.85, cloud(uv, 11.0, 6, 6.0));
+        c = mix(c, vec3(0.33, 0.325, 0.3) * (0.8 + 0.4 * sand), crust * 0.42);
         c = mix(c, ${ALGAE} * (0.8 + 0.5 * mid), smoothstep(0.55, 0.8, cloud(uv, 9.0, 4, 16.0)) * 0.4);
         // Korstmos groeit in ronde plekken met een gekartelde rand.
         vec2 bent = uv * 12.0 + (vec2(cloud(uv, 70.0, 3, 8.0), cloud(uv, 70.0, 3, 9.0)) - 0.5) * 0.55;
@@ -198,7 +198,7 @@ export const masonry = {
         float size = 0.1 + 0.3 * fract(spot.z * 17.0);
         float lichen = step(spot.z, 0.42) * (1.0 - smoothstep(size - 0.05, size, spot.x));
         float rim = lichen * smoothstep(size - 0.16, size - 0.04, spot.x);
-        vec3 crusty = spot.z < 0.09 ? vec3(0.66, 0.5, 0.2) : mix(vec3(0.63, 0.65, 0.56), vec3(0.75, 0.75, 0.68), rim);
+        vec3 crusty = spot.z < 0.03 ? vec3(0.62, 0.5, 0.27) : mix(vec3(0.63, 0.65, 0.56), vec3(0.75, 0.75, 0.68), rim);
         c = mix(c, crusty * (0.8 + 0.3 * sand), lichen * 0.8);
         p.color = mix(c, c * 0.5, holes * 0.7);
         p.height = 0.55 + 0.3 * (big - 0.5) + 0.28 * (mid - 0.5) + 0.12 * (sand - 0.5) - 0.35 * holes + 0.08 * lichen * (0.6 + rim);

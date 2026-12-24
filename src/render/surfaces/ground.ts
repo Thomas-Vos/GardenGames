@@ -194,6 +194,7 @@ export const ground = {
   zand: {
     metres: [2.4, 2.4],
     relief: 0.03,
+    cavity: 0.35,
     glsl: /* glsl */`
       ${scatter('dents', /* glsl */`
     float size = 0.3 + 0.32 * r.w;
@@ -212,8 +213,8 @@ export const ground = {
         c = mix(c, hex(0x77654f), step(0.95, speck) * 0.45);
         c = mix(c, hex(0xd8cfbb), step(speck, 0.05) * 0.45);
         // Onderin een kuil is het zand nog een beetje vochtig.
-        p.color = c * (1.0 - 0.09 * max(0.0, deep) - 0.05 * max(0.0, small));
-        p.height = 0.5 + 0.2 * (big - 0.5) + 0.2 * (mid - 0.5) + 0.13 * (lump - 0.5) + 0.05 * ripples - 0.34 * deep - 0.17 * small + 0.03 * (sand - 0.5);
+        p.color = c * (1.0 - 0.05 * max(0.0, deep) - 0.03 * max(0.0, small));
+        p.height = 0.5 + 0.2 * (big - 0.5) + 0.2 * (mid - 0.5) + 0.13 * (lump - 0.5) + 0.05 * ripples - 0.25 * deep - 0.11 * small + 0.03 * (sand - 0.5);
         p.rough = 0.95;
       }`,
   },
