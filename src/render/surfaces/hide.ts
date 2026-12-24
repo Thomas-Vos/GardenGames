@@ -7,6 +7,7 @@ export const hide = {
     metres: [1, 1],
     relief: 0.002,
     scale: 0.5,
+    shared: true,
     glsl: /* glsl */`
       float vein(vec2 uv, float side) {
         float dark = 0.0;
