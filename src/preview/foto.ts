@@ -302,6 +302,7 @@ export const SHOTS: Record<string, Shot> = {
   'valk-doorgang-binnen': { map: falcon, from: [-5, 0.6, -3.5], to: [-1.6, 0.6, -3.1], animals: crowd([[-2.9, -3.4, 1.4]]) },
   'valk-stam': { map: falcon, from: [-0.9, 0.5, 6.95], to: [1.1, 0.33, 6.1], animals: crowd([[0.6, 5.4, 1.2]]) },
   'valk-stam-door': { map: falcon, from: [-0.62, 0.34, 6.54], to: [0.9, 0.3, 6.2], view: 70, animals: [animal('hedgehog', 0.9, 6.2, -1.6), animal('chicken-white', 2.7, 5.8, -1.2)] },
+  'valk-stam-zij': { map: falcon, from: [2.6, 0.75, 4.3], to: [0.9, 0.3, 6.2], view: 48, animals: crowd([[0.4, 5.1, 1.2]]) },
   'valk-steen': { map: falcon, from: [0.35, 0.95, 0.35], to: [-0.18, 0.98, -0.55], view: 48, animals: [] },
   'valk-steen-kop': { map: falcon, from: [0.02, 1.3, 0.22], to: [-0.2, 1.24, -0.52], view: 34, animals: [] },
   'valk-steen-rug': { map: falcon, from: [-0.6, 0.85, -1.9], to: [-0.18, 0.95, -0.55], view: 48, animals: [] },

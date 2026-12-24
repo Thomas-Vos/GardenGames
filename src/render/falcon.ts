@@ -5,6 +5,7 @@ import { falconThings, groundPlants, type FalconLook } from '../maps/falconThing
 import { bakeGarden } from './bake';
 import { buildGround } from './falconGround';
 import { buildHouse } from './falconHouse';
+import { buildObjects } from './falconObjects';
 import { WILD_HEDGE, buildHedge } from './hedge';
 import { plants } from './plants';
 import { box, lambert, lumpy } from './shapes';
@@ -12,7 +13,6 @@ import { falconStatue } from './statue';
 import * as tex from './textures';
 import { seededRandom } from './textures';
 import { buildThing, markLoose, type Looks } from './things';
-import { birdWater } from './water';
 
 /** Lager dan een schutting, zodat je het bos erachter ziet. */
 const FENCE_HEIGHT = 1.25;
@@ -44,7 +44,7 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
   const depth = maxZ - minZ;
   const { terrain } = falcon;
   const random = seededRandom(613);
-  const { house, log } = layout;
+  const { house } = layout;
   const { left, back, right } = house;
 
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = root) => {
@@ -90,7 +90,7 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
   // --- Voorwerpen uit de map, met een donkere vlek eronder ---
   const spotMaterial = new THREE.MeshBasicMaterial({ map: tex.contactShadow(), transparent: true, opacity: 0.5, depthWrite: false });
   for (const thing of falconThings) {
-    root.add(buildThing(thing, looks, terrain(thing.x, thing.z)));
+    if (['boom', 'struik', 'plant'].includes(thing.name)) root.add(buildThing(thing, looks, terrain(thing.x, thing.z)));
     if (!thing.shadow) continue;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(...thing.shadow).rotateX(-Math.PI / 2), spotMaterial);
     mesh.position.set(thing.x, terrain(thing.x, thing.z) + 0.024, thing.z);
@@ -98,9 +98,8 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
     root.add(mesh);
   }
 
-  buildBirdBath();
+  buildObjects(root);
   buildStatues();
-  buildLog();
   buildGround(root);
   buildPlants();
   const hinges = buildHouse(root);
@@ -121,12 +120,6 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
     },
   };
 
-  /** Water in het vogelbad. De schaal zelf komt uit de map. */
-  function buildBirdBath(): void {
-    const { x, z } = falconThings.find(({ name }) => name === 'vogelbad')!;
-    root.add(birdWater(new THREE.Vector3(x, terrain(x, z), z)));
-  }
-
   /** De twee valken waar de tuin naar heet. */
   function buildStatues(): void {
     const carved = (map: THREE.Texture) => new THREE.MeshStandardMaterial({ map, vertexColors: true, flatShading: true });
@@ -140,25 +133,6 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
       mesh.rotation.y = turn;
       mesh.scale.setScalar(size);
     }
-  }
-
-  /** De ronde stam om de botsvorm van de holle boomstam heen. */
-  function buildLog(): void {
-    const { x, z, turn, length, radius, hollow } = log;
-    const trunk = new THREE.Group();
-    trunk.name = 'holle boomstam';
-    trunk.position.set(x, radius - 0.07, z);
-    trunk.rotation.y = turn;
-    root.add(trunk);
-    // Onderaan open: daar loop je over de grond.
-    const gap = 0.64;
-    const arc = [gap - Math.PI / 2, 2 * (Math.PI - gap)] as const;
-    const pipe = (r: number, material: THREE.Material) => add(new THREE.CylinderGeometry(r, r, length, 11, 1, true, ...arc).rotateZ(Math.PI / 2), material, 0, 0, 0, trunk);
-    pipe(radius, looks.bark);
-    pipe(hollow + 0.04, new THREE.MeshStandardMaterial({ color: '#5b4838', map: fenceTexture, flatShading: true, side: THREE.BackSide }));
-    for (const end of [-1, 1]) add(new THREE.RingGeometry(hollow + 0.04, radius, 11, 1, ...arc).rotateY((end * Math.PI) / 2), looks.plank, (end * length) / 2, 0, 0, trunk);
-    // Mos bovenop.
-    for (let i = 0; i < 9; i++) markLoose(add(new THREE.IcosahedronGeometry(0.09, 0), leaf, (random() - 0.5) * (length - 0.3), radius - 0.02, (random() - 0.5) * 0.3, trunk), 'leaves').scale.set(1.3, 0.35, 1);
   }
 
   function buildPlants(): void {

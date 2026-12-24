@@ -23,9 +23,10 @@ export type Outline = readonly (readonly [x: number, z: number])[];
 
 /**
  * Een tegel of steen die in de grond ligt: alleen de bovenkant en de afgeronde rand, want de rest zie je niet. De bovenkant
- * ligt op y = 0. De omtrek loopt met de klok mee, van boven gezien met z naar beneden.
+ * ligt op y = 0. De omtrek loopt tegen de klok in, van boven gezien met z naar beneden. Met `closed` komt er ook een
+ * onderkant aan, voor iets dat vrij staat en schaduw maakt.
  */
-export function flagstone(outline: Outline, deep: number, bevel: number): THREE.BufferGeometry {
+export function flagstone(outline: Outline, deep: number, bevel: number, closed = false): THREE.BufferGeometry {
   const [cx, cz] = [0, 1].map((axis) => outline.reduce((sum, point) => sum + point[axis]!, 0) / outline.length) as [number, number];
   const position: number[] = [];
   const normal: number[] = [];
@@ -42,6 +43,13 @@ export function flagstone(outline: Outline, deep: number, bevel: number): THREE.
     const [a, b] = [i * 3, ((i + 1) % count) * 3];
     for (const row of [0, 1]) index.push(a + row, a + row + 1, b + row, b + row, a + row + 1, b + row + 1);
     if (i > 0 && i < count - 1) index.push(0, a, b);
+  }
+  if (closed) {
+    outline.forEach(([x, z]) => {
+      position.push(x, -deep, z);
+      normal.push(0, -1, 0);
+    });
+    for (let i = 1; i < count - 1; i++) index.push(count * 3, count * 3 + i + 1, count * 3 + i);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
