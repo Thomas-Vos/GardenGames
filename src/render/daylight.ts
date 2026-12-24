@@ -9,7 +9,7 @@ import { WORLD } from './surface';
 const SUN_COLOR = '#ffecd8';
 const SUN_STRENGTH = 5.2;
 /** Hoe dik de nevel is: op 60 meter zie je ongeveer half zo veel. */
-const HAZE = 0.014;
+const HAZE = 0.0092;
 /** Zoveel lichter dan echt is het in de schaduw. */
 const SHADE_LIGHT = 1.3;
 
