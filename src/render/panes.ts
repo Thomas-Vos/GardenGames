@@ -451,7 +451,7 @@ export function clearGlass({ tint = '#eef5f0', dirt = 0.2 }: GlassOptions = {}):
 
 let outlook: THREE.MeshStandardMaterial | null = null;
 
-/** Een ruit van binnen gezien: daarachter ligt de tuin, licht en onscherp. Voor een vlak op een dichte muur. */
+/** Een ruit van binnen gezien: daarachter ligt de tuin, licht en onscherp. Voor een rechtop staand vlak op een dichte muur. */
 export function gardenGlass(): THREE.MeshStandardMaterial {
   if (outlook) return outlook;
   outlook = new THREE.MeshStandardMaterial({ roughness: 0.1 });
@@ -464,10 +464,19 @@ export function gardenGlass(): THREE.MeshStandardMaterial {
       Object.assign(shader.uniforms, surroundingsUniforms(GARDEN_VIEW));
       ownLight(shader, SURROUNDINGS_GLSL, /* glsl */`
         vec3 outward = inverseTransformDirection( normal, viewMatrix );
-        float straight = clamp( - dot( look, outward ), 0.0, 1.0 );
-        float gloss_ = 0.08 + 0.92 * pow( 1.0 - straight, 5.0 );
+        float gloss_ = 0.08 + 0.92 * pow( 1.0 - clamp( - dot( look, outward ), 0.0, 1.0 ), 5.0 );
         vec2 wobble = vec2( placeNoise( vPlace * 4.0 ), placeNoise( vPlace * 4.0 + 5.0 ) ) - 0.5;
-        outgoingLight = aroundFrom( vPlace, normalize( look + vec3( wobble.x, wobble.y, wobble.x ) * 0.012 ), 2.2 ) * 1.15 * ( 1.0 - gloss_ ) + sky * 0.12 * gloss_;`);
+        // Elk raam kijkt vanaf het huis de tuin in, ook als er aan die kant van het huis geen tuin is.
+        vec3 along = normalize( cross( vec3( 0.0, 1.0, 0.0 ), outward ) );
+        vec3 way = normalize( vec3( dot( look, outward ), look.y + wobble.y * 0.012, - dot( look, along ) + wobble.x * 0.012 ) );
+        #ifdef HAS_SURROUNDINGS
+          vec3 garden = aroundFrom( vec3( aroundWalls.z, vPlace.y, ( aroundWalls.y + aroundWalls.w ) * 0.5 ), way, 2.2 );
+        #else
+          float bushes = placeNoise( vec3( way.z * 7.0, way.y * 9.0, 1.0 ) ) * 0.6 + placeNoise( vec3( way.z * 19.0, way.y * 21.0, 2.0 ) ) * 0.4;
+          vec3 garden = mix( vec3( 0.2, 0.26, 0.08 ), vec3( 0.05, 0.09, 0.025 ) + vec3( 0.2, 0.24, 0.07 ) * bushes, smoothstep( - 0.12, 0.0, way.y + bushes * 0.05 ) );
+          garden = mix( garden, skyAround( way, 0.1 ), smoothstep( 0.16, 0.3, way.y + ( bushes - 0.5 ) * 0.22 ) );
+        #endif
+        outgoingLight = garden * 1.7 * ( 1.0 - gloss_ ) + sky * 0.12 * gloss_;`);
     },
   });
 }
