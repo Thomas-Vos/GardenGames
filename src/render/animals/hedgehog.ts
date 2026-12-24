@@ -98,9 +98,11 @@ const coat = (under: THREE.Color, stubble: number) => ({ x, y, z, normal, pull }
     fur = mix(fur, mix(0.0025, 0.0115, smooth(-0.095, -0.012, hz)), share);
     if (share > 0.5) comb = [x * 12, -0.25, 0.9];
   }
-  color.lerp(under, spiny);
+  // Boven het voorhoofd liggen de stekels plat naar achteren. Daar kijk je tegen de wortels aan, en die staan in lang haar.
+  const brow = smooth(0.034, 0.012, mantle(x, y, z)) * smooth(0.25, 0.6, head);
+  color.lerp(under, spiny * (1 - brow * 0.75));
   color.lerp(C.foot, foot);
-  fur = mix(mix(fur, 0.003, foot), stubble, Math.max(smooth(0.006, 0.02, mantle(x, y, z)), smooth(0.014, 0.009, y)));
+  fur = mix(mix(fur, 0.003, foot), stubble, Math.max(smooth(0.006, 0.02, mantle(x, y, z)) * (1 - brow), smooth(0.014, 0.009, y)));
 
   const toLid = apart(side, y, z, eyeSpot) - EYE.radius;
   const toNose = apart(x, y, z, noseSpot);

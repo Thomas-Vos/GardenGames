@@ -11,11 +11,11 @@ let material: THREE.MeshStandardMaterial | null = null;
 const SHADE_SHARE = 0.25;
 
 /**
- * Alfa zegt hier hoeveel van een beeldpunt een veer bedekt. Daarna is alfa ergens anders voor nodig, en dat hangt af van waar het
+ * Alfa zegt hier hoeveel van een beeldpunt een veer of haar bedekt. Daarna is alfa ergens anders voor nodig, en dat hangt af van waar het
  * beeld naartoe gaat. Op een doorzichtige foto mengt een zachte rand met wat er al staat. In het spel kan dat niet, want de lucht
- * en het gras achter een veer zijn dan nog niet getekend.
+ * en het gras erachter zijn dan nog niet getekend.
  */
-function blendFor(this: THREE.Material, renderer: THREE.WebGLRenderer): void {
+export function blendFor(this: THREE.Material, renderer: THREE.WebGLRenderer): void {
   const isPhoto = renderer.getClearAlpha() < 1;
   this.blendSrc = isPhoto ? THREE.SrcAlphaFactor : THREE.OneFactor;
   this.blendDst = isPhoto ? THREE.OneMinusSrcAlphaFactor : THREE.ZeroFactor;

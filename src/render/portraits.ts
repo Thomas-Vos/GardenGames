@@ -5,6 +5,7 @@ import type { AnimalModel } from './animals/animal';
 import { whenBaked } from './baker';
 import { EXPOSURE } from './film';
 import { PortraitActor, type PortraitMode } from './portraitActor';
+import { quality } from './quality';
 import { fitShadow } from './shadows';
 import { lightFromSky, SUN } from './sky';
 
@@ -37,17 +38,22 @@ export class AnimalPortraits {
   private frame = 0;
 
   constructor() {
-    this.renderer.setSize(WIDTH, HEIGHT, false);
+    // Twee keer zo groot tekenen en daarna verkleinen. Anders spikkelt een vacht.
+    const finer = quality().tier === 'laag' ? 1 : 2;
+    this.renderer.setSize(WIDTH * finer, HEIGHT * finer, false);
     this.renderer.toneMapping = THREE.CustomToneMapping;
     this.renderer.toneMappingExposure = EXPOSURE;
     this.studio.position.y = STUDIO;
     this.scene.add(this.studio);
     // De zon staat schuin achter het dier en geeft een lichte rand. Van voren komt een grote, zachte lamp.
     this.light('#ffe2bd', 4.6, SUN);
-    const lamp = this.light('#fff0dc', 4.1, new THREE.Vector3(0.15, 1.15, -1.1));
+    const lamp = this.light('#fff0dc', 4.1, new THREE.Vector3(-0.6, 1.15, -1.1));
     lamp.castShadow = true;
-    Object.assign(lamp.shadow, { bias: -0.0001, normalBias: 0.004 });
-    fitShadow(lamp.shadow, new THREE.Box3(new THREE.Vector3(-0.5, -0.5, -3), new THREE.Vector3(0.5, 0.5, 1)), 768, this.renderer.capabilities.maxTextureSize);
+    Object.assign(lamp.shadow, { bias: -0.0002, normalBias: 0.01 });
+    fitShadow(lamp.shadow, new THREE.Box3(new THREE.Vector3(-0.5, -0.5, -3), new THREE.Vector3(0.5, 0.5, 1)), 384, this.renderer.capabilities.maxTextureSize);
+    // Een grote lamp vlakbij geeft veel zachtere schaduw dan de zon. Anders ligt er een donkere vlek van een oor op de rug.
+    lamp.shadow.radius *= 14;
+    lamp.shadow.intensity = 0.65;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.environmentIntensity = 1.15;
@@ -138,7 +144,7 @@ export class AnimalPortraits {
     this.renderer.render(this.scene, this.camera);
     this.studio.remove(model.root);
     context.clearRect(0, 0, WIDTH, HEIGHT);
-    context.drawImage(this.renderer.domElement, 0, 0);
+    context.drawImage(this.renderer.domElement, 0, 0, WIDTH, HEIGHT);
   }
 }
 

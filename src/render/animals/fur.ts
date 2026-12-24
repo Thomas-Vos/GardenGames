@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { seededRandom } from '../textures';
 import { finish } from '../surface';
+import { blendFor } from './plumage';
 
 /** Zijde van het blok met haren, in beeldpunten, en hoeveel haren daar in elke richting in passen. */
 const SIZE = 64;
@@ -201,12 +202,8 @@ export function furMaterial(shells: number, { second = '#ffffff', spacing = 0.00
     // De rand van elk haar wordt zacht door een deel van de beeldpunten te vullen. Dan hoeft er niets gesorteerd te worden.
     alphaToCoverage: true,
     blending: THREE.CustomBlending,
-    blendSrc: THREE.OneFactor,
-    blendDst: THREE.ZeroFactor,
-    // Het beeld zelf blijft dicht, ook waar een haar maar half dekt.
-    blendSrcAlpha: THREE.OneFactor,
-    blendDstAlpha: THREE.OneFactor,
   });
+  material.onBeforeRender = blendFor;
   return finish(material, {
     patches: 0,
     key: 'vacht',
@@ -285,7 +282,10 @@ export function furMaterial(shells: number, { second = '#ffffff', spacing = 0.00
           diffuseColor.rgb *= 1.0 + ( hair.g - 0.5 ) * mix( 0.2, 0.4, smoothstep( 0.002, 0.007, vLong ) ) + ( wide.b - 0.5 ) * 0.1;`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           // Elk haar staat net iets anders. Bij lang haar doen hele lokken dat ook een beetje.
-          vec3 tilt = vec3( hair.g, fract( hair.g * 5.7 ), fract( hair.g * 13.3 ) ) - 0.5;
+          // Zitten er een paar haren in één beeldpunt, dan zie je alleen nog hoe ze gemiddeld staan.
+          vec3 across = fwidth( root ) * ${HAIRS}.0;
+          float apart = 1.0 - 0.8 * smoothstep( 0.5, 1.5, max( across.x, max( across.y, across.z ) ) );
+          vec3 tilt = ( vec3( hair.g, fract( hair.g * 5.7 ), fract( hair.g * 13.3 ) ) - 0.5 ) * apart;
           vec3 bundle = vec3( lock.b, lock.a, wide.a ) - 0.5;
           vec3 strand = normalize( vStrand + tilt * 0.6 + bundle * 0.35 * loose );
           // Haar vangt licht als een cilinder: alleen de kant dwars op de haar telt.
