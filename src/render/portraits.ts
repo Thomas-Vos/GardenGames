@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ANIMALS, type AnimalKind } from '../sim/animals';
 import { createAnimal } from './animals';
 import type { AnimalModel } from './animals/animal';
-import { bakeAll } from './baker';
+import { whenBaked } from './baker';
 import { EXPOSURE } from './film';
 import { PortraitActor, type PortraitMode } from './portraitActor';
 import { fitShadow } from './shadows';
@@ -52,8 +52,9 @@ export class AnimalPortraits {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.environmentIntensity = 1.15;
     for (const { kind } of ANIMALS) this.portraits.set(kind, this.create(kind));
-    bakeAll();
     this.relight();
+    // Dieren die nog niet in de tuin liepen, hebben hun vacht of veren nog niet.
+    void whenBaked().then(() => this.relight());
     this.renderer.domElement.addEventListener('webglcontextrestored', () => this.relight());
   }
 

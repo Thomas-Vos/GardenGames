@@ -181,7 +181,10 @@ const api = {
   async show(name: string): Promise<void> {
     grid?.remove();
     grid = name === PORTRAITS ? showPortraits() : null;
-    if (grid) return;
+    if (grid) {
+      bakeAll();
+      return;
+    }
     const shot = SHOTS[name];
     if (!shot) throw new Error(`Er is geen plek "${name}". Kies uit: ${Object.keys(SHOTS).join(', ')}`);
     shown = null;
@@ -192,9 +195,10 @@ const api = {
     if (stage) {
       view.garden.root.visible = false;
       scene.add(stage);
-      bakeAll();
     } else if (shot.map === garden || shot.map === hideHouse) view.garden.root.visible = true;
     await document.fonts.ready;
+    draw(shot, 1 / 30, 0);
+    bakeAll();
     // Een kip schudt zand op als ze een kleine 2 seconden stilstaat.
     const last = shot.happens ? 66 : 80;
     for (let i = 0; i < last + 10; i++) {

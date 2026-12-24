@@ -15,6 +15,8 @@ export interface Recipe {
   scale?: number;
   /** Loopt de nerf langs de u-as, zoals bij hout? Dan leggen vormen hun langste kant daarlangs. */
   grain?: 'long' | 'up';
+  /** Ook te zien in het menu, dat een eigen tekenaar heeft. Dan blijft het plaatje in het gewone geheugen staan. */
+  shared?: true;
   /** Hoe donker kieren en gaten zijn, van 0 tot 1. Standaard 0.8. */
   cavity?: number;
   /** Hoe metaal het is, van 0 tot 1. Standaard 0. */
@@ -230,7 +232,7 @@ void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); at = p; gl
 interface Order { name: string; recipe: Recipe; size: number; baked: Baked }
 
 const orders: Order[] = [];
-const made = new Map<string, Baked>();
+const made = new Map<string, Order>();
 
 function blank(size: number, metres: readonly [number, number], pixel: readonly [number, number, number, number], colorSpace: THREE.ColorSpace): THREE.DataTexture {
   // Tot het plaatje gebakken is: één effen punt.
@@ -246,48 +248,77 @@ function blank(size: number, metres: readonly [number, number], pixel: readonly 
   return texture;
 }
 
-/** De plaatjes van een recept. Ze worden pas gemaakt bij de volgende `bakeAll`. */
+/** De plaatjes van een recept. Ze worden gemaakt zodra iemand `bakeSome` of `bakeAll` aanroept. */
 export function order(name: string, recipe: Recipe): Baked {
-  let baked = made.get(name);
-  if (!baked) {
+  let item = made.get(name);
+  if (!item) {
     const size = Math.max(64, Math.round(quality().texture * (recipe.scale ?? 1)));
-    baked = {
-      color: blank(size, recipe.metres, [128, 128, 128, 255], THREE.SRGBColorSpace),
-      detail: blank(size, recipe.metres, [128, 128, 210, 255], THREE.NoColorSpace),
+    item = {
+      name, recipe, size,
+      baked: {
+        color: blank(size, recipe.metres, [128, 128, 128, 255], THREE.SRGBColorSpace),
+        detail: blank(size, recipe.metres, [128, 128, 210, 255], THREE.NoColorSpace),
+      },
     };
-    made.set(name, baked);
-    orders.push({ name, recipe, size, baked });
+    made.set(name, item);
+    orders.push(item);
   }
-  return baked;
+  return item.baked;
 }
+
+/** Vraagt of de browser klaar is met vertalen, zonder erop te wachten (KHR_parallel_shader_compile). */
+const COMPLETION_STATUS = 0x91b1;
+
+/** Een plaatje dat getekend is en onderweg is van de videokaart naar het geheugen. */
+interface Parcel { item: Order; buffer: WebGLBuffer; arrived: WebGLSync }
 
 class Oven {
   private readonly canvas = document.createElement('canvas');
   private readonly gl: WebGL2RenderingContext;
   private readonly finish: WebGLProgram;
+  /** Kan de browser vertalen terwijl het spel doorloopt? */
+  private readonly translatesAside: boolean;
+  private waiting: { item: Order; program: WebGLProgram }[] = [];
+  private parcels: Parcel[] = [];
 
   constructor() {
     const gl = this.canvas.getContext('webgl2', { antialias: false, depth: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('WebGL 2 ontbreekt');
     this.gl = gl;
     if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('Kan niet naar kommagetallen tekenen');
+    this.translatesAside = gl.getExtension('KHR_parallel_shader_compile') !== null;
     this.finish = this.link(this.start(FINISH), 'afwerking');
   }
 
-  /** Alle recepten tegelijk aan de gang zetten scheelt veel tijd: de browser vertaalt ze naast elkaar. */
-  bake(list: readonly Order[]): void {
+  get isEmpty(): boolean {
+    return this.waiting.length + this.parcels.length === 0;
+  }
+
+  /** Zet alle recepten tegelijk aan de gang: de browser vertaalt ze naast elkaar. */
+  take(list: readonly Order[]): void {
+    for (const item of list) this.waiting.push({ item, program: this.start(`${library(item.recipe)}\n${item.recipe.glsl}\n${PAINT_MAIN}`) });
+  }
+
+  /** Doet één stap: een aangekomen plaatje uitpakken, of het volgende tekenen. Geeft onwaar als er nu niets te doen is. */
+  step(mayWait: boolean): boolean {
     const { gl } = this;
-    const programs = list.map(({ recipe }) => this.start(`${library(recipe)}\n${recipe.glsl}\n${PAINT_MAIN}`));
-    list.forEach((item, i) => {
-      const program = programs[i]!;
-      try {
-        this.make(item, this.link(program, item.name));
-      } catch (error) {
-        // Eén kapot recept mag de rest niet tegenhouden: dit oppervlak blijft effen.
-        console.error(error);
-      }
-      gl.deleteProgram(program);
-    });
+    const arrived = this.parcels.findIndex(({ arrived }) => mayWait || gl.getSyncParameter(arrived, gl.SYNC_STATUS) === gl.SIGNALED);
+    // Bij wachten eerst alles tekenen en dan pas uitpakken, dan werken de browser en de videokaart door elkaar heen.
+    if (arrived >= 0 && !(mayWait && this.waiting.length > 0)) {
+      this.unpack(this.parcels.splice(arrived, 1)[0]!);
+      return true;
+    }
+    const ready = mayWait || !this.translatesAside ? 0 : this.waiting.findIndex(({ program }) => gl.getProgramParameter(program, COMPLETION_STATUS) as boolean);
+    const next = ready < 0 ? undefined : this.waiting.splice(ready, 1)[0];
+    if (!next) return false;
+    try {
+      this.make(next.item, this.link(next.program, next.item.name));
+    } catch (error) {
+      // Eén kapot recept mag de rest niet tegenhouden: dit oppervlak blijft effen.
+      console.error(error);
+    }
+    gl.deleteProgram(next.program);
+    return true;
   }
 
   close(): void {
@@ -333,8 +364,9 @@ class Oven {
     return { frame, textures };
   }
 
-  private make({ recipe, size, baked }: Order, program: WebGLProgram): void {
+  private make(item: Order, program: WebGLProgram): void {
     const { gl, finish } = this;
+    const { recipe, size } = item;
     // Eerst twee keer zo fijn, dat geeft gladde randen. Een groot plaatje is al fijn genoeg, en zou anders honderden megabytes kosten.
     const fine = this.target(size > 1024 ? size : size * 2, true);
     gl.useProgram(program);
@@ -353,37 +385,79 @@ class Oven {
     gl.uniform1f(gl.getUniformLocation(finish, 'texel'), 1 / size);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    [baked.color, baked.detail].forEach((texture, i) => {
-      const data = new Uint8Array(size * size * 4);
+    // Beide plaatjes achter elkaar in één pakje. Zo hoeft het spel niet te wachten tot de videokaart klaar is.
+    const bytes = size * size * 4;
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes * 2, gl.STREAM_READ);
+    for (const i of [0, 1]) {
       gl.readBuffer(gl.COLOR_ATTACHMENT0 + i);
-      gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, data);
-      // Three.js houdt de oude maat vast tot je een plaatje weggooit.
-      texture.dispose();
-      texture.image = { data, width: size, height: size };
-      texture.needsUpdate = true;
-    });
+      gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, i * bytes);
+    }
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    this.parcels.push({ item, buffer, arrived: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)! });
+    gl.flush();
     for (const { frame, textures } of [fine, small]) {
       gl.deleteFramebuffer(frame);
       for (const texture of textures) gl.deleteTexture(texture);
     }
   }
+
+  private unpack({ item: { recipe, size, baked }, buffer, arrived }: Parcel): void {
+    const { gl } = this;
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+    [baked.color, baked.detail].forEach((texture, i) => {
+      const data = new Uint8Array(size * size * 4);
+      gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, i * data.length, data);
+      // Three.js houdt de oude maat vast tot je een plaatje weggooit.
+      texture.dispose();
+      texture.image = { data, width: size, height: size };
+      // Staat het op de videokaart, dan kan het uit het gewone geheugen. Dat scheelt honderden megabytes.
+      texture.onUpdate = recipe.shared ? null : () => (texture.image.data = null);
+      texture.needsUpdate = true;
+    });
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    gl.deleteBuffer(buffer);
+    gl.deleteSync(arrived);
+  }
 }
 
+let oven: Oven | null = null;
 let isBroken = false;
+/** Wie er wacht tot alles klaar is. */
+const waiters: (() => void)[] = [];
 
-/** Maakt alles wat besteld is. Doet niets in de tests, want daar is geen videokaart. */
-export function bakeAll(): void {
-  if (orders.length === 0 || isBroken || typeof WebGL2RenderingContext === 'undefined') return;
-  const list = orders.splice(0);
-  let oven: Oven | null = null;
+/** Er zijn nog plaatjes onderweg. */
+export const isBaking = (): boolean => !isBroken && (orders.length > 0 || oven !== null);
+
+/** Klaar zodra alles wat nu besteld is op zijn plek zit. */
+export const whenBaked = (): Promise<void> => new Promise((done) => (isBaking() ? waiters.push(done) : done()));
+
+/** Doet niets in de tests, want daar is geen videokaart. */
+function bake(end: number, mayWait: boolean): void {
+  if (!isBaking() || typeof WebGL2RenderingContext === 'undefined') return;
   try {
-    oven = new Oven();
-    oven.bake(list);
+    oven ??= new Oven();
+    if (orders.length > 0) oven.take(orders.splice(0));
+    while (oven.step(mayWait) && performance.now() < end);
+    if (!oven.isEmpty) return;
   } catch (error) {
     // Liever effen vlakken dan geen spel.
     console.error(error);
     isBroken = true;
-  } finally {
-    oven?.close();
   }
+  oven?.close();
+  oven = null;
+  for (const done of waiters.splice(0)) done();
+}
+
+/** Werkt een paar milliseconden aan wat besteld is. Roep dit bij elk beeld aan. */
+export const bakeSome = (milliseconds = 4): void => bake(performance.now() + milliseconds, false);
+
+/** Maakt alles wat besteld is meteen af. Het spel staat zolang stil. */
+export const bakeAll = (): void => bake(Infinity, true);
+
+/** De videokaart is alles kwijt, bijvoorbeeld omdat een telefoon even iets anders deed. */
+export function bakeAgain(): void {
+  for (const item of made.values()) if (!orders.includes(item)) orders.push(item);
 }

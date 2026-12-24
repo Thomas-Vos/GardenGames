@@ -12,7 +12,7 @@ import { buildFalcon } from './falcon';
 import { Fallen } from './fallen';
 import { buildGarden, type GardenView } from './garden';
 import { bake } from './bake';
-import { bakeAll } from './baker';
+import { bakeAgain, bakeSome, isBaking } from './baker';
 import { Daylight } from './daylight';
 import { EXPOSURE } from './film';
 import { buildHideHouse } from './hideHouse';
@@ -53,6 +53,9 @@ const BLINKS = 5;
 
 /** Wie na een aanval opnieuw begint, komt van minder hoog en staat er dus sneller. */
 const RESTART_TIME = 0.6;
+
+/** Hierna zie je de tuin altijd, ook als er nog iets ontbreekt. */
+const LONGEST_VEIL = 5;
 
 interface Animal {
   kind: AnimalKind;
@@ -119,6 +122,8 @@ export class SceneView {
   private readonly sharpness = new Sharpness(window.devicePixelRatio, quality().steps, quality().slowFrame);
   /** Telt beelden, want een trage computer tekent de schaduw niet elke keer opnieuw. */
   private frames = 0;
+  /** Zoveel seconden mag de sluier nog blijven. */
+  private veil = 0;
 
   constructor(private readonly canvas: HTMLCanvasElement, private map: GameMap) {
     const { tier } = quality();
@@ -138,7 +143,8 @@ export class SceneView {
     this.scene.add(this.spray.root, this.motes.root);
     this.garden = buildGarden();
     this.scene.add(this.garden.root);
-    bakeAll();
+    canvas.addEventListener('webglcontextrestored', bakeAgain);
+    this.unveil(false);
     this.sharpness.rest();
     this.resize();
   }
@@ -167,9 +173,15 @@ export class SceneView {
     this.showPetryk(null, false);
     this.daylight.cover(map);
     this.motes.cover(map);
-    bakeAll();
+    this.unveil(false);
     this.sharpness.rest();
     this.clearAnimals();
+  }
+
+  /** Een tuin waar de oppervlakken nog niet van klaar zijn, blijft even achter een sluier. */
+  private unveil(ready: boolean): void {
+    this.veil = ready ? 0 : LONGEST_VEIL;
+    this.canvas.classList.toggle('veiled', !ready);
   }
 
   /** Het kindje staat er alleen als er Petryk gespeeld wordt. */
@@ -414,6 +426,11 @@ export class SceneView {
   }
 
   render(dt: number): void {
+    bakeSome();
+    if (this.veil > 0) {
+      this.veil -= dt;
+      if (this.veil <= 0 || !isBaking()) this.unveil(true);
+    }
     if (this.sharpness.frame(dt)) this.post?.use(this.sharpness.step);
     this.resize();
     const { shadowEvery = 1 } = this.sharpness.step;
