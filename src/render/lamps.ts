@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { drum, slab } from './metric';
-import { GARDEN_VIEW, SURROUNDINGS_GLSL, surroundingsDefines, surroundingsUniforms } from './mirror';
+import { canReflect, GARDEN_VIEW, SURROUNDINGS_GLSL, surroundingsDefines, surroundingsUniforms } from './mirror';
 import { ownLight } from './ownLight';
 import { clearGlass } from './panes';
 import { quality } from './quality';
@@ -25,7 +25,7 @@ if (typeof matchMedia !== 'undefined') {
 
 const isSimple = () => quality().tier === 'laag';
 /** Zonder nabewerking telt licht pas op na de filmcurve. Dan is fel vuur meteen wit, dus daar moet het zachter. */
-const fierce = () => ({ value: quality().post ? 1 : 0.22 });
+const fierce = () => ({ value: canReflect() ? 1 : 0.22 });
 
 const FLICKER_GLSL = /* glsl */`
   uniform float lively;
@@ -47,7 +47,7 @@ function withNumbers(geometry: THREE.BufferGeometry, name: string, size: number,
 const turned = (points: readonly (readonly [number, number])[], sides: number) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), sides);
 
 /** Licht dat er alleen bij komt, met zo veel als `a` van wat erachter staat weg. */
-const ADDS = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
+const ADDS = { transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
 
 const made = new Map<string, THREE.MeshStandardMaterial>();
 /** Eén keer maken en dan delen, zodat lampen samen getekend kunnen worden. */
@@ -82,7 +82,7 @@ const flameMaterial = () => once('vlam', () => finish(new THREE.MeshStandardMate
       // Vlak boven de lont is een vlam donkerder.
       fire *= 1.0 - 0.6 * smoothstep( 0.75, 1.0, straight ) * smoothstep( 0.34, 0.14, vFlame.x );
       outgoingLight = fire * fierce * body * ( 1.0 + 0.16 * flickerAt( worldTime, vFlame.y ) );
-      diffuseColor.a = body * 0.55;`);
+      diffuseColor.a = coverOf( outgoingLight, body * 0.55 );`);
   },
 }));
 
@@ -159,7 +159,7 @@ const spillMaterial = () => once('gloed', () => finish(new THREE.MeshStandardMat
     ownLight(shader, `varying vec4 vSpill;\nuniform float fierce;\n${FLICKER_GLSL}`, /* glsl */`
       float from = max( 0.0, 1.0 - dot( vSpill.xy, vSpill.xy ) );
       outgoingLight = vec3( 1.0, 0.52, 0.18 ) * from * from * vSpill.z * fierce * ( 1.0 + 0.16 * flickerAt( worldTime, vSpill.w ) );
-      diffuseColor.a = 0.0;`);
+      diffuseColor.a = coverOf( outgoingLight, 0.0 );`);
   },
 }));
 
@@ -261,9 +261,9 @@ const bulbMaterial = () => once('peertje', () => {
         vec3 bounce = reflect( look, outward );
         // Van ver zie je de draad niet meer, maar wel dat het peertje licht geeft.
         float away = distance( vPlace, cameraPosition );
-        vec3 warm = vec3( 1.0, 0.5, 0.16 ) * ( 0.12 + pow( straight, 3.0 ) * mix( 0.75, 2.6, smoothstep( 0.5, 4.0, away ) ) );
+        vec3 warm = vec3( 1.0, 0.5, 0.16 ) * ( 0.1 + pow( straight, 3.0 ) * mix( 0.35, 2.6, smoothstep( 0.5, 4.0, away ) ) );
         outgoingLight = warm + aroundFrom( vPlace, bounce, 2.0 ) * gloss_ + sun * 0.5 * pow( max( 0.0, dot( bounce, worldSun ) ), 260.0 );
-        diffuseColor.a = clamp( 0.1 + gloss_ + 0.4 * pow( straight, 3.0 ), 0.0, 1.0 );`);
+        diffuseColor.a = coverOf( outgoingLight, 0.0 );`);
     },
   });
 });

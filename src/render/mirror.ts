@@ -4,7 +4,10 @@ import { hideHouse } from '../maps/hideHouse';
 import { orchard, orchardLayout } from '../maps/orchard';
 import type { GameMap } from '../maps/types';
 import { bake } from './bake';
+import { isBaking } from './baker';
+import { SPREAD_GLSL } from './haze';
 import { quality } from './quality';
+import { drawsFloats } from './sky';
 
 /**
  * Weerspiegelingen. Wat stilstaat wordt één keer rondom op een foto gezet: vanuit elke vijver, en vanuit het midden van
@@ -23,7 +26,9 @@ type Bounds = Pick<GameMap['bounds'], 'minX' | 'maxX' | 'minZ' | 'maxZ'>;
 /** Waar de schuttingen staan. Bij sommige tuinen hoort er buiten de schutting nog een huis of een schuur bij de map. */
 const fencesOf = (map: GameMap): Bounds => (map === garden || map === hideHouse ? gardenLayout.bounds : map === orchard ? orchardLayout.bounds : map.bounds);
 
-const isRich = () => quality().post;
+let drawsLight = true;
+/** Of er foto's van de tuin zijn. Alleen met nabewerking, en als de videokaart het licht feller dan wit kan bewaren. */
+export const canReflect = () => quality().post && drawsLight;
 
 /** Een foto rondom, met de doos waar hij in past: zo klopt de spiegeling ook als je niet precies in het midden kijkt. */
 export interface Surroundings {
@@ -44,6 +49,7 @@ export const GARDEN_VIEW = surroundings();
  */
 export const SURROUNDINGS_GLSL = /* glsl */`
 #ifdef HAS_SURROUNDINGS
+  ${SPREAD_GLSL}
   uniform samplerCube aroundPicture;
   uniform vec3 aroundAt;
   uniform vec4 aroundWalls;
@@ -52,7 +58,7 @@ export const SURROUNDINGS_GLSL = /* glsl */`
     vec2 safe = vec2( abs( dir.x ) < 0.0001 ? 0.0001 : dir.x, abs( dir.z ) < 0.0001 ? 0.0001 : dir.z );
     vec2 reach = ( mix( aroundWalls.xy, aroundWalls.zw, step( 0.0, safe ) ) - place.xz ) / safe;
     vec3 hit = place + dir * clamp( min( reach.x, reach.y ), 0.5, 60.0 );
-    return min( textureLod( aroundPicture, hit - aroundAt, blur ).rgb, vec3( 6.0 ) );
+    return min( spreadLight( textureLod( aroundPicture, hit - aroundAt, blur ).rgb ), vec3( 6.0 ) );
   }
 #else
   // Zonder foto van de tuin: de hemel, met een donkere rand van schutting en struiken.
@@ -65,7 +71,7 @@ export const SURROUNDINGS_GLSL = /* glsl */`
 
 export const surroundingsUniforms = ({ picture, at, walls }: Surroundings) => ({ aroundPicture: picture, aroundAt: at, aroundWalls: walls });
 /** Zet deze in `defines` van het materiaal. */
-export const surroundingsDefines = (): Record<string, string> => (isRich() ? { HAS_SURROUNDINGS: '' } : {});
+export const surroundingsDefines = (): Record<string, string> => (canReflect() ? { HAS_SURROUNDINGS: '' } : {});
 
 /** Water dat meedoet met de spiegeling. */
 export class Mirror {
@@ -76,7 +82,6 @@ export class Mirror {
   /** De dieren die het dichtst bij het water zijn: x, z en hoe sterk ze golfjes maken. */
   readonly feet = { value: Array.from({ length: FOOT_COUNT }, () => new THREE.Vector3(0, 0, 0)) };
   readonly centre = new THREE.Vector3();
-  shot = false;
 
   /** `reach` is de afstand van het midden tot de verste rand. Zonder `own` spiegelt alleen de tuin, zoals bij een raam. */
   constructor(readonly surface: THREE.Object3D, readonly reach: number, readonly own: boolean) {
@@ -86,7 +91,7 @@ export class Mirror {
 
   /** Dingen vlak bij het water, zoals stenen en riet. In `home` komt een kopie die je alleen in het spiegelbeeld ziet. */
   add(home: THREE.Object3D, objects: readonly THREE.Object3D[]): void {
-    if (!isRich() || !this.own) return;
+    if (!canReflect() || !this.own) return;
     home.updateWorldMatrix(true, false);
     const inwards = home.matrixWorld.clone().invert();
     /** Bij elkaar wat om dezelfde reden los is, want na het samenvoegen is dat niet meer per stuk te zien. */
@@ -138,9 +143,13 @@ export class Reflections {
   private map: GameMap | null = null;
   /** De camera staat pas goed na het eerste beeld, en dan zijn ook de schaduwen er. */
   private frames = 0;
+  /** Op de foto ontbraken nog oppervlakken. */
+  private isEarly = false;
 
+  /** Moet er zijn voordat de eerste tuin gebouwd wordt, want water en glas willen weten of er iets te spiegelen valt. */
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly scene: THREE.Scene) {
-    this.picture = isRich() ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: quality().tier === 'hoog' ? 4 : 0 }) : null;
+    drawsLight = drawsFloats(renderer);
+    this.picture = canReflect() ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: quality().tier === 'hoog' ? 4 : 0 }) : null;
     renderer.domElement.addEventListener('webglcontextrestored', () => this.forget());
   }
 
@@ -152,16 +161,20 @@ export class Reflections {
 
   private forget(): void {
     this.frames = 0;
-    for (const mirror of mirrors) mirror.shot = false;
+    this.isEarly = false;
   }
 
-  update(camera: THREE.PerspectiveCamera, dt: number): void {
+  /** `adrift` is wat door de lucht zweeft: dat hoort niet stil op een foto te staan. */
+  update(camera: THREE.PerspectiveCamera, dt: number, adrift: THREE.Object3D): void {
     const { scene, map } = this;
     if (!map) return;
     const shown = mirrors.filter(({ surface }) => isShown(surface, scene));
     this.follow(shown, dt);
-    if (!isRich()) return;
-    if (this.frames++ === 1) this.photograph(map, shown);
+    if (!canReflect()) return;
+    if (this.frames++ === 1 || (this.isEarly && !isBaking())) {
+      this.isEarly = isBaking();
+      this.photograph(map, shown, adrift);
+    }
     camera.updateMatrixWorld();
     const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const near = shown.find(({ own, centre, reach }) => own && frustum.intersectsSphere(new THREE.Sphere(centre, reach)));
@@ -196,15 +209,14 @@ export class Reflections {
     return this.scene.children.filter((child) => child.visible && !(child instanceof THREE.Light) && child.name !== 'hemel' && child.position.lengthSq() > 0);
   }
 
-  private photograph(map: GameMap, shown: readonly Mirror[]): void {
+  private photograph(map: GameMap, shown: readonly Mirror[], adrift: THREE.Object3D): void {
     const walls = fencesOf(map);
     const { minX, maxX, minZ, maxZ } = walls;
     const middle = new THREE.Vector3((minX + maxX) / 2, 1.2, (minZ + maxZ) / 2);
-    const hidden = [...this.movers(), ...shown.map(({ surface }) => surface)];
+    const hidden = [adrift, ...this.movers(), ...shown.map(({ surface }) => surface)];
     this.capture(GARDEN_VIEW, middle, walls, 0.4, 384, hidden);
     for (const mirror of shown) {
-      if (!mirror.own || mirror.shot) continue;
-      mirror.shot = true;
+      if (!mirror.own) continue;
       // Wat vlak bij het water staat, zit al in het bewegende spiegelbeeld.
       this.capture(mirror.around, mirror.centre.clone().setY(mirror.centre.y + 0.04), walls, mirror.reach * 0.55, 384, hidden);
     }

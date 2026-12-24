@@ -36,6 +36,11 @@ export function ownLight(shader: THREE.WebGLProgramParametersWithUniforms, decla
           return vec3( 0.6 );
         #endif
       }
+      /** Hoeveel iets doorzichtigs van de achtergrond moet afdekken om er niet samen feller uit te zien dan de som. Minstens \`least\`. */
+      float coverOf( vec3 light, float least ) {
+        float most = max( light.r, max( light.g, light.b ) );
+        return clamp( max( least, most / ( 1.0 + most ) ), 0.0, 1.0 );
+      }
       ${declarations}
       void main() {`);
 }

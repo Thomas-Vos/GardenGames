@@ -421,7 +421,7 @@ export function clearGlass({ tint = '#eef5f0', dirt = 0.2 }: GlassOptions = {}):
   const key = `${new THREE.Color(tint).getHexString()} ${dirt}`;
   const known = clear.get(key);
   if (known) return known;
-  const material = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.1, side: THREE.DoubleSide, transparent: true, depthWrite: false });
+  const material = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.1, side: THREE.DoubleSide, transparent: true, depthWrite: false, fog: false });
   material.name = 'glas';
   // De spiegeling komt er helemaal bij, en alleen vuil en kleur houden tegen wat erachter staat.
   Object.assign(material, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
@@ -442,7 +442,7 @@ export function clearGlass({ tint = '#eef5f0', dirt = 0.2 }: GlassOptions = {}):
         float film = glassDirt * ( 0.05 + 0.3 * smoothstep( 0.45, 0.8, specks ) );
         vec3 lightOn = sun * RECIPROCAL_PI * ( 0.35 + 0.65 * max( 0.0, dot( outward, worldSun ) ) ) + sky * 0.8;
         outgoingLight = aroundFrom( vPlace, bounce, 0.5 ) * gloss_ + vec3( 0.5, 0.5, 0.44 ) * film * lightOn + sun * gloss_ * 0.6 * pow( max( 0.0, dot( bounce, worldSun ) ), 700.0 );
-        diffuseColor.a = clamp( gloss_ + film + ( 1.0 - dot( diffuseColor.rgb, vec3( 0.333 ) ) ) * 0.8, 0.0, 1.0 );`);
+        diffuseColor.a = coverOf( outgoingLight, gloss_ + film + ( 1.0 - dot( diffuseColor.rgb, vec3( 0.333 ) ) ) * 0.8 );`);
     },
   });
   clear.set(key, material);

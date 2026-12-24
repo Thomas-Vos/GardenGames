@@ -452,7 +452,7 @@ export class SceneView {
     }
     this.daylight.update();
     this.motes.update(this.time, this.canvas.height, this.calm.matches);
-    this.reflections.update(this.camera, dt);
+    this.reflections.update(this.camera, dt, this.motes.root);
     if (this.post) this.post.render(this.scene, this.camera);
     else this.renderer.render(this.scene, this.camera);
   }

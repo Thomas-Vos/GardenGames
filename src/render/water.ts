@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { order } from './baker';
 import { inMetres, slab } from './metric';
-import { Mirror, SURROUNDINGS_GLSL, surroundingsDefines, surroundingsUniforms } from './mirror';
+import { canReflect, Mirror, SURROUNDINGS_GLSL, surroundingsDefines, surroundingsUniforms } from './mirror';
 import { ownLight } from './ownLight';
 import { quality } from './quality';
 import { finish, plain, surface } from './surface';
@@ -194,7 +194,7 @@ const WATER_LIGHT = /* glsl */`
   #ifdef HAS_MIRROR
     vec4 spot = mirrorMatrix * vec4( vPlace + bounce * 0.3, 1.0 );
     vec4 close = texture2D( mirrorPicture, spot.xy / spot.w );
-    seen = seen * ( 1.0 - close.a ) + close.rgb;
+    seen = seen * ( 1.0 - close.a ) + spreadLight( close.rgb );
   #endif
   outgoingLight = mix( under, seen, fresnel );
 
@@ -231,7 +231,7 @@ function waterMaterial(size: PondOptions, waves: readonly number[], mirror: Mirr
     BED_SCALE: (1 / metres[0]).toFixed(4), WEED_SCALE: (1 / recipes.kroos.metres[0]).toFixed(4),
     RIPPLE: mirror.own ? '0.085' : '0.04',
     ...(size.shape === 'rect' && { IS_RECT: '' }),
-    ...(mirror.own && quality().post && { HAS_MIRROR: '' }),
+    ...(mirror.own && canReflect() && { HAS_MIRROR: '' }),
   };
   return finish(material, {
     patches: 0,
