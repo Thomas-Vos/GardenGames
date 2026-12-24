@@ -3,8 +3,10 @@ import * as THREE from 'three';
 import { clumpMaterial, leafMaterial, sprayMaterial, withShadow } from '../render/foliage';
 import { shrub } from '../render/bushes';
 import { ivy } from '../render/climbers';
+import { fence } from '../render/fences';
 import { buildHedge, hedgeBlock } from '../render/hedge';
 import { inMetres, slab } from '../render/metric';
+import { neighbourHouse } from '../render/neighbours';
 import { buildPlant, plant, pumpkin, type PlantKind } from '../render/plants';
 import { surface } from '../render/surface';
 import { farTrees, tree, type TreeKind } from '../render/trees';
@@ -90,6 +92,21 @@ function climbing(): THREE.Object3D {
   return field(wall, up, down);
 }
 
+const fences = () => field(
+  at(fence({ length: 5.7, height: 1.6 }), -5.8, 0),
+  at(fence({ length: 5.7, height: 1.6, look: 'houtDonker', seed: 2, base: 0.22 }), 0.1, 0),
+);
+
+function street(): THREE.Object3D {
+  const turned = neighbourHouse({ width: 7, depth: 6, eaves: 4.8, rise: 2.4, brick: 'baksteenGeel', roof: 'dakpanAntraciet', seed: 5 });
+  turned.rotation.y = -0.7;
+  return field(
+    at(neighbourHouse({ width: 5, depth: 5, eaves: 4.6, rise: 2, boards: '#6f8a72', seed: 2 }), -8, -1),
+    at(neighbourHouse({ width: 9, depth: 6, eaves: 5.2, rise: 2.5, seed: 1 }), 0, -3),
+    at(turned, 9, -2),
+  );
+}
+
 export const GREEN: Record<string, GreenShot> = {
   'groen-platen': { from: [0, 0.95, 2.6], to: [0, 0.95, 0], view: 40, stage: plates },
   'groen-trossen': { from: [1.7, 0.95, 1.25], to: [1.7, 0.95, 0], view: 66, stage: plates },
@@ -114,5 +131,9 @@ export const GREEN: Record<string, GreenShot> = {
   'groen-heg-dichtbij': { from: [-3.2, 0.8, 0.75], to: [-3.6, 0.95, 1.6], view: 50, stage: hedges },
   'groen-heg-geknipt': { from: [0.2, 0.75, -4.2], to: [0, 0.4, -1.2], view: 55, stage: hedges },
   'groen-heg-zon': { from: [-0.6, 0.75, 0.6], to: [-0.9, 0.45, -1], view: 58, stage: hedges },
+  'buren-schutting': { from: [0.2, 0.75, 3], to: [-0.1, 0.8, 0], view: 62, stage: fences },
+  'buren-schutting-dichtbij': { from: [1, 0.8, 0.9], to: [1.5, 0.75, 0], view: 50, stage: fences },
+  'buren-huizen': { from: [0, 0.8, 11], to: [0, 3.4, 0], view: 66, stage: street },
+  'buren-huis-dichtbij': { from: [-1.5, 1.4, 5], to: [0.5, 3.4, 0], view: 62, stage: street },
   'groen-boom-tegenlicht': { from: [-1.8, 0.6, -3.4], to: [0.3, 2.9, 0], view: 62, stage: trees('linde') },
 };
