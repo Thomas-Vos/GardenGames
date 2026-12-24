@@ -1,5 +1,5 @@
 import { add, clamp, cross, curve, curveOf, lerp, mix, smooth, unit, type V3 } from './flesh';
-import type { Coat, Dab, Level, Pull } from './coat';
+import type { Coat, Dab, Level, Pull, Sheet } from './coat';
 
 /** Alles van een vogel waar geen veren op zitten: poten, snavel, ogen, kam en lellen. */
 
@@ -13,17 +13,24 @@ function around(center: V3, along: V3, up: V3, u: number, wide: number, high: nu
   return add(add(center, side, -Math.sin(angle) * wide), top, -Math.cos(angle) * high);
 }
 
-export interface TubeLook { cell: 'scutes' | 'toe' | 'horn' | 'comb' | 'face' | 'skin' | 'flat'; dab: Dab | ((u: number, v: number, at: V3) => Dab); pull: Pull | ((at: V3) => Pull); level: Level; size: readonly [number, number] }
+export interface TubeLook { cell: 'scutes' | 'toe' | 'horn' | 'comb' | 'face' | 'skin' | 'flat'; dab: Sheet['dab']; pull: Pull | ((at: V3) => Pull); level: Level; size: readonly [number, number] }
 
 /** Een buis door een rij punten, met per punt een dikte. `up` is de bovenkant. */
 export function tube(coat: Coat, points: readonly V3[], thick: readonly number[], up: V3, flat: number, look: TubeLook): void {
+  // Alle punten van één ring hebben hetzelfde midden.
+  const rings = new Map<number, { center: V3; along: V3; r: number }>();
+  const ringAt = (t: number) => {
+    let ring = rings.get(t);
+    if (!ring) {
+      const along = unit(add(curve(points, Math.min(1, t + 0.02)), curve(points, Math.max(0, t - 0.02)), -1));
+      rings.set(t, (ring = { center: curve(points, t), along, r: Math.max(0.0001, curveOf(thick, t)) }));
+    }
+    return ring;
+  };
   coat.sheet({
     ...look,
     at: (u, v) => {
-      const t = clamp(v);
-      const center = curve(points, t);
-      const along = unit(add(curve(points, Math.min(1, t + 0.02)), curve(points, Math.max(0, t - 0.02)), -1));
-      const r = Math.max(0.0001, curveOf(thick, t));
+      const { center, along, r } = ringAt(clamp(v));
       return around(center, along, up, u, r, r * flat);
     },
   });
@@ -46,7 +53,7 @@ export interface Foot {
   /** Dikte van de poot. */
   thick: number;
   toes: readonly { angle: number; length: number }[];
-  skin: Dab;
+  skin: Sheet['dab'];
   claw: Dab;
   /** Lengte van het spoor van een haan. */
   spur?: number;
@@ -147,7 +154,7 @@ export interface Beak {
   high: number;
   /** Hoe ver de bovensnavel bol staat. */
   arch: number;
-  dab: Dab | ((u: number, v: number, at: V3) => Dab);
+  dab: Sheet['dab'];
   pull: Pull;
 }
 

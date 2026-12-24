@@ -1,57 +1,84 @@
 import type { Cell } from '../surfaces/plumage';
 import type { Coat, Dab, Level, Pull, Rgb, Spine } from './coat';
 import { add, clamp, cross, dot, lerp, minus, spin, times, unit, type Flesh, type Skin, type V3 } from './flesh';
+import type { Steps } from './steps';
 
 /** Een plek op de huid waar een veer in zit. */
 export interface Pore { at: V3; normal: V3 }
 
+/** Zijde van de vakjes waarin we poriën terugzoeken, in meters. */
+const BIN = 0.01;
+
 /** Verdeelt veren over de huid. `gap` geeft hoe ver ze daar uit elkaar staan, of 0 waar er geen horen. */
-export function scatter(flesh: Flesh, { positions, index }: { positions: readonly number[]; index: readonly number[] }, gap: (at: V3) => number, random: () => number): Pore[] {
+export function* scatter(flesh: Flesh, { positions, index }: Skin, gap: (at: V3) => number, random: () => number): Steps<Pore[]> {
   const pores: Pore[] = [];
-  const grid = new Map<number, V3[]>();
-  const cellOf = ([x, y, z]: V3): V3 => [Math.floor(x / 0.01), Math.floor(y / 0.01), Math.floor(z / 0.01)];
-  const key = (x: number, y: number, z: number) => (x + 512) * 1048576 + (y + 512) * 1024 + z + 512;
   const corner = (i: number): V3 => [positions[i * 3]!, positions[i * 3 + 1]!, positions[i * 3 + 2]!];
   // Per hoekpunt van de huid één keer opzoeken hoe dicht de veren er staan.
-  const spaces = Array.from({ length: positions.length / 3 }, (_, i) => gap(corner(i)));
+  const spaces = new Float64Array(positions.length / 3);
+  for (let i = 0; i < spaces.length; i++) {
+    spaces[i] = gap(corner(i));
+    if (i % 256 === 0) yield;
+  }
   const triangles: { a: V3; b: V3; c: V3; space: number; tries: number }[] = [];
   for (let i = 0; i < index.length; i += 3) {
-    const [a, b, c] = [corner(index[i]!), corner(index[i + 1]!), corner(index[i + 2]!)];
     const space = Math.max(spaces[index[i]!]!, spaces[index[i + 1]!]!, spaces[index[i + 2]!]!);
-    if (space > 0) triangles.push({ a, b, c, space, tries: Math.hypot(...cross(minus(b, a), minus(c, a))) / 2 / space ** 2 });
+    if (space > 0) {
+      const [a, b, c] = [corner(index[i]!), corner(index[i + 1]!), corner(index[i + 2]!)];
+      triangles.push({ a, b, c, space, tries: Math.hypot(...cross(minus(b, a), minus(c, a))) / 2 / space ** 2 });
+    }
+    if (i % 1536 === 0) yield;
   }
-  for (let round = 0; round < 7; round++) for (const { a, b, c, space, tries } of triangles) {
-    for (let left = tries + random(); left >= 1; left--) {
-      let [u, v] = [random(), random()];
-      if (u + v > 1) [u, v] = [1 - u, 1 - v];
-      const at = add(add(a, minus(b, a), u), minus(c, a), v);
-      let free = true;
-      // Alleen de vakjes doorzoeken waar een veer kan zitten die te dichtbij staat.
-      const [low, high] = [cellOf(add(at, [-space, -space, -space])), cellOf(add(at, [space, space, space]))];
-      for (let x = low[0]; x <= high[0] && free; x++) for (let y = low[1]; y <= high[1] && free; y++) for (let z = low[2]; z <= high[2] && free; z++) {
-        for (const other of grid.get(key(x, y, z)) ?? []) {
-          if ((at[0] - other[0]) ** 2 + (at[1] - other[1]) ** 2 + (at[2] - other[2]) ** 2 < space * space) {
-            free = false;
-            break;
-          }
-        }
+
+  // Alle vakjes rond de vogel. Elk vakje weet zijn laatste porie, en elke porie de vorige in hetzelfde vakje.
+  const [low, high] = [[0, 0, 0], [0, 0, 0]];
+  for (let i = 0; i < positions.length; i++) {
+    const bin = Math.floor(positions[i]! / BIN);
+    low[i % 3] = Math.min(low[i % 3]!, bin);
+    high[i % 3] = Math.max(high[i % 3]!, bin);
+  }
+  const [lowX, lowY, lowZ] = low as [number, number, number];
+  const [wide, tall, deep] = high.map((bin, k) => bin - low[k]! + 1) as [number, number, number];
+  const latest = new Int32Array(wide * tall * deep).fill(-1);
+  const earlier: number[] = [];
+  const isFree = (x: number, y: number, z: number, space: number) => {
+    // Alleen de vakjes doorzoeken waar een veer kan zitten die te dichtbij staat.
+    const toX = Math.min(wide - 1, Math.floor((x + space) / BIN) - lowX);
+    const toY = Math.min(tall - 1, Math.floor((y + space) / BIN) - lowY);
+    const toZ = Math.min(deep - 1, Math.floor((z + space) / BIN) - lowZ);
+    for (let k = Math.max(0, Math.floor((z - space) / BIN) - lowZ); k <= toZ; k++) for (let j = Math.max(0, Math.floor((y - space) / BIN) - lowY); j <= toY; j++) for (let i = Math.max(0, Math.floor((x - space) / BIN) - lowX); i <= toX; i++) {
+      for (let other = latest[i + wide * (j + tall * k)]!; other >= 0; other = earlier[other]!) {
+        const { at } = pores[other]!;
+        const dx = x - at[0], dy = y - at[1], dz = z - at[2];
+        if (dx * dx + dy * dy + dz * dz < space * space) return false;
       }
-      if (!free) continue;
-      const here = key(...cellOf(at));
-      const list = grid.get(here);
-      if (list) list.push(at);
-      else grid.set(here, [at]);
+    }
+    return true;
+  };
+  for (let round = 0; round < 7; round++) for (const [i, { a, b, c, space, tries }] of triangles.entries()) {
+    for (let left = tries + random(); left >= 1; left--) {
+      let u = random(), v = random();
+      if (u + v > 1) [u, v] = [1 - u, 1 - v];
+      const x = a[0] + (b[0] - a[0]) * u + (c[0] - a[0]) * v;
+      const y = a[1] + (b[1] - a[1]) * u + (c[1] - a[1]) * v;
+      const z = a[2] + (b[2] - a[2]) * u + (c[2] - a[2]) * v;
+      if (!isFree(x, y, z, space)) continue;
+      const bin = Math.floor(x / BIN) - lowX + wide * (Math.floor(y / BIN) - lowY + tall * (Math.floor(z / BIN) - lowZ));
+      earlier.push(latest[bin]!);
+      latest[bin] = pores.length;
+      const at: V3 = [x, y, z];
       pores.push({ at, normal: flesh.normal(at) });
     }
+    if (i % 256 === 0) yield;
   }
   return pores;
 }
 
 export interface Contour {
-  cell: Cell;
+  cell: Cell | (() => Cell);
   length: number;
   width: number;
-  dab: Dab | ((t: number) => Dab);
+  /** De kleuren, als bekend is hoe open het daar is. Zie `Coat`: die vraagt dit pas bij het verven. */
+  dab: (open: number) => Dab;
   /** Hoe ver de punt van het lijf af staat, en hoe ver het begin. */
   lift: number;
   base?: number;
@@ -108,11 +135,11 @@ export type Style = (at: V3, normal: V3) => Contour | null;
  * Bekleedt het lijf met veren. `coarse` boven 1 geeft minder, maar grotere veren, voor ver weg. Elke veer volgt de ronding
  * van het lijf en ligt met zijn punt over het begin van de volgende.
  */
-export function dress(coat: Coat, flesh: Flesh, skin: Skin, style: Style, pull: (at: V3) => Pull, level: Level, coarse: number, random: () => number): void {
+export function* dress(coat: Coat, flesh: Flesh, skin: Skin, style: Style, pull: (at: V3) => Pull, level: Level, coarse: number, random: () => number): Steps<void> {
   const cover = 0.49 * coarse;
   const gap = (at: V3) => (style(at, [0, 1, 0])?.width ?? 0) * cover;
-  for (const pore of scatter(flesh, skin, gap, random)) {
-    flesh.distance(...pore.at);
+  for (const [i, pore] of (yield* scatter(flesh, skin, gap, random)).entries()) {
+    if (i % 16 === 0) yield;
     const contour = style(pore.at, pore.normal);
     if (!contour) continue;
     const size = (0.86 + random() * 0.3) * coarse;
@@ -120,11 +147,13 @@ export function dress(coat: Coat, flesh: Flesh, skin: Skin, style: Style, pull: 
     const shaped = { ...contour, length: contour.length * (coarse > 1 ? 1 + (coarse - 1) * 0.6 : 1) * (0.88 + random() * 0.26) };
     // Elke veer is een tikje lichter of donkerder dan zijn buren.
     const tone = 0.93 + random() * 0.14;
-    const shade = (dab: Dab): Dab => ({ ...dab, open: (dab.open ?? 1) * tone });
-    const { dab } = contour;
+    const open = flesh.openness(pore.at, pore.normal);
     coat.vane(hug(flesh, pore, shaped, rows, random), {
-      cell: contour.cell, width: contour.width * size, taper: contour.taper, camber: 0.14, columns: coarse > 1 ? 1 : contour.columns, blend: 0.82,
-      dab: typeof dab === 'function' ? (t) => shade(dab(t)) : shade(dab), pull, level,
+      cell: contour.cell, width: contour.width * size, taper: contour.taper, camber: 0.14, columns: coarse > 1 ? 1 : contour.columns, blend: 0.82, pull, level,
+      dab: () => {
+        const dab = contour.dab(open);
+        return { ...dab, open: (dab.open ?? 1) * tone };
+      },
     });
   }
 }
@@ -160,20 +189,24 @@ export function lay(flesh: Flesh, near: V3, flow: V3, length: number, rows: numb
 const flipX = ([x, y, z]: V3): V3 => [-x, y, z];
 
 /** Zet een rij veren op allebei de vleugels. */
-export function wingRow(coat: Coat, row: WingRow, wings: readonly [number, number], body: number, random: () => number): void {
+export function* wingRow(coat: Coat, row: WingRow, wings: readonly [number, number], body: number, random: () => number): Steps<void> {
   const { count, camber = 0.22, taper, columns, blend = 0.3, still = 0, loose = true, level } = row;
   for (let i = 0; i < count; i++) {
+    if (i % 4 === 0) yield;
     const a = count > 1 ? i / (count - 1) : 0;
     const length = row.length(a) * (0.97 + random() * 0.06);
     const place = clamp(a + (random() - 0.5) * (row.messy ?? 0) / count);
     const [fold, open] = [row.fold(place, length, i), row.open(place, length, i)];
-    const cell = typeof row.cell === 'function' ? row.cell(a) : row.cell;
     for (const [k, joint] of wings.entries()) {
       const turned = (line: readonly Spine[]) => (k === 1 ? line : line.map(({ at, along, up }) => ({ at: flipX(at), along: flipX(along), up: flipX(up) })));
       const tone = 0.9 + random() * 0.2;
       coat.vane(turned(fold), {
-        cell, width: row.width(a), camber, taper, columns, blend, loose, mirror: k === 0, level, open: turned(open),
-        dab: (t) => ({ ...row.dab(a, t), open: (row.dab(a, t).open ?? 1) * tone }), pull: still > 0 ? [[joint, 1 - still], [body, still]] : [[joint, 1]],
+        cell: () => (typeof row.cell === 'function' ? row.cell(a) : row.cell), width: row.width(a), camber, taper, columns, blend, loose, mirror: k === 0, level, open: turned(open),
+        dab: (t) => {
+          const dab = row.dab(a, t);
+          return { ...dab, open: (dab.open ?? 1) * tone };
+        },
+        pull: still > 0 ? [[joint, 1 - still], [body, still]] : [[joint, 1]],
       });
     }
   }

@@ -1,7 +1,8 @@
-import type { Coat, Dab, Rgb, Spine } from './coat';
+import type { Coat, Rgb, Sheet, Spine } from './coat';
 import { spineOf } from './coat';
 import { lay, wingRow, type WingRow } from './dress';
 import { add, clamp, curve, lerp, type Flesh, type V3 } from './flesh';
+import type { Steps } from './steps';
 
 /** Hoe de vleugel van een soort in elkaar zit. Beschreven voor de kant met x boven nul. */
 export interface WingPlan {
@@ -44,8 +45,8 @@ export class Wing {
   }
 
   /** De onderkant, die je alleen bij een open vleugel ziet. In een dichte vleugel ligt hij midden onder de andere veren. */
-  lining(z: number, long: number, width: number, base: Rgb): WingRow[] {
-    return [0, 1].map((row) => this.coverts(12, z, [0.32, 0.8], long * (1 - row * 0.38), width, 0.002 + row * 0.001, 0, () => ({ base, open: 0.95 }), {
+  lining(z: number, long: number, width: number, base: () => Rgb): WingRow[] {
+    return [0, 1].map((row) => this.coverts(12, z, [0.32, 0.8], long * (1 - row * 0.38), width, 0.002 + row * 0.001, 0, () => ({ base: base(), open: 0.95 }), {
       loose: true, open: (a, length) => this.open(lerp(0.02, 0.95, a), row * -0.014, -0.006 - row * 0.003, length, 2, DOWN),
     }));
   }
@@ -56,9 +57,9 @@ export class Wing {
   }
 
   /** De arm zelf, onder de dekveren. */
-  arm(coat: Coat, joints: readonly [number, number], dab: Dab, thick: number): void {
+  *arm(coat: Coat, joints: readonly [number, number], dab: Sheet['dab'], thick: number): Steps<void> {
     const { arm, elbow: [from, to] } = this.plan;
-    for (const [i, side] of ([-1, 1] as const).entries()) coat.sheet({
+    for (const [i, side] of ([-1, 1] as const).entries()) yield* coat.weave({
       size: [8, 9], cell: 'skin', level: 'both', dab, pull: [[joints[i]!, 1]],
       at: (u, v) => {
         const angle = u * Math.PI * 2;
@@ -76,7 +77,8 @@ export class Wing {
 }
 
 /** Zet alle rijen op het lijf. Een eenvoudige vogel krijgt alleen de grote veren en `few` van de kleine rijen, in één stuk. */
-export function growWings(coat: Coat, rows: readonly WingRow[], few: readonly number[], wings: readonly [number, number], body: number, random: () => number): void {
-  for (const row of rows) if (coat.rich || row.level !== 'near') wingRow(coat, row, wings, body, random);
-  if (!coat.rich) for (const i of few) wingRow(coat, { ...rows[i]!, level: 'far', columns: 1 }, wings, body, random);
+export function* growWings(coat: Coat, rows: readonly WingRow[], few: readonly number[], wings: readonly [number, number], body: number, random: () => number): Steps<void> {
+  const own = rows.filter(({ level }) => coat.rich || level !== 'near');
+  const plain = coat.rich ? [] : few.map((i): WingRow => ({ ...rows[i]!, level: 'far', columns: 1 }));
+  for (const row of [...own, ...plain]) yield* wingRow(coat, row, wings, body, random);
 }

@@ -1,11 +1,12 @@
 import type { AnimalKind } from '../../sim/animals';
 import type { AnimalModel } from './animal';
-import { ChickenModel, chickenShape } from './chicken';
+import { ChickenModel, henShapes, roosterShape } from './chicken';
 import { FrogModel } from './frog';
 import { HedgehogModel } from './hedgehog';
 import { PigeonModel, pigeonShape } from './pigeon';
 import { plumageMaterial } from './plumage';
 import { RabbitModel } from './rabbit';
+import type { Gradual } from './steps';
 
 const MAKERS: Record<AnimalKind, () => AnimalModel> = {
   pigeon: () => new PigeonModel(),
@@ -23,16 +24,19 @@ const MAKERS: Record<AnimalKind, () => AnimalModel> = {
 
 export const createAnimal = (kind: AnimalKind): AnimalModel => MAKERS[kind]();
 
-/** Een vogel heeft duizenden veren, en die uitrekenen duurt even. */
-const SHAPES = [pigeonShape, () => chickenShape('brown'), () => chickenShape('white'), () => chickenShape('black'), () => chickenShape('rooster')];
+/** Een vogel heeft duizenden veren, en die uitrekenen duurt even. Vooraan staat wat je het eerst ziet: iedereen begint als duif. */
+const SHAPES: readonly Gradual<unknown>[] = [pigeonShape, henShapes, roosterShape];
+/** Zoveel milliseconden van elk beeld gaan naar dieren die er nog niet zijn. */
+const BUDGET = 4;
 
-/** Maakt plaatjes en vormen klaar terwijl het spel laadt, zodat het niet hapert als er een nieuw dier landt. */
+/** Maakt plaatjes en vormen klaar terwijl het spel loopt, elk beeld een stukje. Zo hapert het niet als er een nieuw dier landt. */
 export function prepareAnimals(): void {
   plumageMaterial();
   const waiting = [...SHAPES];
   const next = () => {
-    waiting.shift()?.();
-    if (waiting.length > 0) setTimeout(next, 30);
+    const end = performance.now() + BUDGET;
+    while (waiting.length > 0 && performance.now() < end) if (waiting[0]!.advance()) waiting.shift();
+    if (waiting.length > 0) requestAnimationFrame(next);
   };
-  setTimeout(next, 30);
+  requestAnimationFrame(next);
 }

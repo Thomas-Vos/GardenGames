@@ -6,6 +6,7 @@ import { Bird, JOINT, pullOf, type BirdPlan } from './bird';
 import { Coat, ink, spineOf, type BirdShape, type Dab } from './coat';
 import { blendOf, dress, type Contour, type Style, type WingRow } from './dress';
 import { Flesh, add, curve, lerp, minus, mix, smooth, unit, type V3 } from './flesh';
+import { Gradual, type Steps } from './steps';
 import { Wing, growWings, type WingPlan } from './wing';
 
 const PLAN: BirdPlan = {
@@ -43,7 +44,7 @@ const COLORS = {
 
 /** Wat er waar op het lijf groeit. */
 function plumageOf(body: Flesh): Style {
-  return (at, normal) => {
+  return (at) => {
     body.distance(...at);
     const [breast, rump, crop, neck, head, left, right, tail] = body.share as unknown as [number, number, number, number, number, number, number, number];
     const [x, y, z] = at;
@@ -62,7 +63,7 @@ function plumageOf(body: Flesh): Style {
     const contour: Contour = {
       cell: head + neck > 0.6 ? 'tiny' : low ? 'downy' : 'plain',
       length: width * (head > 0.5 ? 1.7 : 1.9), width, lift: 0.0018 + width * 0.09 * (1 - winged) + bow * 0.006,
-      dab: { base, sheen: smooth(0.45, 0.1, head) * (neck * 0.95 + crop * 0.6 + breast * smooth(-0.06, -0.12, z) * 0.35), open: body.openness(at, normal) * (1 - winged * 0.35), soft: 0.35 },
+      dab: (open) => ({ base, sheen: smooth(0.45, 0.1, head) * (neck * 0.95 + crop * 0.6 + breast * smooth(-0.06, -0.12, z) * 0.35), open: open * (1 - winged * 0.35), soft: 0.35 }),
       rows: head > 0.5 ? 1 : 2, columns: head + neck > 0.5 ? 1 : 2,
     };
     return contour;
@@ -113,7 +114,7 @@ function wingRows(body: Flesh): WingRow[] {
     wing.coverts(15, -0.066, [0.06, 0.9], 0.056, 0.026, 0.0148, -0.008, small),
     wing.coverts(15, -0.083, [0.12, 0.88], 0.044, 0.021, 0.0128, -0.014, small),
     wing.coverts(15, -0.094, [0.24, 0.86], 0.032, 0.018, 0.0075, -0.02, small, { fold: (a, long) => wing.shut(lerp(0.24, 0.86, a), -0.094, lerp(-0.08, 0.14, a), long, 2, 0.001, 0.0085) }),
-    ...wing.lining(-0.03, 0.08, 0.034, COLORS.under),
+    ...wing.lining(-0.03, 0.08, 0.034, () => COLORS.under),
     // De veren van de borst vallen over de boeg van de vleugel heen.
     ...[0, 1].map((row) => wing.overlap(15, (a, length) => wing.shut(lerp(0.16, 0.95, a), -0.102 - row * 0.009 + 0.012 * a, -0.12, length, 2, -0.004, 0.0145 - row * 0.004), {
       cell: 'plain', length: () => 0.036, width: () => 0.019,
@@ -128,7 +129,7 @@ function wingRows(body: Flesh): WingRow[] {
   ];
 }
 
-function createShape(): BirdShape {
+function* createShape(): Steps<BirdShape> {
   const random = seededRandom(2024);
   const rich = quality().tier !== 'laag';
   const coat = new Coat(random, rich);
@@ -136,19 +137,21 @@ function createShape(): BirdShape {
   const pull = pullOf(body, PLAN, [PART.crop, PART.neck, PART.head], PART.thighs, PART.tail);
   const style = plumageOf(body);
   const bare: Dab = { base: COLORS.lid };
-  const under = (at: V3, normal: V3): Dab => {
+  const under = (at: V3, normal: V3) => {
     const contour = style(at, normal);
-    if (!contour) return bare;
-    const dab = contour.dab as Dab;
-    return { ...dab, open: dab.open! * 0.95 };
+    if (!contour) return () => bare;
+    const open = body.openness(at, normal);
+    return () => {
+      const dab = contour.dab(open);
+      return { ...dab, open: dab.open! * 0.95 };
+    };
   };
   const box: [V3, V3] = [[-0.125, 0.05, -0.2], [0.125, 0.42, 0.24]];
-  const plain = coat.skin(body, box, 0.0165, 0.001, 'skin', under, pull, 'solid');
-  dress(coat, body, plain, style, pull, 'far', 1.9, random);
-  if (rich) dress(coat, body, coat.skin(body, box, 0.0085, 0.0012, 'skin', under, pull, 'near'), style, pull, 'near', 1, random);
+  yield* dress(coat, body, yield* coat.skin(body, box, 0.0165, 0.001, 'skin', under, pull, 'solid'), style, pull, 'far', 1.9, random);
+  if (rich) yield* dress(coat, body, yield* coat.skin(body, box, 0.0085, 0.0012, 'skin', under, pull, 'near'), style, pull, 'near', 1, random);
 
-  growWings(coat, wingRows(body), [3, 4, 5], JOINT.wings, JOINT.body, random);
-  new Wing(body, WING).arm(coat, JOINT.wings, { base: COLORS.wing, open: 0.9 }, 0.018);
+  yield* growWings(coat, wingRows(body), [3, 4, 5], JOINT.wings, JOINT.body, random);
+  yield* new Wing(body, WING).arm(coat, JOINT.wings, { base: COLORS.wing, open: 0.9 }, 0.018);
 
   // Staart: twaalf pennen, de middelste bovenop.
   for (let i = 0; i < 12; i++) {
@@ -159,11 +162,13 @@ function createShape(): BirdShape {
 
   const head = [[JOINT.head, 1]] as const;
   for (const level of rich ? ['near', 'solid'] as const : ['solid'] as const) {
+    yield;
     beak(coat, {
       root: [0, 0.3625, -0.1705], tip: PLAN.beak, wide: 0.0068, high: 0.0072, arch: 0.0028, pull: head,
       dab: (_u, v) => ({ base: mix(COLORS.beak, ink('#3b3a3e'), smooth(0.5, 1, v)), soft: 0.1 }),
     }, level);
     for (const side of [-1, 1]) {
+      yield;
       // De witte washuid boven de snavel.
       ball(coat, [side * 0.0022, 0.3662, -0.1818], [0.0042, 0.0034, 0.0096], { cell: 'face', dab: { base: COLORS.cere, soft: 0.4 }, pull: head, level, size: level === 'near' ? [14, 10] : [5, 3] });
       const [x, y, z] = PLAN.eye;
@@ -172,6 +177,7 @@ function createShape(): BirdShape {
         center: [side * x, y, z], out: unit([side, 0.06, -0.22]), radius: 0.0095, joints: { head: JOINT.head, lid: JOINT.lids[i]! },
         iris: { base: COLORS.iris, accent: ink('#0c0a0a'), soft: 0.05 }, lid: { base: COLORS.lid },
       }, level);
+      yield;
       const at = ([px, py, pz]: V3): V3 => [side * px, py, pz];
       foot(coat, {
         hock: at(PLAN.hock), ankle: at(PLAN.ankle), thick: 0.0066,
@@ -180,11 +186,10 @@ function createShape(): BirdShape {
       }, { shank: JOINT.shanks[i]!, foot: JOINT.feet[i]! }, level);
     }
   }
-  return coat.build();
+  return yield* coat.build();
 }
 
-let shape: BirdShape | null = null;
-export const pigeonShape = (): BirdShape => (shape ??= createShape());
+export const pigeonShape = new Gradual(createShape);
 
 /** Een duif heeft een lange nek: zijn lijf draait bijna niet mee. */
 const TWIST = 0.1;
@@ -193,7 +198,7 @@ const PECK_TWIST = 0.8;
 
 export class PigeonModel extends Bird {
   constructor() {
-    super(0.34, 0.5, PLAN, pigeonShape());
+    super(0.34, 0.5, PLAN, pigeonShape.get());
   }
 
   protected animate(motion: Readonly<Motion>): void {

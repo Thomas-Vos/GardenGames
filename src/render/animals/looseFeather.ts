@@ -3,6 +3,7 @@ import type { Cell } from '../surfaces/plumage';
 import { seededRandom } from '../textures';
 import { tube } from './bareParts';
 import { Coat, ink, spineOf } from './coat';
+import { atOnce } from './steps';
 
 export interface LooseFeather {
   cell: Cell;
@@ -25,7 +26,7 @@ export function looseFeather({ cell, base, accent = base, sheen = 0, length = 0.
   tube(coat, [[0.0025, 0.001, -length * 0.66], root!.at, line[1]!.at], [0.0008, 0.001, 0.0006], [0, 1, 0], 1, {
     cell: 'horn', dab: { base: ink('#b5aa92') }, pull: [[0, 1]], level: 'solid', size: [5, 4],
   });
-  const { geometry } = coat.build();
+  const { geometry } = atOnce(coat.build());
   // Een losse veer beweegt nergens aan mee.
   geometry.morphAttributes = {};
   for (const name of ['skinIndex', 'skinWeight']) geometry.deleteAttribute(name);
