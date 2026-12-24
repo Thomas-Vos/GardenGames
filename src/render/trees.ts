@@ -343,7 +343,7 @@ function apple(): THREE.BufferGeometry {
     const dip = 0.42 * Math.exp(-((t / 0.42) ** 2)) - 0.2 * Math.exp(-(((Math.PI - t) / 0.3) ** 2));
     return new THREE.Vector2(wide * r, (Math.cos(t) * 0.92 - dip) * r);
   }).reverse();
-  const body = new THREE.LatheGeometry(outline, quality().detail > 0.5 ? 18 : 9).toNonIndexed();
+  const body = new THREE.LatheGeometry(outline, quality().detail > 0.5 ? 14 : 8).toNonIndexed();
   const stalk = new THREE.CylinderGeometry(0.0022, 0.0016, 0.034, 4, 1, true).translate(0, r * 0.62, 0).toNonIndexed();
   const [yellow, green, red, dark, brown, mixed] = ['#d9b64a', '#a9b046', '#b3261c', '#7d1216', '#4a3722', '#000000'].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
   const paint = (shape: THREE.BufferGeometry, color: (x: number, y: number, z: number) => THREE.Color) => {
@@ -366,6 +366,9 @@ function apple(): THREE.BufferGeometry {
   return appleShape;
 }
 const appleSkin = () => plain('#ffffff', 0.3, 0, { vertexColors: true, patches: 0 });
+/** Losse appels, bijvoorbeeld in het gras of op tafel. Hier is `at` het midden van de appel, en bij `size` 1 is hij 5 cm in straal. */
+export const apples = (spots: readonly Spot[]): THREE.InstancedMesh =>
+  scatter(apple(), appleSkin(), spots.map((spot) => ({ ...spot, at: spot.at.clone().addScaledVector(spot.grow ?? UP, 0.0625 * (spot.size ?? 1)) })), false);
 
 export interface TreeOptions {
   kind: TreeKind;
@@ -375,15 +378,17 @@ export interface TreeOptions {
   size?: number;
   /** Aantal vruchten, alleen voor een appelboom. */
   fruit?: number;
+  /** Hoeveel blad er groeit, van 0 tot 1. Met minder zijn de twijgen groter, dus de kruin blijft dicht. */
+  leaves?: number;
 }
 
 /**
  * Een boom van dichtbij, met de voet op de grond. De stam past in de botsvorm uit de map; takken en blad hangen hoger
  * dan je kunt springen. Zet hem met `position` op zijn plek.
  */
-export function tree({ kind, seed = 0, size = 1, fruit = 48 }: TreeOptions): THREE.Group {
+export function tree({ kind, seed = 0, size = 1, fruit = 48, leaves = 1 }: TreeOptions): THREE.Group {
   const { species, trunk, wood, twigAt, fruit: hooks } = growTree(kind, seed % 2);
-  const { detail } = quality();
+  const detail = quality().detail * leaves;
   const bark = barkMaterial(species.bark, species.barkTint);
   const random = seededRandom(seed * 311 + 29);
   const root = new THREE.Group();
@@ -419,7 +424,7 @@ export function tree({ kind, seed = 0, size = 1, fruit = 48 }: TreeOptions): THR
       at: hooks[Math.floor((i * 0.618034 % 1) * hooks.length)]!.clone().multiply(new THREE.Vector3(1.06, 1, 1.06)).add(new THREE.Vector3((random() - 0.5) * 0.16, -0.08 - random() * 0.09, (random() - 0.5) * 0.16)),
       grow: new THREE.Vector3((random() - 0.5) * 0.7, 1, (random() - 0.5) * 0.7).normalize(),
       spin: random() * 6.28, size: 0.85 + random() * 0.35, tint: new THREE.Color().setScalar(0.85 + random() * 0.2),
-    })));
+    })), false);
   }
   root.scale.setScalar(size);
   root.rotation.y = seed * 2.4;

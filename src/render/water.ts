@@ -435,7 +435,7 @@ export function birdWater(ground: THREE.Vector3): THREE.Group {
 /** Een zwerfkei die half in de grond ligt. De vorm past in een cirkel met straal `r` en komt `r` boven de grond. */
 export function boulder(r: number, seed: number, level = 0.018): THREE.Mesh {
   const random = seededRandom(seed * 31 + 3);
-  const geometry = new THREE.IcosahedronGeometry(1, quality().tier === 'laag' ? 5 : 12);
+  const geometry = new THREE.IcosahedronGeometry(1, quality().tier === 'laag' ? 4 : 9);
   const position = geometry.attributes.position!;
   // Een paar vlakke kanten: een kei is door ijs en andere stenen afgesleten.
   const cuts = Array.from({ length: 7 }, () => ({ side: new THREE.Vector3(random() - 0.5, random() * 0.8 - 0.15, random() - 0.5).normalize(), at: 0.72 + random() * 0.2 }));

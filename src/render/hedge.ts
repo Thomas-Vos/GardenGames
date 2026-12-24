@@ -330,6 +330,8 @@ export interface HedgeBlock {
   hole?: { width: number; height: number };
   /** `liguster` heeft klein, glad blad, `beuk` groter blad en `buxus` heel fijn blad. */
   kind?: 'liguster' | 'beuk' | 'buxus';
+  /** Hoeveel blad er groeit, van 0 tot 1. Met minder is het blad groter, dus de heg blijft dicht. Voor een tuin met al veel groen. */
+  leaves?: number;
   seed?: number;
 }
 
@@ -344,14 +346,14 @@ const CLIPPED: Record<NonNullable<HedgeBlock['kind']>, { sprig: Omit<SprigShape,
  * Een geknipte heg met het midden van de voet op nul. De donkere kern valt binnen `width`, `height` en `depth` en is
  * vast; het blad steekt er een paar centimeter buiten en is een InstancedMesh: markeer dat als los blad.
  */
-export function hedgeBlock({ width, height, depth, hole, kind = 'liguster', seed = 1 }: HedgeBlock): THREE.Group {
+export function hedgeBlock({ width, height, depth, hole, kind = 'liguster', leaves = 1, seed = 1 }: HedgeBlock): THREE.Group {
   const root = new THREE.Group();
   root.name = 'heg';
   const random = seededRandom(seed * 613 + 5);
   const between = (from: number, to: number) => lerp(from, to, random());
   const noise = createNoise(random);
   const { sprig: shape, every, inner } = CLIPPED[kind];
-  const spread = quality().detail ** -0.5;
+  const spread = (quality().detail * leaves) ** -0.5;
   const [w, d] = [width / 2, depth / 2];
 
   const inset = 0.08;

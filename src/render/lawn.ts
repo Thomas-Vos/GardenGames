@@ -346,7 +346,8 @@ export class Lawn extends THREE.LOD {
 
   private addGround({ bounds: { minX, maxX, minZ, maxZ }, terrain }: LawnPlan, material: THREE.Material): void {
     const [width, depth] = [maxX - minX, maxZ - minZ];
-    const shape = new THREE.PlaneGeometry(width, depth, Math.round(width * 10), Math.round(depth * 10)).rotateX(-Math.PI / 2).translate((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
+    const each = quality().detail > 0.5 ? 10 : 6;
+    const shape = new THREE.PlaneGeometry(width, depth, Math.round(width * each), Math.round(depth * each)).rotateX(-Math.PI / 2).translate((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
     const { position, uv } = shape.attributes;
     for (let i = 0; i < position!.count; i++) {
       const [x, z] = [position!.getX(i), position!.getZ(i)];

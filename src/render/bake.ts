@@ -91,6 +91,40 @@ function gather(meshes: readonly THREE.InstancedMesh[]): THREE.InstancedMesh[] {
   });
 }
 
+/** Een groepje dat samen hooguit zoveel driehoeken heeft, is sneller getekend als deel van een grote vorm dan apart. */
+const SMALL_GROUP = 6000;
+
+/** Schrijft een klein groepje uit: elke kopie wordt een eigen stuk vorm, met zijn kleur in de hoekpunten. */
+function spread(mesh: THREE.InstancedMesh): THREE.BufferGeometry {
+  const [matrix, turn, tint, color, way] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Color(), new THREE.Color(), new THREE.Vector3()];
+  const [at, size] = [new THREE.Vector3(), new THREE.Vector3()];
+  return mergeGeometries(Array.from({ length: mesh.count }, (_, i) => {
+    mesh.getMatrixAt(i, matrix);
+    const copy = (mesh.geometry as THREE.BufferGeometry).clone().applyMatrix4(matrix);
+    if (mesh.instanceColor) mesh.getColorAt(i, tint);
+    else tint.setRGB(1, 1, 1);
+    const { position, color: own, leaf } = copy.attributes as Record<string, THREE.BufferAttribute | undefined>;
+    const colors = new Float32Array(position!.count * 3);
+    for (let n = 0; n < position!.count; n++) (own ? color.fromBufferAttribute(own, n) : color.setRGB(1, 1, 1)).multiply(tint).toArray(colors, n * 3);
+    copy.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    if (leaf) {
+      // Waar het licht op een blaadje vandaan komt, draait met de plant mee.
+      matrix.decompose(at, turn, size);
+      for (let n = 0; n < leaf.count; n++) {
+        way.fromBufferAttribute(leaf, n).applyQuaternion(turn);
+        leaf.setXYZ(n, way.x, way.y, way.z);
+      }
+    }
+    return copy;
+  }));
+}
+
+/** Kan dit groepje opgaan in een grote vorm? Zonder kleur per hoekpunt in het materiaal raakt het zijn tinten kwijt. */
+const isSmallGroup = (mesh: THREE.InstancedMesh): boolean => {
+  const { index, attributes } = mesh.geometry as THREE.BufferGeometry;
+  return !Array.isArray(mesh.material) && mesh.material.vertexColors && ((index ?? attributes.position!).count / 3) * mesh.count <= SMALL_GROUP;
+};
+
 /**
  * Hetzelfde voor een hele tuin. Wat schaduw geeft en waar je doorheen kunt blijft apart, en wat in `moving` zit
  * of al in één keer getekend wordt (een grote InstancedMesh, grassprieten) blijft zoals het is, net als een groep met `userData.apart`.
@@ -103,13 +137,14 @@ export function bakeGarden(root: THREE.Group, moving: readonly THREE.Object3D[])
   const collect = (object: THREE.Object3D): void => {
     if (moving.includes(object) || object.userData.apart) return;
     object.children.forEach(collect);
-    if (object instanceof THREE.InstancedMesh && object.count < FEW && !Array.isArray(object.material)) groups.push(object);
-    if (!(object instanceof THREE.Mesh) || isInstanced(object) || Array.isArray(object.material)) return;
+    const isSmall = object instanceof THREE.InstancedMesh && isSmallGroup(object);
+    if (object instanceof THREE.InstancedMesh && !isSmall && object.count < FEW && !Array.isArray(object.material)) groups.push(object);
+    if (!(object instanceof THREE.Mesh) || (isInstanced(object) && !isSmall) || Array.isArray(object.material)) return;
     const { castShadow, userData: { loose } } = object;
     const key = `${castShadow} ${String(loose)}`;
     const bin = bins.get(key) ?? { group: new THREE.Group(), castShadow, loose };
     bins.set(key, bin);
-    const copy = new THREE.Mesh(object.geometry, object.material);
+    const copy = new THREE.Mesh(isSmall ? spread(object as THREE.InstancedMesh) : object.geometry, object.material);
     copy.matrixAutoUpdate = false;
     copy.matrix.copy(object.matrixWorld);
     bin.group.add(copy);
