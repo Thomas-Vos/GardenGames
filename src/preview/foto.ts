@@ -101,7 +101,8 @@ function samples(name: SurfaceName): THREE.Object3D {
     const uv = post.attributes.uv!;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i));
   }
-  show(post, 0.9, 0.35, -0.4);
+  const log = show(post, 0.9, 0.35, -0.4);
+  if (name === 'kopshout') log.rotation.x = 1.2;
   return stage;
 }
 for (const name of Object.keys(recipes) as SurfaceName[]) {
