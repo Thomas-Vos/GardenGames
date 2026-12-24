@@ -12,6 +12,7 @@ import { falconStatue } from './statue';
 import * as tex from './textures';
 import { seededRandom } from './textures';
 import { buildThing, markLoose, type Looks } from './things';
+import { birdWater } from './water';
 
 /** Lager dan een schutting, zodat je het bos erachter ziet. */
 const FENCE_HEIGHT = 1.25;
@@ -120,6 +121,7 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
     root.add(mesh);
   }
 
+  buildBirdBath();
   buildStatues();
   buildLog();
   buildGround();
@@ -142,6 +144,12 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
       for (const { hinge, side } of hinges) hinge.rotation.y = side * turn * DOOR_ANGLE;
     },
   };
+
+  /** Water in het vogelbad. De schaal zelf komt uit de map. */
+  function buildBirdBath(): void {
+    const { x, z } = falconThings.find(({ name }) => name === 'vogelbad')!;
+    root.add(birdWater(new THREE.Vector3(x, terrain(x, z), z)));
+  }
 
   /** De twee valken waar de tuin naar heet. */
   function buildStatues(): void {

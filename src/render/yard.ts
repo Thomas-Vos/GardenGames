@@ -11,6 +11,7 @@ import { brigStatue } from './ship';
 import * as tex from './textures';
 import { seededRandom } from './textures';
 import { buildThing, markLoose, type Looks } from './things';
+import { birdWater, pond } from './water';
 
 const FENCE_HEIGHT = 1.8;
 /** Hoe ver de schuurdeuren opendraaien, en hoeveel seconden dat duurt. */
@@ -36,7 +37,7 @@ export function buildYard(): YardView {
   const width = maxX - minX;
   const { terrain } = yard;
   const random = seededRandom(277);
-  const { start, outbuilding, smallShed, house, pond, terrace, dark, hedge } = layout;
+  const { start, outbuilding, smallShed, house, pond: basin, terrace, dark, hedge } = layout;
 
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = root) => {
     const mesh = new THREE.Mesh(geometry, material);
@@ -160,24 +161,26 @@ export function buildYard(): YardView {
     flat(wall(joint, area.minX, area.maxX, -0.02, 0.006, area.minZ, area.maxZ));
   };
   paving(terrace, 0.6, 0.6, '#c3bba8');
-  paving(dark, 0.4, 0.38, '#6c6e6d', pond);
+  paving(dark, 0.4, 0.38, '#6c6e6d', basin);
 
   // --- Vijver ---
-  const water = flat(wall(
-    new THREE.MeshPhongMaterial({ color: '#3b5f6c', specular: '#b8d2dd', shininess: 70, transparent: true, opacity: 0.88 }),
-    pond.minX, pond.maxX, 0.007, 0.02, pond.minZ, pond.maxZ,
-  ));
-  markLoose(water, 'water');
+  const pool = pond({ shape: 'rect', width: basin.maxX - basin.minX, depth: basin.maxZ - basin.minZ, depthLook: 0.36, level: 0.014, seed: 8, weed: 0.2 });
+  pool.position.set((basin.minX + basin.maxX) / 2, 0, (basin.minZ + basin.maxZ) / 2);
+  root.add(pool);
+  const bath = yardThings.find(({ name }) => name === 'vogelbad')!;
+  root.add(birdWater(new THREE.Vector3(bath.x, terrain(bath.x, bath.z), bath.z)));
   for (const [x, z, r] of [[-0.95, 5.5, 0.17], [-1.5, 4.5, 0.13], [0.75, 4.5, 0.16], [0.1, 5.55, 0.12], [-0.05, 4.4, 0.14]] as const) {
     markLoose(flat(add(new THREE.CylinderGeometry(r, r, 0.012, 9, 1, false, x, 5.7), leaf, x, 0.03, z)), 'leaves');
     if (r > 0.15) markLoose(add(new THREE.ConeGeometry(0.06, 0.07, 6).rotateX(Math.PI), looks.flower, x, 0.07, z), 'leaves');
   }
   const reed = new THREE.ConeGeometry(0.014, 0.7, 4).translate(0, 0.35, 0);
-  for (let i = 0; i < 26; i++) {
-    const blade = markLoose(add(reed, leaf, pond.minX + 0.08 + random() * 0.35, 0, pond.maxZ - 0.08 - random() * 0.4), 'leaves');
+  const reeds = Array.from({ length: 26 }, () => {
+    const blade = markLoose(add(reed, leaf, basin.minX + 0.08 + random() * 0.35, 0, basin.maxZ - 0.08 - random() * 0.4), 'leaves');
     blade.rotation.set((random() - 0.5) * 0.4, random() * 3, (random() - 0.5) * 0.4);
     blade.scale.y = 0.6 + random() * 0.6;
-  }
+    return blade;
+  });
+  pool.mirror(...reeds, ...root.children.filter(({ name }) => name === 'stapsteen'));
 
   // --- Gras, niet door pad, tegels en voorwerpen heen ---
   root.add(new Lawn({

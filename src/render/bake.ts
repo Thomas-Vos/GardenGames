@@ -57,14 +57,14 @@ const isInstanced = (mesh: THREE.Mesh): boolean => mesh instanceof THREE.Instanc
 
 /**
  * Hetzelfde voor een hele tuin. Wat schaduw geeft en waar je doorheen kunt blijft apart, en wat in `moving` zit
- * of al in één keer getekend wordt (InstancedMesh, grassprieten) blijft zoals het is.
+ * of al in één keer getekend wordt (InstancedMesh, grassprieten) blijft zoals het is, net als een groep met `userData.apart`.
  */
 export function bakeGarden(root: THREE.Group, moving: readonly THREE.Object3D[]): void {
   root.updateMatrixWorld(true);
   const bins = new Map<string, { group: THREE.Group; castShadow: boolean; loose: unknown }>();
   const done: THREE.Mesh[] = [];
   const collect = (object: THREE.Object3D): void => {
-    if (moving.includes(object)) return;
+    if (moving.includes(object) || object.userData.apart) return;
     object.children.forEach(collect);
     if (!(object instanceof THREE.Mesh) || isInstanced(object) || Array.isArray(object.material)) return;
     const { castShadow, userData: { loose } } = object;

@@ -91,6 +91,13 @@ export const SHOTS: Record<string, Shot> = {
   'gras-rand': { map: garden, from: [2.2, 0.42, 4.3], to: [1.3, 0, 3.2], animals: [] },
   'gras-schutting': { map: garden, from: [-4.3, 0.55, -3], to: [-5.9, 0.1, -4.3], animals: [animal('frog', -5.2, -3.6, 0.6)] },
   'gras-dichtbij': { map: garden, from: [-3, 0.3, 1.1], to: [-3, 0, 0.72], view: 45, animals: [] },
+  // De zon staat in de richting +x en +z.
+  'water-tegen-zon': { map: orchard, from: [3, 0.62, -5.7], to: [5, 0, -3.7], animals: [animal('chicken-white', 5.1, -2.9, 0.8, 0.5), animal('frog', 4.1, -4.1, 2)] },
+  'water-met-zon': { map: orchard, from: [7.4, 0.62, -1.7], to: [5.2, -0.1, -3.7], animals: [animal('rabbit-brown', 4.7, -3.9, 2.4)] },
+  'water-dichtbij': { map: orchard, from: [3.6, 0.42, -2.5], to: [4.5, -0.05, -3.3], animals: [] },
+  'water-recht': { map: yard, from: [-1.1, 0.55, 3.7], to: [-0.2, -0.05, 5.2], animals: [animal('pigeon', 0.35, 4.62, 2.6)] },
+  'water-stenen': { map: yard, from: [2.2, 0.6, 6.1], to: [0.2, 0, 4.9], animals: [animal('hedgehog', -1.3, 5, 1.2)] },
+  'water-vogelbad': { map: falcon, from: [-3.75, 1.05, 4.2], to: [-4.3, 0.6, 3.5], animals: [] },
   'dieren-vogels': portrait('pigeon', 'chicken-brown', 'rooster'),
   'dieren-kippen': portrait('chicken-white', 'chicken-black'),
   'dieren-konijnen': portrait('rabbit-brown', 'rabbit-dutch', 'rabbit-lop', 'rabbit-white'),

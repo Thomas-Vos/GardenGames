@@ -1,0 +1,274 @@
+import * as THREE from 'three';
+import type { GameMap } from '../maps/types';
+import { bake } from './bake';
+import { quality } from './quality';
+
+/**
+ * Weerspiegelingen. Wat stilstaat wordt één keer rondom op een foto gezet: vanuit elke vijver, en vanuit het midden van
+ * de tuin voor de ramen. Dat kost daarna niets meer. Wat beweegt of vlak bij het water staat, tekenen we elk beeld
+ * opnieuw in spiegelbeeld. Op een telefoon is dat allebei te veel werk: daar spiegelt alleen de hemel.
+ */
+
+/** Wat hierop staat, komt elk beeld in het spiegelbeeld van het water. */
+const MIRROR_LAYER = 1;
+/** Verder dan dit van het water is een dier niet te zien in de spiegeling. */
+const REACH = 5;
+const FOOT_COUNT = 6;
+
+type Bounds = Pick<GameMap['bounds'], 'minX' | 'maxX' | 'minZ' | 'maxZ'>;
+
+const isRich = () => quality().post;
+
+/** Een foto rondom, met de doos waar hij in past: zo klopt de spiegeling ook als je niet precies in het midden kijkt. */
+export interface Surroundings {
+  picture: { value: THREE.Texture | null };
+  at: { value: THREE.Vector3 };
+  /** minX, minZ, maxX, maxZ van de wanden om de tuin. */
+  walls: { value: THREE.Vector4 };
+}
+
+const surroundings = (): Surroundings => ({ picture: { value: null }, at: { value: new THREE.Vector3(0, 1, 0) }, walls: { value: new THREE.Vector4(-8, -8, 8, 8) } });
+
+/** De tuin waar je nu bent, gezien vanuit het midden. Voor ramen. */
+export const GARDEN_VIEW = surroundings();
+
+/** `aroundFrom` kijkt vanaf een plek een kant op en geeft wat daar staat. Alleen als er een foto is. */
+export const SURROUNDINGS_GLSL = /* glsl */`
+#ifdef HAS_SURROUNDINGS
+  uniform samplerCube aroundPicture;
+  uniform vec3 aroundAt;
+  uniform vec4 aroundWalls;
+  vec3 aroundFrom( vec3 place, vec3 dir, float blur ) {
+    // Waar deze blik de rand van de tuin raakt. Vandaar kijken we terug naar het midden van de foto.
+    vec2 safe = vec2( abs( dir.x ) < 0.0001 ? 0.0001 : dir.x, abs( dir.z ) < 0.0001 ? 0.0001 : dir.z );
+    vec2 reach = ( mix( aroundWalls.xy, aroundWalls.zw, step( 0.0, safe ) ) - place.xz ) / safe;
+    vec3 hit = place + dir * clamp( min( reach.x, reach.y ), 0.5, 60.0 );
+    return min( textureLod( aroundPicture, hit - aroundAt, blur ).rgb, vec3( 6.0 ) );
+  }
+#endif`;
+
+export const surroundingsUniforms = ({ picture, at, walls }: Surroundings) => ({ aroundPicture: picture, aroundAt: at, aroundWalls: walls });
+/** Zet deze in `defines` van het materiaal. */
+export const surroundingsDefines = (): Record<string, string> => (isRich() ? { HAS_SURROUNDINGS: '' } : {});
+
+/** Water dat meedoet met de spiegeling. */
+export class Mirror {
+  readonly around = surroundings();
+  readonly picture: { value: THREE.Texture | null } = { value: null };
+  /** Van een plek in de wereld naar een plek in `picture`. */
+  readonly matrix = { value: new THREE.Matrix4() };
+  /** De dieren die het dichtst bij het water zijn: x, z en hoe sterk ze golfjes maken. */
+  readonly feet = { value: Array.from({ length: FOOT_COUNT }, () => new THREE.Vector3(0, 0, 0)) };
+  readonly centre = new THREE.Vector3();
+  shot = false;
+
+  /** `reach` is de afstand van het midden tot de verste rand. Zonder `own` spiegelt alleen de hemel. */
+  constructor(readonly surface: THREE.Object3D, readonly reach: number, readonly own: boolean, readonly walls?: Bounds) {
+    mirrors.push(this);
+  }
+
+  /** Dingen vlak bij het water, zoals stenen en riet. In `home` komt een kopie die je alleen in het spiegelbeeld ziet. */
+  add(home: THREE.Object3D, objects: readonly THREE.Object3D[]): void {
+    if (!isRich() || !this.own) return;
+    home.updateWorldMatrix(true, false);
+    const inwards = home.matrixWorld.clone().invert();
+    /** Bij elkaar wat om dezelfde reden los is, want na het samenvoegen is dat niet meer per stuk te zien. */
+    const alike = new Map<unknown, THREE.Group>();
+    const copies = new THREE.Group();
+    for (const object of objects) {
+      object.updateWorldMatrix(true, true);
+      const copy = object.clone();
+      copy.matrixAutoUpdate = false;
+      copy.matrix.multiplyMatrices(inwards, object.matrixWorld);
+      const { loose } = object.userData;
+      if (object instanceof THREE.InstancedMesh) copies.add(copy);
+      else alike.set(loose, (alike.get(loose) ?? new THREE.Group()).add(copy));
+    }
+    for (const [loose, group] of alike) {
+      const baked = bake(group);
+      for (const part of baked.children) if (loose !== undefined) part.userData.loose = loose;
+      copies.add(baked);
+    }
+    copies.traverse((part) => {
+      part.layers.set(MIRROR_LAYER);
+      part.castShadow = false;
+    });
+    home.add(copies);
+  }
+}
+
+const mirrors: Mirror[] = [];
+
+/** Is dit nu in de tuin te zien? Een andere tuin staat uit. */
+function isShown(object: THREE.Object3D, scene: THREE.Scene): boolean {
+  let at: THREE.Object3D | null = object;
+  while (at && at !== scene) {
+    if (!at.visible) return false;
+    at = at.parent;
+  }
+  return at === scene;
+}
+
+interface Walker { x: number; z: number; strength: number }
+
+/** Maakt voor elk beeld de weerspiegelingen klaar. Moet vóór het tekenen van de tuin. */
+export class Reflections {
+  private readonly camera = new THREE.PerspectiveCamera();
+  private readonly picture: THREE.WebGLRenderTarget | null;
+  private readonly size = new THREE.Vector2();
+  private readonly seen = new WeakSet<THREE.Object3D>();
+  private readonly walkers = new Map<THREE.Object3D, Walker>();
+  private map: GameMap | null = null;
+  /** De camera staat pas goed na het eerste beeld, en dan zijn ook de schaduwen er. */
+  private frames = 0;
+
+  constructor(private readonly renderer: THREE.WebGLRenderer, private readonly scene: THREE.Scene) {
+    this.picture = isRich() ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: quality().tier === 'hoog' ? 4 : 0 }) : null;
+    renderer.domElement.addEventListener('webglcontextrestored', () => this.forget());
+  }
+
+  /** Een andere tuin: de foto's moeten opnieuw. */
+  cover(map: GameMap): void {
+    this.map = map;
+    this.forget();
+  }
+
+  private forget(): void {
+    this.frames = 0;
+    for (const mirror of mirrors) mirror.shot = false;
+  }
+
+  update(camera: THREE.PerspectiveCamera, dt: number): void {
+    const { scene, map } = this;
+    if (!map) return;
+    const shown = mirrors.filter(({ surface }) => isShown(surface, scene));
+    this.follow(shown, dt);
+    if (!isRich()) return;
+    if (this.frames++ === 1) this.photograph(map, shown);
+    camera.updateMatrixWorld();
+    const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const near = shown.find(({ own, centre, reach }) => own && frustum.intersectsSphere(new THREE.Sphere(centre, reach)));
+    if (near) this.reflect(near, camera);
+  }
+
+  /** Dieren maken kringen in het water, sterker als ze lopen. */
+  private follow(shown: readonly Mirror[], dt: number): void {
+    for (const mirror of shown) {
+      mirror.surface.getWorldPosition(mirror.centre);
+      const near: THREE.Vector3[] = [];
+      for (const child of this.movers()) {
+        const { x, y, z } = child.position;
+        const distance = Math.hypot(x - mirror.centre.x, z - mirror.centre.z);
+        const walker = this.walkers.get(child) ?? { x, z, strength: 0 };
+        this.walkers.set(child, walker);
+        const speed = dt > 0 ? Math.hypot(x - walker.x, z - walker.z) / dt : 0;
+        const wanted = Math.min(1, 0.25 + speed * 0.8);
+        walker.strength += (wanted - walker.strength) * Math.min(1, dt * (wanted > walker.strength ? 6 : 0.9));
+        [walker.x, walker.z] = [x, z];
+        // Alleen wie echt in het water staat: niet op een steen, en niet midden in een sprong.
+        if (distance < mirror.reach + 0.1 && y < mirror.centre.y + 0.02) near.push(new THREE.Vector3(x, z, walker.strength));
+      }
+      near.sort((a, b) => b.z - a.z);
+      mirror.feet.value.forEach((foot, i) => foot.copy(near[i] ?? foot.set(0, 0, 0)));
+    }
+    for (const child of this.walkers.keys()) if (child.parent !== this.scene) this.walkers.delete(child);
+  }
+
+  /** Alles wat los door de tuinen beweegt hangt direct in de scene. De tuinen zelf zijn groepen zonder eigen plek. */
+  private movers(): THREE.Object3D[] {
+    return this.scene.children.filter((child) => child.visible && !(child instanceof THREE.Light) && child.name !== 'hemel' && child.position.lengthSq() > 0);
+  }
+
+  private photograph(map: GameMap, shown: readonly Mirror[]): void {
+    const { minX, maxX, minZ, maxZ } = map.bounds;
+    const middle = new THREE.Vector3((minX + maxX) / 2, 1.2, (minZ + maxZ) / 2);
+    const hidden = [...this.movers(), ...shown.map(({ surface }) => surface)];
+    this.capture(GARDEN_VIEW, middle, map.bounds, 0.4, 256, hidden);
+    for (const mirror of shown) {
+      if (!mirror.own || mirror.shot) continue;
+      mirror.shot = true;
+      // Wat vlak bij het water staat, zit al in het bewegende spiegelbeeld.
+      this.capture(mirror.around, mirror.centre.clone().setY(mirror.centre.y + 0.04), mirror.walls ?? map.bounds, mirror.reach * 0.55, 384, hidden);
+    }
+  }
+
+  private capture(into: Surroundings, at: THREE.Vector3, walls: Bounds, near: number, size: number, hidden: readonly THREE.Object3D[]): void {
+    const { renderer, scene } = this;
+    into.picture.value?.dispose();
+    const target = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    const eye = new THREE.CubeCamera(near, 90, target);
+    eye.position.copy(at);
+    eye.updateMatrixWorld();
+    const were = hidden.map(({ visible }) => visible);
+    for (const object of hidden) object.visible = false;
+    const { autoUpdate } = renderer.shadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    eye.update(renderer, scene);
+    renderer.shadowMap.autoUpdate = autoUpdate;
+    hidden.forEach((object, i) => (object.visible = were[i]!));
+    into.picture.value = target.texture;
+    into.at.value.copy(at);
+    into.walls.value.set(walls.minX, walls.minZ, walls.maxX, walls.maxZ);
+  }
+
+  /** Tekent wat beweegt en wat vlak bij het water staat, gezien van onder het wateroppervlak. */
+  private reflect(mirror: Mirror, eye: THREE.PerspectiveCamera): void {
+    const { renderer, scene, camera, size, picture } = this;
+    if (!picture) return;
+    renderer.getDrawingBufferSize(size);
+    const share = quality().tier === 'hoog' ? 0.5 : 0.35;
+    const [width, height] = [Math.round(size.x * share), Math.round(size.y * share)];
+    if (picture.width !== width || picture.height !== height) picture.setSize(width, height);
+
+    const level = mirror.centre.y;
+    const position = eye.getWorldPosition(new THREE.Vector3());
+    if (position.y <= level) return;
+    const ahead = eye.getWorldDirection(new THREE.Vector3());
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(eye.quaternion);
+    camera.position.set(position.x, 2 * level - position.y, position.z);
+    camera.up.set(-up.x, up.y, -up.z);
+    camera.lookAt(camera.position.x + ahead.x, camera.position.y - ahead.y, camera.position.z + ahead.z);
+    camera.far = eye.far;
+    camera.updateMatrixWorld();
+    camera.projectionMatrix.copy(eye.projectionMatrix);
+    mirror.matrix.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
+    clipBelow(camera, level);
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    camera.layers.set(MIRROR_LAYER);
+
+    const far: THREE.Object3D[] = [];
+    for (const child of this.movers()) {
+      if (Math.hypot(child.position.x - mirror.centre.x, child.position.z - mirror.centre.z) > mirror.reach + REACH) {
+        child.visible = false;
+        far.push(child);
+      } else if (!this.seen.has(child)) {
+        this.seen.add(child);
+        child.traverse((part) => part.layers.enable(MIRROR_LAYER));
+      }
+    }
+    // Zonder zon en hemel zou alles zwart zijn.
+    for (const child of scene.children) if (child instanceof THREE.Light) child.layers.enable(MIRROR_LAYER);
+    const { autoUpdate } = renderer.shadowMap;
+    const before = renderer.getRenderTarget();
+    const alpha = renderer.getClearAlpha();
+    renderer.shadowMap.autoUpdate = false;
+    renderer.setClearAlpha(0);
+    renderer.setRenderTarget(picture);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(before);
+    renderer.setClearAlpha(alpha);
+    renderer.shadowMap.autoUpdate = autoUpdate;
+    for (const child of far) child.visible = true;
+    mirror.picture.value = picture.texture;
+  }
+}
+
+/** Laat alles onder het water weg, met de voorste grens van de camera precies op het water. Zie http://www.terathon.com/code/oblique.html */
+function clipBelow(camera: THREE.PerspectiveCamera, level: number): void {
+  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -level - 0.002).applyMatrix4(camera.matrixWorldInverse);
+  const e = camera.projectionMatrix.elements;
+  const clip = new THREE.Vector4(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
+  const q = new THREE.Vector4((Math.sign(clip.x) + e[8]!) / e[0]!, (Math.sign(clip.y) + e[9]!) / e[5]!, -1, (1 + e[10]!) / e[14]!);
+  clip.multiplyScalar(2 / clip.dot(q));
+  [e[2], e[6], e[10], e[14]] = [clip.x, clip.y, clip.z + 1, clip.w];
+}

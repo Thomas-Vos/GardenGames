@@ -6,6 +6,7 @@ import { box, lambert, lumpy } from './shapes';
 import * as tex from './textures';
 import { seededRandom } from './textures';
 import { markLoose } from './things';
+import { boulder, pond } from './water';
 
 const FENCE_HEIGHT = 1.8;
 /** Hoe ver de schuurdeuren opendraaien, en hoeveel seconden dat duurt. */
@@ -162,26 +163,21 @@ export function buildOrchard(): OrchardView {
   }
 
   // --- Vijver ---
-  const { pond } = layout;
-  const mud = add(new THREE.CircleGeometry(pond.radius + 0.14, 30).rotateX(-Math.PI / 2), soil, pond.x, 0.01, pond.z);
-  const water = add(
-    new THREE.CircleGeometry(pond.radius, 30).rotateX(-Math.PI / 2),
-    new THREE.MeshPhongMaterial({ color: '#41697a', specular: '#b8d2dd', shininess: 70, transparent: true, opacity: 0.86 }),
-    pond.x, 0.035, pond.z,
-  );
-  mud.castShadow = water.castShadow = false;
-  markLoose(water, 'water');
-  const stone = lambert('#8f8c85');
-  layout.stones.forEach(({ x, z, r }, i) => {
-    const mesh = add(lumpy(r * 1.12, 1, 0.12), stone, x, r * 0.2, z);
-    mesh.scale.y = 0.8;
-    mesh.rotation.y = i;
+  const pool = pond({ shape: 'round', radius: layout.pond.radius, depthLook: 0.36, seed: 3, walls: layout.bounds });
+  pool.position.set(layout.pond.x, 0, layout.pond.z);
+  root.add(pool);
+  const stones = layout.stones.map(({ x, z, r }, i) => {
+    const stone = boulder(r, i);
+    stone.position.set(x, 0, z);
+    root.add(stone);
+    return stone;
   });
+  pool.mirror(...stones);
   const lily = lambert('#5d7d45');
   const flower = lambert('#d8a7b8');
   for (const [x, z, r] of [[-0.8, 0.5, 0.2], [-0.4, 0.9, 0.15], [0.7, -0.7, 0.22], [1, -0.2, 0.14]] as const) {
-    markLoose(add(new THREE.CylinderGeometry(r, r, 0.012, 9, 1, false, 0.3, 5.7), lily, pond.x + x, 0.045, pond.z + z), 'leaves');
-    if (r > 0.18) markLoose(add(new THREE.ConeGeometry(0.06, 0.07, 6).rotateX(Math.PI), flower, pond.x + x, 0.085, pond.z + z), 'leaves');
+    markLoose(add(new THREE.CylinderGeometry(r, r, 0.012, 9, 1, false, 0.3, 5.7), lily, layout.pond.x + x, 0.028, layout.pond.z + z), 'leaves');
+    if (r > 0.18) markLoose(add(new THREE.ConeGeometry(0.06, 0.07, 6).rotateX(Math.PI), flower, layout.pond.x + x, 0.068, layout.pond.z + z), 'leaves');
   }
 
   // --- Moestuin ---

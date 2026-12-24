@@ -18,6 +18,7 @@ import { EXPOSURE } from './film';
 import { buildHideHouse } from './hideHouse';
 import { buildOrchard } from './orchard';
 import { createLeaf } from './leaf';
+import { Reflections } from './mirror';
 import { Motes } from './motes';
 import { Post } from './post';
 import { Puff } from './puff';
@@ -95,6 +96,7 @@ export class SceneView {
   private readonly camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.03, 90);
   private readonly animals = new Map<number, Animal>();
   private readonly daylight: Daylight;
+  private readonly reflections: Reflections;
   /** Nabewerking, alleen als de computer dat aankan. */
   private readonly post: Post | null;
   /** De tuinen die al gebouwd zijn, en die waar nu gespeeld wordt. */
@@ -137,6 +139,8 @@ export class SceneView {
     this.daylight = new Daylight(this.renderer, this.scene);
     this.post = post ? new Post(this.renderer, this.daylight.sun) : null;
     this.daylight.cover(map);
+    this.reflections = new Reflections(this.renderer, this.scene);
+    this.reflections.cover(map);
 
     this.spray = new SandSpray(tier === 'laag');
     this.motes.cover(map);
@@ -172,6 +176,7 @@ export class SceneView {
     this.placeChild(map);
     this.showPetryk(null, false);
     this.daylight.cover(map);
+    this.reflections.cover(map);
     this.motes.cover(map);
     this.unveil(false);
     this.sharpness.rest();
@@ -447,6 +452,7 @@ export class SceneView {
     }
     this.daylight.update();
     this.motes.update(this.time, this.canvas.height, this.calm.matches);
+    this.reflections.update(this.camera, dt);
     if (this.post) this.post.render(this.scene, this.camera);
     else this.renderer.render(this.scene, this.camera);
   }
