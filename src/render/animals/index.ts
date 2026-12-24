@@ -4,6 +4,7 @@ import { ChickenModel } from './chicken';
 import { FrogModel } from './frog';
 import { HedgehogModel } from './hedgehog';
 import { PigeonModel } from './pigeon';
+import { plumageMaterial } from './plumage';
 import { RabbitModel } from './rabbit';
 
 const MAKERS: Record<AnimalKind, () => AnimalModel> = {
@@ -21,3 +22,8 @@ const MAKERS: Record<AnimalKind, () => AnimalModel> = {
 };
 
 export const createAnimal = (kind: AnimalKind): AnimalModel => MAKERS[kind]();
+
+/** Bestelt de plaatjes van alle dieren, zodat ze klaar zijn voordat het eerste dier landt. */
+export function prepareAnimals(): void {
+  plumageMaterial();
+}

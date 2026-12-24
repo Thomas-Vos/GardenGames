@@ -16,11 +16,14 @@ import { SceneView, type AnimalView } from '../render/scene';
 import { grainOf, surface } from '../render/surface';
 import { recipes, type SurfaceName } from '../render/surfaces';
 import { ANIMALS, type AnimalKind } from '../sim/animals';
+import type { Emote } from '../sim/emotes';
 import { groundHeight } from '../sim/pigeon';
 import { GREEN } from './groen';
 
 type Place = readonly [x: number, y: number, z: number];
-interface Spot { kind: AnimalKind; x: number; z: number; yaw: number; speed?: number }
+interface Spot { kind: AnimalKind; x: number; z: number; yaw: number; speed?: number; act?: Act }
+/** Wat een dier op de foto doet. */
+interface Act { pecks?: number; attacks?: number; head?: number; emote?: Emote; carries?: boolean; up?: number }
 
 interface Shot {
   map: GameMap;
@@ -37,6 +40,8 @@ interface Shot {
   stage?: () => THREE.Object3D;
   /** Zet `stage` in de tuin neer in plaats van in het niets, bijvoorbeeld omdat de tuin erin spiegelt. */
   inGarden?: boolean;
+  /** Zoveel seconden na het begin van een beweging staat het beeld stil. */
+  freeze?: number;
 }
 
 const animal = (kind: AnimalKind, x: number, z: number, yaw: number, speed = 0): Spot => ({ kind, x, z, yaw, speed });
@@ -92,6 +97,28 @@ const portrait = (...kinds: AnimalKind[]): Shot => ({
   view: 34,
   animals: kinds.map((kind, i) => animal(kind, (i - (kinds.length - 1) / 2) * 0.55, 2.3, Math.PI - 0.75 + i * 0.25)),
 });
+
+/** Eén vogel drie keer van dichtbij: van voren, opzij en van achteren. */
+const views = (kind: AnimalKind): Shot => ({
+  map: garden, from: [0, 0.42, 3.65], to: [0, 0.225, 2.3], view: 32,
+  animals: [2.75, Math.PI / 2 + 0.1, 0.35].map((yaw, i) => animal(kind, (i - 1) * 0.47, 2.3, yaw)),
+});
+/** Dezelfde vogel terwijl hij loopt, springt en pikt. */
+const moves = (kind: AnimalKind): Shot => ({
+  map: garden, from: [0, 0.5, 3.95], to: [0, 0.3, 2.3], view: 34, freeze: 0.215,
+  animals: [
+    animal(kind, -0.58, 2.3, Math.PI / 2 + 0.25, 1.7),
+    { ...animal(kind, 0, 2.3, Math.PI - 0.7), act: { up: 0.22 } },
+    { ...animal(kind, 0.58, 2.3, -Math.PI / 2 - 0.3), act: { pecks: 1 } },
+  ],
+});
+/** Alleen de kop. */
+const face = (kind: AnimalKind, y: number): Shot => ({
+  map: garden, from: [-0.42, y + 0.09, 2.72], to: [-0.04, y + 0.06, 2.4], view: 22, animals: [animal(kind, 0.06, 2.42, Math.PI / 2 + 0.3)],
+});
+
+/** Wat een speler de hele tijd ziet: de rug van zijn eigen dier. */
+const back = (kind: AnimalKind): Shot => ({ map: garden, from: [0.32, 0.72, 3.5], to: [0, 0.24, 2.3], view: 24, animals: [animal(kind, 0, 2.3, 0)] });
 
 export const SHOTS: Record<string, Shot> = {
   'tuin-start': { map: garden, follow: { pitch: 0.16, side: 1 }, animals: [animal('pigeon', 0, 3.3, 0), ...crowd([[-1.2, 1.9, 0.6], [1.5, 1.7, -0.5], [-2.2, 0.9, 1.4], [0.7, 1.2, 2.6], [-0.6, 0.9, -2], [2.9, 1.6, 1]])] },
@@ -153,6 +180,10 @@ export const SHOTS: Record<string, Shot> = {
   'dieren-kippen': portrait('chicken-white', 'chicken-black'),
   'dieren-konijnen': portrait('rabbit-brown', 'rabbit-dutch', 'rabbit-lop', 'rabbit-white'),
   'dieren-klein': portrait('hedgehog', 'frog'),
+  'vogel-duif': views('pigeon'),
+  'vogel-duif-doet': moves('pigeon'),
+  'vogel-duif-kop': face('pigeon', 0.37),
+  'vogel-duif-rug': back('pigeon'),
 };
 
 /**
@@ -208,10 +239,12 @@ const PORTRAITS = 'portretten';
 let grid: HTMLElement | null = null;
 
 /** Eén beeld van deze plek. */
-function draw(shot: Shot, dt: number, time: number): void {
-  const poses = shot.animals.map(({ kind, x, z, yaw, speed = 0 }, id): AnimalView => ({
-    id, kind, x, z, yaw, speed, y: groundHeight(x, z, shot.map.terrain(x, z) + 0.02, shot.map), pecks: 0,
-  }));
+function draw(shot: Shot, dt: number, time: number, acts = false): void {
+  const poses = shot.animals.map(({ kind, x, z, yaw, speed = 0, act = {} }, id): AnimalView => {
+    const y = groundHeight(x, z, shot.map.terrain(x, z) + 0.02, shot.map);
+    const pose = { id, kind, x, z, yaw, speed, y, pecks: 0, emotes: 0, head: act.head, carries: act.carries };
+    return acts ? { ...pose, y: y + (act.up ?? 0), pecks: act.pecks ?? 0, attacks: act.attacks ?? 0, ...(act.emote && { emote: act.emote, emotes: 1 }) } : pose;
+  });
   view.updateAnimals(poses, dt);
   const [first] = poses;
   if (shot.follow && first) view.updateCamera(first.x, first.y, first.z, first.yaw, shot.follow.pitch, shot.follow.side, dt);
@@ -271,6 +304,7 @@ const api = {
       if (i === last) shot.happens?.(view);
       draw(shot, 1 / 30, i < last ? 0 : 1 / 60);
     }
+    if (shot.freeze) for (let t = 0; t < shot.freeze; t += 1 / 60) draw(shot, 1 / 60, 1 / 60, true);
     shown = shot;
     for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
   },
@@ -283,13 +317,13 @@ const api = {
     if (!shown) return { ms: 0, calls: 0, triangles: 0 };
     renderer.info.autoReset = false;
     renderer.info.reset();
-    draw(shown, 0, 1 / 60);
+    draw(shown, 0, 1 / 60, true);
     const { calls, triangles } = renderer.info.render;
     renderer.info.autoReset = true;
     finish();
     const start = performance.now();
     for (let i = 0; i < count; i++) {
-      draw(shown, 0, 1 / 60);
+      draw(shown, 0, 1 / 60, true);
       finish();
     }
     return { ms: (performance.now() - start) / count, calls, triangles };
@@ -300,8 +334,8 @@ Object.assign(window, { foto: api });
 const wanted = new URLSearchParams(location.search).get('plek');
 if (wanted) void api.show(wanted);
 function loop(): void {
-  const step = shown?.happens ? 0 : 1 / 60;
-  if (shown) draw(shown, step, step);
+  const step = shown?.happens || shown?.freeze ? 0 : 1 / 60;
+  if (shown) draw(shown, step, step, true);
   requestAnimationFrame(loop);
 }
 loop();

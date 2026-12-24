@@ -5,7 +5,7 @@ import type { LeafSpot } from '../sim/petryk';
 import { CameraRig } from '../sim/cameraRig';
 import { groundHeight } from '../sim/pigeon';
 import { digs, isBathing, restInSand, shakeAt } from '../sim/sandBath';
-import { createAnimal } from './animals';
+import { createAnimal, prepareAnimals } from './animals';
 import { runShare, type AnimalModel, type AnimalPose, type Slope } from './animals/animal';
 import { createChild, type ChildView } from './child';
 import { buildFalcon } from './falcon';
@@ -147,6 +147,7 @@ export class SceneView {
     this.scene.add(this.spray.root, this.motes.root);
     this.garden = buildGarden();
     this.scene.add(this.garden.root);
+    prepareAnimals();
     canvas.addEventListener('webglcontextrestored', bakeAgain);
     this.unveil(false);
     this.sharpness.rest();

@@ -396,7 +396,9 @@ export abstract class AnimalModel {
     const points: THREE.Vector3[] = [];
     root.traverse((part) => {
       if (!(part instanceof THREE.Mesh) || !part.visible || part === this.shadow || part.parent === this.mark) return;
-      const source = (part.geometry as THREE.BufferGeometry).attributes.position!;
+      const { attributes, userData } = part.geometry as THREE.BufferGeometry;
+      // Een vorm met heel veel punten heeft zelf een kort lijstje bij zich van wat er buiten uitsteekt.
+      const source = userData.outline ? new THREE.BufferAttribute(userData.outline as Float32Array, 3) : attributes.position!;
       for (let i = 0; i < source.count; i++) {
         points.push(new THREE.Vector3().fromBufferAttribute(source, i).applyMatrix4(part.matrixWorld).applyMatrix4(toRoot));
       }

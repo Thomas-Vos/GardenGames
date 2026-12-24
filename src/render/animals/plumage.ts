@@ -1,0 +1,79 @@
+import * as THREE from 'three';
+import { ABOVE_SHADOW } from '../groundShadow';
+import { quality } from '../quality';
+import { surface } from '../surface';
+import type { BirdShape } from './coat';
+
+let material: THREE.MeshStandardMaterial | null = null;
+
+/** Het ene materiaal voor alles van alle vogels: veren, poten, snavel, kam en ogen. */
+export function plumageMaterial(): THREE.MeshStandardMaterial {
+  if (material) return material;
+  material = surface('veren', {
+    vertexColors: true, side: THREE.DoubleSide, patches: 0, key: 'veren', extend: (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec3 accent;\nattribute vec4 look;\nvarying vec3 vAccent;\nvarying vec4 vLook;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAccent = accent;\nvLook = look;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vAccent;\nvarying vec4 vLook;')
+        .replace('#include <map_fragment>', `vec4 quill = texture2D( map, vMapUv );
+          diffuseColor = vec4( mix( vColor.rgb, vAccent, quill.g ) * quill.r * 1.3333 * vLook.w, quill.a );`)
+        .replace('#include <color_fragment>', '')
+        // Een veer die op het lijf ligt, houdt van beide kanten het licht van het lijf.
+        .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ?', 'gl_FrontFacing || vLook.z < 0.5 ?'))
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+          {
+            // Laagjes in de baarden weerkaatsen een andere kleur als je er schuiner op kijkt.
+            float facing = saturate( dot( normal, normalize( vViewPosition ) ) );
+            vec3 film = vLook.x > 0.0
+              ? mix( vec3( 0.13, 0.035, 0.12 ), vec3( 0.02, 0.13, 0.07 ), smoothstep( 0.3, 0.8, facing - ( 1.0 - vLook.x ) * 0.9 ) )
+              : mix( vec3( 0.05, 0.05, 0.17 ), vec3( 0.02, 0.15, 0.09 ), smoothstep( 0.25, 0.75, facing ) );
+            float amount = min( 1.0, abs( vLook.x ) * 1.4 ) * ( 1.0 - 0.4 * quill.b );
+            material.specularColor = material.specularColorBlended = mix( material.specularColor, film, amount );
+            material.roughness = mix( material.roughness, 0.42, amount * 0.7 );
+          }`)
+        .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
+          #if NUM_DIR_LIGHTS > 0
+            // Zonlicht dringt een stukje in dons en in een kam door, dus de overgang naar de schaduw is zacht en warm.
+            float sunny = dot( geometryNormal, directionalLights[ 0 ].direction );
+            float sunk = saturate( ( sunny + vLook.y ) / ( 1.0 + vLook.y ) ) - saturate( sunny );
+            reflectedLight.directDiffuse += directLight.color * sunk * RECIPROCAL_PI * diffuseColor.rgb * mix( vec3( 1.0 ), vec3( 1.5, 0.75, 0.6 ), vLook.y );
+          #endif`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+          #if NUM_DIR_LIGHTS > 0
+            // Een uitgeslagen vleugel met de zon erachter licht op.
+            reflectedLight.directDiffuse += outdoors * vLook.z * 0.55 * saturate( - sunny ) * directionalLights[ 0 ].color * RECIPROCAL_PI * diffuseColor.rgb;
+          #endif`);
+    },
+  });
+  material.alphaTest = 0.4;
+  material.alphaToCoverage = true;
+  return material;
+}
+
+/** Verder weg dan dit is een eenvoudige vogel genoeg. Bij een ingezoomde camera telt de afstand minder. */
+const FAR = 5;
+const focus = new THREE.Vector3();
+const eye = new THREE.Vector3();
+
+/**
+ * Eén vogel in beeld: alles in één tekenopdracht. Alle vogels van een soort delen de vorm, en pas vlak voor het tekenen
+ * kiezen we welk deel: alles van dichtbij, een eenvoudige versie van ver, en nog minder voor de schaduw.
+ */
+export function birdMesh({ geometry, box, ranges }: BirdShape, joints: readonly THREE.Object3D[], inverses: THREE.Matrix4[]): THREE.SkinnedMesh {
+  const mesh = new THREE.SkinnedMesh(geometry, plumageMaterial());
+  mesh.bind(new THREE.Skeleton(joints as THREE.Bone[], inverses), new THREE.Matrix4());
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.renderOrder = ABOVE_SHADOW;
+  mesh.boundingBox = box.clone();
+  // Ruim genoeg voor open vleugels en een gebukte kop.
+  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.22, 0), 0.55);
+  const isPlain = quality().tier === 'laag';
+  mesh.onBeforeRender = (_renderer, _scene, camera) => {
+    const zoom = camera.projectionMatrix.elements[5]! / 1.66;
+    const distance = focus.setFromMatrixPosition(mesh.matrixWorld).distanceTo(eye.setFromMatrixPosition(camera.matrixWorld)) / zoom;
+    geometry.setDrawRange(...ranges[isPlain || distance > FAR ? 'far' : 'near']);
+  };
+  mesh.onBeforeShadow = () => geometry.setDrawRange(...ranges.shadow);
+  return mesh;
+}
