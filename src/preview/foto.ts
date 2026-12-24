@@ -17,6 +17,7 @@ import { grainOf, surface } from '../render/surface';
 import { recipes, type SurfaceName } from '../render/surfaces';
 import { ANIMALS, type AnimalKind } from '../sim/animals';
 import { groundHeight } from '../sim/pigeon';
+import { GREEN } from './groen';
 
 type Place = readonly [x: number, y: number, z: number];
 interface Spot { kind: AnimalKind; x: number; z: number; yaw: number; speed?: number }
@@ -194,6 +195,8 @@ for (const name of Object.keys(recipes) as SurfaceName[]) {
   // Zoals een dier het ziet: met de neus erop.
   SHOTS[`dichtbij-${name}`] = { map: garden, from: [0.5, 0.42, 1.25], to: [0.2, 0.06, 0.15], view: 40, animals: [], stage: () => samples(name) };
 }
+
+for (const [name, shot] of Object.entries(GREEN)) SHOTS[name] = { map: garden, animals: [], ...shot };
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const view = new SceneView(canvas, garden);
