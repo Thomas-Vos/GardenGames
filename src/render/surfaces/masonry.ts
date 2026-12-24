@@ -298,6 +298,25 @@ export const masonry = {
         p.rough = mix(0.95, 0.78 + 0.12 * grain + 0.08 * creep, stone);
       }`,
   },
+  /** Gebakken klei zonder voegen, voor wat steen voor steen getekend wordt: een rollaag, losse klinkers, een nokvorst. De tint geeft de kleur. */
+  gebakkenKlei: {
+    metres: [0.8, 0.8],
+    relief: 0.005,
+    glsl: /* glsl */`
+      void paint(vec2 uv, inout Paint p) {
+        float big = cloud(uv, 6.0, 5, 1.0), mid = cloud(uv, 38.0, 4, 2.0), sand = cloud(uv, 620.0, 2, 3.0);
+        float fold = ridged(uv * fit(vec2(24.0, 60.0)) + cloud(uv, 30.0, 2, 60.0) * 1.4, fit(vec2(24.0, 60.0)), 3);
+        float crease = smoothstep(0.66, 0.98, fold), pits = dots(uv, 190.0, 0.3, 4.0) + dots(uv, 85.0, 0.12, 14.0);
+        vec3 c = vec3(0.8, 0.775, 0.75) * (0.74 + 0.22 * big + 0.2 * mid + 0.2 * (sand - 0.5));
+        // Zwart gebakken plekken, kalk, en aanslag van de regen.
+        c = mix(c, c * vec3(0.56, 0.54, 0.56), smoothstep(0.52, 0.8, cloud(uv, 9.0, 4, 7.0)) * 0.6);
+        c = mix(c, vec3(0.86, 0.85, 0.82), smoothstep(0.6, 0.86, cloud(uv, 12.0, 5, 11.0)) * smoothstep(0.3, 0.6, mid) * 0.3);
+        c = mix(c, vec3(0.42, 0.44, 0.28), smoothstep(0.58, 0.84, cloud(uv, 8.0, 5, 16.0)) * 0.35);
+        p.color = mix(c, c * 0.55, clamp(crease * 0.4 + pits * 0.5, 0.0, 1.0));
+        p.height = 0.6 + 0.3 * (big - 0.5) + 0.25 * (mid - 0.5) + 0.1 * (sand - 0.5) - 0.2 * crease - 0.2 * pits;
+        p.rough = 0.86 + 0.1 * (sand - 0.5);
+      }`,
+  },
   /** Het vlak van één betontegel, zonder voegen: elke tegel is een eigen blok. */
   tegel: {
     metres: [1.2, 1.2],

@@ -1,3 +1,5 @@
+import { falcon } from '../maps/falcon';
+import { falconLayout } from '../maps/falconLayout';
 import { hideHouse } from '../maps/hideHouse';
 import { hideHouseThings, ROOM_HEIGHT, rooms, type HouseLook } from '../maps/hideHouseThings';
 import { doorLeaf, house, houseColliders } from '../maps/house';
@@ -92,10 +94,32 @@ function houseSolids(): Solid[] {
   });
 }
 
+/**
+ * De garage en de doorgang van de Valkentuin. Daar is het schemerig, maar je ziet er elk dier nog. Het licht rekent met een
+ * open garagedeur: zolang hij dicht is staat iedereen daar binnen te wachten, en dan moet je elkaar ook kunnen zien.
+ */
+function falconRooms(): Indoors {
+  const { house: { left }, start: { minX, maxX, minZ, maxZ, wall: thick, height, door: gate }, passage } = falconLayout;
+  const through = { axis: 'x', from: passage.minZ, to: passage.maxZ, bottom: 0, top: passage.height, strength: 0.42, shine: 0 } as const;
+  return {
+    rooms: [
+      { min: [minX + thick, 0, minZ + thick], max: [maxX - thick, height, maxZ - thick], wall: thick, walls: '#8a4a38', floor: '#77726a' },
+      { min: [left.minX, 0, passage.minZ], max: [left.maxX, passage.height, passage.maxZ], wall: thick, walls: '#8a4a38', floor: '#6f4034' },
+    ],
+    daylight: [
+      { axis: 'z', at: maxZ - thick, from: gate.x - gate.width / 2, to: gate.x + gate.width / 2, bottom: 0, top: gate.height, strength: 1.4, shine: 0, sunny: thick },
+      { ...through, at: left.minX }, { ...through, at: left.maxX },
+    ],
+    lamps: [],
+    solids: [],
+  };
+}
+
 let small: Indoors | null = null;
 let large: Indoors | null = null;
+let garage: Indoors | null = null;
 
-/** De kamers van deze map: in de lobby alleen de keuken, bij Hide & seek het hele huis en in de schuurtjestuin de lange schuur. Andere tuinen hebben er geen. */
+/** De kamers van deze map: in de lobby alleen de keuken, bij Hide & seek het hele huis, en in een tuin het gebouw waar je begint. */
 export function indoorsOf(map: GameMap): Indoors | null {
   if (map.id === hideHouse.id) {
     return (large ??= {
@@ -109,6 +133,7 @@ export function indoorsOf(map: GameMap): Indoors | null {
     });
   }
   if (map.id === yard.id) return SHED_LIGHT;
+  if (map.id === falcon.id) return (garage ??= falconRooms());
   if (map.id !== 'garden') return null;
   return (small ??= { rooms: [kitchenRoom], daylight: [doorway, windows.keuken], lamps: [lamps.tafel], solids: kitchenSolids().filter(isBig) });
 }

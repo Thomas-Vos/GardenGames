@@ -3,6 +3,7 @@ import { falcon } from '../maps/falcon';
 import { falconLayout } from '../maps/falconLayout';
 import { falconThings, groundPlants, type FalconLook } from '../maps/falconThings';
 import { bakeGarden } from './bake';
+import { buildHouse } from './falconHouse';
 import { WILD_HEDGE, buildHedge } from './hedge';
 import { Lawn } from './lawn';
 import { areaOf, growsAround } from './lawnMap';
@@ -19,10 +20,8 @@ const FENCE_HEIGHT = 1.25;
 /** Hoe ver de garagedeuren opendraaien, en hoeveel seconden dat duurt. */
 const DOOR_ANGLE = 1.9;
 const DOOR_TIME = 0.8;
-const ROOF_THICKNESS = 0.1;
 
 type Rect = { minX: number; maxX: number; minZ: number; maxZ: number };
-type Point = readonly [x: number, y: number, z: number];
 const isIn = (r: Rect, x: number, z: number, margin = 0) => x > r.minX - margin && x < r.maxX + margin && z > r.minZ - margin && z < r.maxZ + margin;
 
 export interface FalconView {
@@ -47,7 +46,7 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
   const { terrain } = falcon;
   const random = seededRandom(613);
   const { start, house, passage, terrace, apron, strip, beds, log } = layout;
-  const { left, back, right, eaves, ridge, overhang } = house;
+  const { left, back, right } = house;
 
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = root) => {
     const mesh = new THREE.Mesh(geometry, material);
@@ -102,9 +101,8 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
     flower: lambert('#d79aa8'),
     lilac: lambert('#a690c4'),
   };
-  const { stone, leaf, metal } = looks;
+  const { leaf, metal } = looks;
   const trim = lambert('#cfcabd', grain);
-  const pane = lambert('#ffffff', tex.windowPane());
   const place = new THREE.Object3D();
   const tone = new THREE.Color();
 
@@ -124,8 +122,7 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
   buildLog();
   buildGround();
   buildPlants();
-  buildHouse();
-  const hinges = buildGarage();
+  const hinges = buildHouse(root);
   buildBorders();
   buildForest();
 
@@ -334,156 +331,6 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
         ball.rotation.y = x + dx;
       }
     }
-  }
-
-  /** Het huis: één dak in U-vorm, met kilgoten waar de vleugels aan het achterhuis vastzitten. */
-  function buildHouse(): void {
-    const brick = lambert('#ffffff', tex.bricks('red'));
-    const scale = [1.65, 1.65] as const;
-    const cladding = lambert('#cbb7a4', boards);
-    const middles = { left: (left.minX + left.maxX) / 2, right: (right.minX + right.maxX) / 2, back: (back.minZ + back.maxZ) / 2 };
-    /** Hoe hoog een muur komt voordat hij het dak raakt. */
-    const under = (half: number) => eaves + (overhang * (ridge - eaves)) / (half + overhang) - 0.06;
-    const topLeft = under((left.maxX - left.minX) / 2);
-    const topRight = under((right.maxX - right.minX) / 2);
-    const topBack = under((back.maxZ - back.minZ) / 2);
-
-    wall(brick, left.minX, left.maxX, 0, topLeft, back.maxZ, passage.minZ, scale);
-    wall(brick, left.minX, left.maxX, 0, topLeft, passage.maxZ, left.maxZ, scale);
-    wall(brick, left.minX, left.maxX, passage.height, topLeft, passage.minZ, passage.maxZ, scale);
-    wall(brick, left.minX, right.maxX, 0, topBack, back.minZ, back.maxZ, scale);
-    wall(brick, right.minX, right.maxX, 0, topRight, back.maxZ, start.minZ, scale);
-    // Een houten balk om elke kant van de doorgang.
-    for (const [x0, x1] of [[left.minX - 0.05, left.minX + 0.07], [left.maxX - 0.07, left.maxX + 0.05]] as const) {
-      wall(looks.darkWood, x0, x1, passage.height - 0.02, passage.height + 0.18, passage.minZ - 0.16, passage.maxZ + 0.16, [0.72, 1.8]);
-      for (const z of [passage.minZ, passage.maxZ]) wall(looks.darkWood, x0, x1, 0, passage.height, z - 0.05, z + 0.05, [0.72, 1.8]);
-    }
-
-    // Houten puntgevels.
-    const gable = (r: { minX: number; maxX: number; maxZ: number }, top: number) => {
-      const half = (r.maxX - r.minX) / 2;
-      const shape = new THREE.Shape([new THREE.Vector2(-half, 0), new THREE.Vector2(half, 0), new THREE.Vector2(0, ridge - top - 0.1)]);
-      add(new THREE.ExtrudeGeometry(shape, { depth: 0.2, bevelEnabled: false }), cladding, (r.minX + r.maxX) / 2, top, r.maxZ - 0.2);
-    };
-    gable(left, topLeft);
-    gable(right, topRight);
-
-    // Het dak, vlak voor vlak. Eerst de goot, dan de nok erboven.
-    const pans = new THREE.MeshStandardMaterial({ color: '#8fb4bd', map: tex.roofTiles(), flatShading: true });
-    const cap = lambert('#4a4644');
-    const slope = (gutter: readonly [Point, Point], top: readonly [Point, Point]) => {
-      const [a, b, c, d] = [gutter[0], gutter[1], top[1], top[0]].map((p) => new THREE.Vector3(...p)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
-      const along = b.clone().sub(a).normalize();
-      const normal = along.clone().cross(d.clone().sub(a)).normalize();
-      if (normal.y < 0) normal.negate();
-      const up = normal.clone().cross(along);
-      if (up.y < 0) up.negate();
-      const sheet = (drop: number, material: THREE.Material, facing: number) => {
-        const corners = [a, b, c, a, c, d].map((p) => p.clone().addScaledVector(normal, -drop));
-        const face = corners[1]!.clone().sub(corners[0]!).cross(corners[2]!.clone().sub(corners[0]!));
-        if (face.dot(normal) * facing < 0) for (const i of [0, 3]) [corners[i + 1], corners[i + 2]] = [corners[i + 2]!, corners[i + 1]!];
-        const shape = new THREE.BufferGeometry().setFromPoints(corners);
-        shape.setAttribute('uv', new THREE.Float32BufferAttribute(corners.flatMap((p) => [p.clone().sub(a).dot(along) / 1.6, p.clone().sub(a).dot(up) / 1.6]), 2));
-        shape.computeVertexNormals();
-        add(shape, material, 0, 0, 0);
-      };
-      sheet(0, pans, 1);
-      sheet(ROOF_THICKNESS, trim, -1);
-      beam(gutter[0], gutter[1], 0.11, metal, -0.05);
-    };
-    const [x0, x1, x2, x3] = [left.minX - overhang, left.maxX + overhang, right.minX - overhang, right.maxX + overhang];
-    const [z0, z1] = [back.minZ - overhang, back.maxZ + overhang];
-    const [endLeft, endRight] = [left.maxZ + overhang, right.maxZ + overhang];
-    const low = (x: number, z: number): Point => [x, eaves, z];
-    const high = (x: number, z: number): Point => [x, ridge, z];
-    const [cornerLeft, cornerRight] = [high(middles.left, middles.back), high(middles.right, middles.back)];
-    const [tipLeft, tipRight] = [high(middles.left, endLeft), high(middles.right, endRight)];
-    slope([low(x0, z0), low(x0, endLeft)], [cornerLeft, tipLeft]);
-    slope([low(x1, z1), low(x1, endLeft)], [cornerLeft, tipLeft]);
-    slope([low(x0, z0), low(x3, z0)], [cornerLeft, cornerRight]);
-    slope([low(x1, z1), low(x2, z1)], [cornerLeft, cornerRight]);
-    slope([low(x2, z1), low(x2, endRight)], [cornerRight, tipRight]);
-    slope([low(x3, z0), low(x3, endRight)], [cornerRight, tipRight]);
-    for (const [from, to] of [[cornerLeft, tipLeft], [cornerLeft, cornerRight], [cornerRight, tipRight], [low(x0, z0), cornerLeft], [low(x3, z0), cornerRight]] as const) beam(from, to, 0.2, cap, 0.02);
-    // Kilgoten, en witte windveren langs de puntgevels.
-    for (const [from, to] of [[low(x1, z1), cornerLeft], [low(x2, z1), cornerRight]] as const) beam(from, to, 0.16, metal, -0.045);
-    for (const [from, to] of [[low(x0, endLeft), tipLeft], [low(x1, endLeft), tipLeft], [low(x2, endRight), tipRight], [low(x3, endRight), tipRight]] as const) beam(from, to, 0.17, trim, -0.06);
-
-    wall(brick, 2.3, 3, ridge - 0.6, ridge + 0.75, middles.back - 0.35, middles.back + 0.35, scale);
-    wall(cap, 2.22, 3.08, ridge + 0.75, ridge + 0.84, middles.back - 0.43, middles.back + 0.43);
-
-    // Ramen en deuren. `turn` wijst naar buiten.
-    const opening = (x: number, z: number, turn: number, w: number, bottom: number, top: number, panes: number) => {
-      const frame = new THREE.Group();
-      frame.position.set(x, 0, z);
-      frame.rotation.y = turn;
-      root.add(frame);
-      add(box(w, top - bottom, 0.05), trim, 0, (bottom + top) / 2, 0.02, frame);
-      const each = (w - 0.08) / panes;
-      for (let i = 0; i < panes; i++) add(new THREE.PlaneGeometry(each - 0.09, top - bottom - 0.18), pane, -w / 2 + 0.04 + (i + 0.5) * each, (bottom + top) / 2, 0.05, frame);
-      if (bottom > 0.5) add(box(w + 0.12, 0.05, 0.09), stone, 0, bottom - 0.02, 0.045, frame);
-    };
-    const quarter = Math.PI / 2;
-    opening(house.doors.x, back.maxZ, 0, house.doors.width, 0.14, 2.2, 3);
-    opening(2.95, back.maxZ, 0, 1.2, 0.95, 2.1, 2);
-    opening(left.maxX, 1, quarter, 1.3, 0.95, 2.1, 2);
-    opening(right.minX, -2.1, -quarter, 1.1, 0.95, 2.1, 2);
-    opening(left.minX, 1.3, -quarter, 1.2, 1, 2.1, 2);
-    opening(left.minX, -1.3, -quarter, 1.2, 1, 2.1, 2);
-    opening(middles.left, left.maxZ, 0, 1.6, 0.95, 2.15, 2);
-    opening(middles.left, left.maxZ, 0, 0.7, 3.05, 3.7, 1);
-    opening(middles.right, right.maxZ, 0, 1, 2.95, 3.7, 2);
-    // Een plint, en regenpijpen op de hoeken.
-    for (const [x, z] of [[left.minX - 0.04, left.maxZ - 0.12], [left.maxX + 0.04, left.maxZ - 0.12], [right.minX - 0.04, right.maxZ - 0.12]] as const) {
-      add(new THREE.CylinderGeometry(0.035, 0.035, eaves, 6), looks.zinc, x, eaves / 2, z);
-    }
-    for (const [a, b, c, d] of [
-      [left.minX - 0.025, left.minX, passage.maxZ + 0.06, left.maxZ], [left.minX - 0.025, left.minX, minZ, passage.minZ - 0.06],
-      [left.maxX, left.maxX + 0.025, passage.maxZ + 0.06, left.maxZ], [right.minX - 0.025, right.minX, back.maxZ, right.maxZ],
-      [left.minX, left.maxX, left.maxZ, left.maxZ + 0.025], [left.maxX, right.minX, back.maxZ, back.maxZ + 0.025],
-    ] as const) wall(stone, a, b, 0, 0.2, c, d);
-  }
-
-  /** Een balk van het ene punt naar het andere. */
-  function beam(from: Point, to: Point, thick: number, material: THREE.Material, lift: number): void {
-    const [a, b] = [new THREE.Vector3(...from), new THREE.Vector3(...to)];
-    const mesh = add(box(thick, thick * 0.8, a.distanceTo(b)), material, (a.x + b.x) / 2, (a.y + b.y) / 2 + lift, (a.z + b.z) / 2);
-    mesh.lookAt(b.x, b.y + lift, b.z);
-  }
-
-  /** De garage in de rechtervleugel, waar elke ronde begint. */
-  function buildGarage() {
-    const brick = lambert('#ffffff', tex.bricks('red'));
-    const { door } = start;
-    const [doorLeft, doorRight] = [door.x - door.width / 2, door.x + door.width / 2];
-    const inside = start.maxZ - start.wall;
-    const top = eaves + 0.14;
-    const bricks = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => wall(brick, x0, x1, y0, y1, z0, z1, [1.65, 1.65]);
-    bricks(start.minX, start.minX + start.wall, 0, top, start.minZ, start.maxZ);
-    bricks(start.maxX - start.wall, right.maxX, 0, top, start.minZ, start.maxZ);
-    bricks(start.minX + start.wall, doorLeft, 0, top, inside, start.maxZ);
-    bricks(doorRight, start.maxX - start.wall + 0.05, 0, top, inside, start.maxZ);
-    bricks(doorLeft, doorRight, door.height, top, inside, start.maxZ);
-    // Planken binnen: achterwand, vloer en zolder.
-    const lining = lambert('#fff4e4', boards);
-    wall(lining, start.minX + start.wall, start.maxX - start.wall, 0, start.height, start.minZ, start.minZ + start.wall, [1.1, 2.3]);
-    flat(wall(lining, start.minX, start.maxX, -0.002, 0.018, start.minZ, start.maxZ, [1.1, 4.2]));
-    wall(lining, start.minX + start.wall, start.maxX - start.wall, start.height, start.height + 0.1, start.minZ, inside, [1.1, 2.3]);
-
-    for (const x of [doorLeft - 0.05, doorRight + 0.05]) wall(trim, x - 0.05, x + 0.05, 0, door.height + 0.1, start.maxZ, start.maxZ + 0.04);
-    wall(trim, doorLeft - 0.1, doorRight + 0.1, door.height, door.height + 0.1, start.maxZ, start.maxZ + 0.04);
-    // Twee deuren die naar buiten openslaan.
-    const doorBoards = lambert('#9db3a4', boards);
-    return [-1, 1].map((side) => {
-      const hinge = new THREE.Group();
-      hinge.position.set(side < 0 ? doorLeft : doorRight, 0, start.maxZ - 0.04);
-      root.add(hinge);
-      const w = door.width / 2 - 0.01;
-      add(box(w, door.height - 0.03, 0.06), doorBoards, (-side * w) / 2, door.height / 2, 0, hinge);
-      for (const y of [0.25, door.height - 0.25]) add(box(w - 0.04, 0.09, 0.03), trim, (-side * w) / 2, y, 0.045, hinge);
-      add(box(0.03, 0.18, 0.04), metal, -side * (w - 0.07), 0.95, 0.07, hinge);
-      return { hinge, side };
-    });
   }
 
   /** De rand van de tuin: een dichte bosheg aan de voorkant, en verder een houten hek met struikgewas erachter. */
