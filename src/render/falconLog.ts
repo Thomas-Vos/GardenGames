@@ -51,8 +51,8 @@ const point = (angle: number, r: number, x: number, buried = false) => new THREE
 /** Een omgevallen eik die van binnen is uitgerot. Je kunt eroverheen en erdoorheen; de wand volgt de botsvorm uit de map. */
 export function hollowLog({ add, between }: Craft): void {
   const fine = quality().tier !== 'laag';
-  const around = fine ? 96 : 36;
-  const along = fine ? 72 : 24;
+  const around = fine ? 72 : 30;
+  const along = fine ? 48 : 20;
   const x = (angle: number, t: number, deep: number) => lerp(-broken(angle, -1, deep), broken(angle, 1, deep), t);
 
   const bark = sheet(along, around, (t, s) => {
@@ -79,7 +79,7 @@ export function hollowLog({ add, between }: Craft): void {
 
   // De twee breukvlakken: splinters van licht hout, met een grijze rand.
   for (const end of [-1, 1]) {
-    const rim = sheet(fine ? 5 : 2, around * 2, (deep, s) => {
+    const rim = sheet(fine ? 4 : 2, Math.round(around * 1.6), (deep, s) => {
       const angle = spread(end > 0 ? 1 - s : s);
       const at = broken(angle, end, deep);
       return point(angle, lerp(outside(angle, end * at), inside(angle, end * at), deep), end * at, isBuried(s));

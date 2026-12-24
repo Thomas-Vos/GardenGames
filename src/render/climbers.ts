@@ -16,19 +16,22 @@ export interface IvyOptions {
   coverage?: number;
   /** Hangt de klimop van boven naar beneden, zoals over een muurtje of dakrand? */
   hanging?: boolean;
+  /** Eenvoudig blad, voor een muur waar je nooit met je neus tegenaan staat. Scheelt de helft van de driehoeken. */
+  simple?: boolean;
 }
 
 /** Eén klimopblad van een meter groot, dat naar +y groeit en met zijn bovenkant naar +z kijkt. */
-const ivyLeaf = () => once('klimopblad', () => new Weave().leaf('klimop', {
-  at: new THREE.Vector3(), along: UP, up: new THREE.Vector3(0, 0, 1), length: 1, width: 1.02, heel: 0.22, rows: quality().detail > 0.5 ? 2 : 1, fold: 0.16, droop: 0.45,
-  outward: new THREE.Vector3(0, 0, 0.12), loose: 0.05,
+const ivyLeaf = (simple: boolean) => once(`klimopblad ${simple}`, () => new Weave().leaf('klimop', {
+  at: new THREE.Vector3(), along: UP, up: new THREE.Vector3(0, 0, 1), length: 1, width: 1.02, heel: 0.22, rows: quality().detail > 0.5 && !simple ? 2 : 1, fold: 0.16, droop: 0.45,
+  // Dit is in echte meters, hoe klein het blad ook wordt: een blad van zes centimeter wiebelt maar een paar millimeter.
+  outward: new THREE.Vector3(0, 0, 0.12), loose: 0.005,
 }).build());
 
 /**
  * Klimop tegen een muur. De muur is het vlak z = 0 en de klimop groeit naar +z, hooguit een paar centimeter dik. Het
  * midden van de onderrand zit op nul. Alles is los blad.
  */
-export function ivy({ width, height, seed = 1, coverage = 0.75, hanging = false }: IvyOptions): THREE.Group {
+export function ivy({ width, height, seed = 1, coverage = 0.75, hanging = false, simple = false }: IvyOptions): THREE.Group {
   const root = new THREE.Group();
   root.name = 'klimop';
   const random = seededRandom(seed * 379 + 11);
@@ -80,7 +83,7 @@ export function ivy({ width, height, seed = 1, coverage = 0.75, hanging = false 
       tint: new THREE.Color(light * (1 + warm), light, light * (0.95 - warm)),
     });
   }
-  const leaves = scatter(ivyLeaf(), leafMaterial(), spots);
+  const leaves = scatter(ivyLeaf(simple), leafMaterial(), spots);
   if (hanging) {
     // Ondersteboven groeien de ranken omlaag, maar het blad blijft gewoon hangen.
     const [matrix, turn, size, at] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3()];

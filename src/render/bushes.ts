@@ -37,19 +37,21 @@ export interface ShrubOptions {
   /** Kleur van de bloemen. Zonder kleur bloeit de struik niet. */
   bloom?: THREE.ColorRepresentation;
   seed?: number;
+  /** Deel van het blad dat er staat, van 0 tot 1. Minder twijgjes zijn groter, dus de struik blijft dicht. Voor struiken in een volle tuin. */
+  fullness?: number;
 }
 
 /**
  * Blad en bloemen rond een bol met het midden op nul. Alles is los blad; de kern (`core`) is wat je tegenhoudt en
  * blijft binnen de straal.
  */
-export function ballOfLeaves({ kind, radius, height = radius * 2, bloom, seed = 1 }: ShrubOptions): { core: THREE.Mesh; leaves: THREE.InstancedMesh[] } {
+export function ballOfLeaves({ kind, radius, height = radius * 2, bloom, seed = 1, fullness = 1 }: ShrubOptions): { core: THREE.Mesh; leaves: THREE.InstancedMesh[] } {
   const { sprig: shape, every, wild, bloom: flower, blooms = 0 } = SHRUBS[kind];
   const random = seededRandom(Math.round(seed * 137 + radius * 1000));
   const between = (from: number, to: number) => THREE.MathUtils.lerp(from, to, random());
   const tall = height / 2;
   const area = 4 * Math.PI * ((2 * (radius * tall) ** 1.6 + radius ** 3.2) / 3) ** (1 / 1.6);
-  const spread = quality().detail ** -0.5;
+  const spread = (quality().detail * fullness) ** -0.5;
   // Een kleine struik heeft ook kleinere blaadjes, anders zie je alleen losse bladeren.
   const small = Math.min(1, (radius / 0.24) ** 0.5);
   const count = Math.max(24, Math.round((area * 1.25) / (every * small * spread) ** 2));
@@ -92,11 +94,11 @@ export function ballOfLeaves({ kind, radius, height = radius * 2, bloom, seed = 
 
   if (bloom !== undefined && flower) {
     const { shape: head, radius: wide } = BLOOMS[flower];
-    const amount = Math.max(5, Math.round(area * blooms));
+    const amount = Math.max(5, Math.round(area * blooms * fullness ** 0.8));
     const heads = Array.from({ length: amount }, (_, i): Spot => {
       const [heading, lean] = onBall(i, amount, 0.68);
       const { out, at } = surface(heading + between(-0.3, 0.3), lean + between(-0.15, 0.15), 1);
-      return { at: at.addScaledVector(out, wide * between(-0.5, 0.1)), grow: out.addScaledVector(new THREE.Vector3(between(-0.4, 0.4), between(0, 0.6), between(-0.4, 0.4)), 1).normalize(), spin: random() * 6.28, size: between(0.78, 1.15) * Math.max(0.55, small), tint: vary(bloom, 0.14, random) };
+      return { at: at.addScaledVector(out, wide * between(-0.5, 0.1)), grow: out.addScaledVector(new THREE.Vector3(between(-0.4, 0.4), between(0, 0.6), between(-0.4, 0.4)), 1).normalize(), spin: random() * 6.28, size: between(0.78, 1.15) * Math.max(0.55, small) * fullness ** -0.15, tint: vary(bloom, 0.14, random) };
     });
     leaves.push(scatter(head(0), leafMaterial(), heads.filter((_, i) => i % 2 === 0)), scatter(head(1), leafMaterial(), heads.filter((_, i) => i % 2)));
   }

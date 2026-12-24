@@ -94,13 +94,14 @@ function falcon(side: number, y: number, z: number): number {
  * De huid, met bij elk punt waar het in rust zat (`rest`), waar het op de vleugel ligt (`plume`) en wat het is (`zone`:
  * vleugel, staart, kop, kaal). Daarmee snijdt de shader de veren, die zo met de vorm meedraaien.
  */
-let atRest: THREE.BufferGeometry | null = null;
-function restingFalcon(): THREE.BufferGeometry {
-  if (atRest) return atRest;
-  const [coarse, fine] = quality().tier === 'laag' ? [0.016, 0.012] : [0.0105, 0.0064];
+const atRest = new Map<boolean, THREE.BufferGeometry>();
+function restingFalcon(rough: boolean): THREE.BufferGeometry {
+  const known = atRest.get(rough);
+  if (known) return known;
+  const [coarse, fine, feet] = rough ? [0.03, 0.018, 0.014] : [0.017, 0.0096, 0.0074];
   const wide = (cell: number) => cell / 2 - Math.ceil(0.23 / cell) * cell;
   const geometry = skinOf(falcon, [
-    { min: [wide(fine), -0.012, -0.05], max: [0.2, 0.115, 0.24], cell: fine },
+    { min: [wide(feet), -0.012, -0.05], max: [0.2, 0.115, 0.24], cell: feet },
     { min: [wide(coarse), -0.045, -0.3], max: [0.24, 0.115 + coarse, -0.05 + coarse], cell: coarse },
     { min: [wide(coarse), 0.115 - coarse, -0.27], max: [0.24, 0.76 + coarse, 0.22], cell: coarse },
     { min: [wide(fine), 0.76 - fine, -0.15], max: [0.16, 1.02, 0.24], cell: fine },
@@ -119,12 +120,13 @@ function restingFalcon(): THREE.BufferGeometry {
   geometry.setAttribute('rest', position!.clone());
   geometry.setAttribute('plume', new THREE.Float32BufferAttribute(plume, 2));
   geometry.setAttribute('zone', new THREE.Float32BufferAttribute(zone, 4));
-  return (atRest = geometry);
+  atRest.set(rough, geometry);
+  return geometry;
 }
 
-/** Draait de kop opzij en laat het lijf voorover hellen. De klauwen blijven staan. */
-export function falconStatue({ head: turn, lean }: FalconPose): THREE.BufferGeometry {
-  const statue = restingFalcon().clone();
+/** Draait de kop opzij en laat het lijf voorover hellen. De klauwen blijven staan. `rough` is een grove versie, voor de schaduw. */
+export function falconStatue({ head: turn, lean }: FalconPose, rough = quality().tier === 'laag'): THREE.BufferGeometry {
+  const statue = restingFalcon(rough).clone();
   const { position, normal } = statue.attributes;
   const [p, n, t, b, here, right, up] = Array.from({ length: 7 }, () => new THREE.Vector3()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
   const pose = (from: THREE.Vector3, to: THREE.Vector3) => {

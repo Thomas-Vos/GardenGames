@@ -7,6 +7,7 @@ import { Lawn } from './lawn';
 import { areaOf, awayFrom, growsAround, type Area, type Rect } from './lawnMap';
 import { clay, firedTone, flagstone, toned, wornRect } from './masonry';
 import { inMetres } from './metric';
+import { patchwork } from './patchwork';
 import { plants } from './plants';
 import { quality } from './quality';
 import { softGround } from './softGround';
@@ -65,7 +66,7 @@ export function buildGround(root: THREE.Object3D): void {
     const tone = new THREE.Color();
     const rut = (x: number, z: number) => Math.exp(-(((Math.abs(x - rutAt(z)) - RUT.apart) / RUT.wide) ** 2) * 2.2) * smoothstep(z, -4.6, -3.2);
     soil.add(softGround('roodzand', {
-      ...strip, maxZ: strip.maxZ + 0.6, step: fine ? 0.065 : 0.2, terrain, inward: inStrip,
+      ...strip, maxZ: strip.maxZ + 0.6, step: fine ? 0.08 : 0.2, terrain, inward: inStrip,
       lift: (x, z) => 0.014 + 0.007 * bumps(x, z) - 0.013 * rut(x, z) + 0.006 * Math.exp(-(((Math.abs(x - rutAt(z)) - RUT.apart - 0.17) / 0.07) ** 2)),
       tone: (x, z) => {
         // Langs de muur en het hek, waar niemand loopt, wordt het groen.
@@ -193,27 +194,29 @@ export function buildGround(root: THREE.Object3D): void {
     // Sprieten en mos in de voegen en langs de randen.
     const tufts: Spot[] = [];
     const sprout = (x: number, z: number, size: number) => tufts.push({ at: new THREE.Vector3(x, terrain(x, z) + 0.004, z), size: size * between(0.7, 1.2) });
-    for (let i = 0; i < 26 * detail; i++) sprout(terrace.minX + Math.round(between(0, columns)) * w, between(terrace.minZ + 0.4, terrace.maxZ), 0.28);
-    for (let i = 0; i < 22 * detail; i++) sprout(between(terrace.minX, terrace.maxX), terrace.maxZ + between(-0.03, 0.06), 0.42);
-    for (let i = 0; i < 20 * detail; i++) sprout(between(apron.minX - 0.05, apron.maxX + 0.05), apron.maxZ + between(-0.06, 0.05), 0.4);
-    for (let i = 0; i < 16 * detail; i++) sprout(random() < 0.5 ? between(lane.minX - 0.1, lane.minX + 0.25) : between(left.maxX + 0.05, lane.maxX), random() < 0.5 ? lane.minZ - 0.02 : lane.maxZ + 0.02, 0.4);
+    for (let i = 0; i < 12 * detail; i++) sprout(terrace.minX + Math.round(between(0, columns)) * w, between(terrace.minZ + 0.4, terrace.maxZ), 0.28);
+    for (let i = 0; i < 14 * detail; i++) sprout(between(terrace.minX, terrace.maxX), terrace.maxZ + between(-0.03, 0.06), 0.42);
+    for (let i = 0; i < 12 * detail; i++) sprout(between(apron.minX - 0.05, apron.maxX + 0.05), apron.maxZ + between(-0.06, 0.05), 0.4);
+    for (let i = 0; i < 10 * detail; i++) sprout(random() < 0.5 ? between(lane.minX - 0.1, lane.minX + 0.25) : between(left.maxX + 0.05, lane.maxX), random() < 0.5 ? lane.minZ - 0.02 : lane.maxZ + 0.02, 0.4);
     // Onkruid aan de voet van de muren.
-    for (let i = 0; i < 26 * detail; i++) sprout(between(left.minX + 0.1, left.maxX - 0.1), left.maxZ + between(0.05, 0.14), 0.6);
-    for (let i = 0; i < 20 * detail; i++) sprout(between(right.minX + 0.1, apron.minX - 0.2), right.maxZ + between(0.05, 0.14), 0.6);
-    for (let i = 0; i < 14 * detail; i++) sprout(between(apron.maxX + 0.2, bounds.maxX - 0.1), right.maxZ + between(0.05, 0.14), 0.6);
-    for (let i = 0; i < 28 * detail; i++) sprout(left.minX - between(0.05, 0.2), random() < 0.25 ? between(-7.2, -4.1) : between(-2.5, 2.7), 0.62);
-    for (let i = 0; i < 36 * detail; i++) sprout(bounds.minX + between(0.06, 0.22), between(bounds.minZ + 0.2, bounds.maxZ - 0.2), 0.75);
-    for (let i = 0; i < 26 * detail; i++) sprout(between(bounds.minX + 0.2, left.minX - 0.2), bounds.minZ + between(0.06, 0.2), 0.75);
+    for (let i = 0; i < 10 * detail; i++) sprout(between(left.minX + 0.1, left.maxX - 0.1), left.maxZ + between(0.05, 0.14), 0.6);
+    for (let i = 0; i < 12 * detail; i++) sprout(between(right.minX + 0.1, apron.minX - 0.2), right.maxZ + between(0.05, 0.14), 0.6);
+    for (let i = 0; i < 9 * detail; i++) sprout(between(apron.maxX + 0.2, bounds.maxX - 0.1), right.maxZ + between(0.05, 0.14), 0.6);
+    for (let i = 0; i < 12 * detail; i++) sprout(left.minX - between(0.05, 0.2), random() < 0.25 ? between(-7.2, -4.1) : between(-2.5, 2.7), 0.62);
+    for (let i = 0; i < 13 * detail; i++) sprout(bounds.minX + between(0.06, 0.22), between(bounds.minZ + 0.2, bounds.maxZ - 0.2), 0.75);
+    for (let i = 0; i < 10 * detail; i++) sprout(between(bounds.minX + 0.2, left.minX - 0.2), bounds.minZ + between(0.06, 0.2), 0.75);
     const weeds = plants('grasrand', tufts);
     // Zo laag bij de grond zie je hun schaduw niet.
     weeds.traverse((part) => { part.castShadow = false; });
+    weeds.name = 'onkruid';
+    patchwork(weeds, (x, z) => (x < left.minX ? 'strook' : z < right.maxZ - 0.1 && x > left.maxX ? 'patio' : 'gras'));
     root.add(weeds);
   }
 
   /** Steentjes, wortels en gevallen takken. Alles is zo plat dat je eroverheen loopt. */
   function buildLitter(): void {
-    const pebble = inMetres(new THREE.IcosahedronGeometry(0.02, fine ? 2 : 1).scale(1.1, 0.7, 0.85));
-    const pebbles: Spot[] = Array.from({ length: Math.round(150 * detail) }, (_, i): Spot => {
+    const pebble = inMetres(new THREE.IcosahedronGeometry(0.02, 1).scale(1.1, 0.7, 0.85));
+    const pebbles: Spot[] = Array.from({ length: Math.round(95 * detail) }, (_, i): Spot => {
       const [x, z] = i % 5 ? [between(strip.minX + 0.3, strip.maxX - 0.2), between(strip.minZ + 0.3, strip.maxZ - 0.6)] : [between(-0.5, 3.4), between(-0.9, 1.7)];
       const size = 0.35 + 1.1 * random() ** 2.5;
       return { at: new THREE.Vector3(x, terrain(x, z) + 0.012 - 0.006 * size, z), spin: random() * 6.28, size, tint: new THREE.Color().setScalar(between(0.75, 1.15)) };
@@ -223,7 +226,7 @@ export function buildGround(root: THREE.Object3D): void {
     const bark = surface('schors', { tint: '#cbbfae' });
     const stick = (path: readonly THREE.Vector3[], thick: number, thin: number, sides: number) => {
       const mesh = new THREE.Mesh(limb(path, (i) => THREE.MathUtils.lerp(thick, thin, i / (path.length - 1)), sides, bark), bark);
-      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.receiveShadow = true;
       root.add(mesh);
     };
     // Wortels die van elke boom weglopen en in de grond verdwijnen.

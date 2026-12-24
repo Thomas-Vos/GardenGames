@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { inMetres } from './metric';
+import { quality } from './quality';
 import { surface } from './surface';
 
 /** Gereedschap om steen voor steen te bouwen: losse stenen en tegels met ronde randen, elk met een eigen kleur. */
@@ -41,7 +42,8 @@ export function flagstone(outline: Outline, deep: number, bevel: number, closed 
   const count = outline.length;
   for (let i = 0; i < count; i++) {
     const [a, b] = [i * 3, ((i + 1) % count) * 3];
-    for (const row of [0, 1]) index.push(a + row, a + row + 1, b + row, b + row, a + row + 1, b + row + 1);
+    // De zijkant van een steen in de grond zie je alleen van heel dichtbij.
+    for (const row of closed || quality().tier !== 'laag' ? [0, 1] : [0]) index.push(a + row, a + row + 1, b + row, b + row, a + row + 1, b + row + 1);
     if (i > 0 && i < count - 1) index.push(0, a, b);
   }
   if (closed) {

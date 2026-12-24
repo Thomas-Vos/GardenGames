@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { inMetres } from './metric';
+import { quality } from './quality';
 
 /** Vormen die niet uit een machine komen: brokken steen, stronken, een holle stam. */
 
@@ -31,7 +32,8 @@ export function smoothed(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
 
 /** Een brok natuursteen van ongeveer deze maat, met afgesleten hoeken en een hobbelig vlak. Het midden ligt op nul. */
 export function rubble(w: number, h: number, d: number, random: () => number, rough = 0.007): THREE.BufferGeometry {
-  const block = smoothed(new THREE.BoxGeometry(2, 2, 2, 5, 3, 4));
+  const fine = quality().tier !== 'laag';
+  const block = smoothed(fine ? new THREE.BoxGeometry(2, 2, 2, 4, 2, 2) : new THREE.BoxGeometry(2, 2, 2, 2, 1, 1));
   const { position } = block.attributes;
   const at = random() * 90;
   for (let i = 0; i < position!.count; i++) {
@@ -56,8 +58,8 @@ export interface StumpShape {
  * Een stronk met zijn voet op nul: `bark` is de schors met groeven en een uitlopende voet, `cut` het zaagvlak met de
  * ringen in het midden en een paar droogscheuren.
  */
-export function stump({ top, bottom, height, seed, sides = 56 }: StumpShape): { bark: THREE.BufferGeometry; cut: THREE.BufferGeometry } {
-  const rows = 14;
+export function stump({ top, bottom, height, seed, sides: most = 56 }: StumpShape): { bark: THREE.BufferGeometry; cut: THREE.BufferGeometry } {
+  const [rows, sides] = quality().tier === 'laag' ? [6, Math.round(most / 2)] : [14, most];
   const radius = (angle: number, t: number) => {
     const [x, z] = [Math.sin(angle), Math.cos(angle)];
     const foot = 0.035 * (1 - t) ** 3 * (1 + Math.sin(angle * 5 + seed));

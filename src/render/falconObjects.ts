@@ -10,7 +10,7 @@ import { mossy } from './moss';
 import { quality } from './quality';
 import { noise, rubble, stump } from './roughen';
 import { plain, surface } from './surface';
-import { seededRandom } from './textures';
+import { contactShadow, seededRandom } from './textures';
 import { birdWater, boulder } from './water';
 
 type FalconThing = (typeof falconThings)[number];
@@ -47,9 +47,12 @@ const looks = () => ({
 });
 type Look = ReturnType<typeof looks>;
 
+/** Zoveel kanten krijgt iets ronds. Op een langzaam apparaat de helft. */
+const rounded = (sides: number) => (quality().tier === 'laag' ? Math.ceil(sides / 2) : sides);
+
 /** Draait een profiel rond, met een uv in meters. */
 export function turned(profile: readonly (readonly [r: number, y: number])[], sides = 40): THREE.BufferGeometry {
-  const geometry = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), sides);
+  const geometry = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), rounded(sides));
   const { uv } = geometry.attributes;
   const widest = Math.max(...profile.map(([r]) => r));
   let far = 0;
@@ -61,7 +64,7 @@ export function turned(profile: readonly (readonly [r: number, y: number])[], si
 /** Een buis langs punten, met een uv in meters. */
 export function pipe(points: readonly (readonly [number, number, number])[], r: number, steps = 16, sides = 8): THREE.BufferGeometry {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
-  const geometry = new THREE.TubeGeometry(curve, steps, r, sides);
+  const geometry = new THREE.TubeGeometry(curve, rounded(steps), r, rounded(sides));
   const { uv } = geometry.attributes;
   const length = curve.getLength();
   for (let i = 0; i < uv!.count; i++) uv!.setXY(i, uv!.getX(i) * length, uv!.getY(i) * Math.PI * 2 * r);
@@ -74,6 +77,8 @@ function beam(geometry: THREE.BufferGeometry, from: THREE.Vector3, to: THREE.Vec
   return geometry.applyQuaternion(turn).translate(...from.clone().lerp(to, 0.5).toArray());
 }
 
+const TALL: readonly string[] = ['tafel met parasol', 'regenton', 'holle boomstam', 'houtstapel', 'stenen valk', 'houten valk'];
+
 /** Alles wat los in de tuin staat, behalve de planten. De plekken en maten komen uit de map; elke vorm blijft binnen zijn botsvorm. */
 export function buildObjects(root: THREE.Object3D): void {
   const look = looks();
@@ -83,7 +88,15 @@ export function buildObjects(root: THREE.Object3D): void {
     compostbak: compostBin, 'stapel dakpannen': spareTiles, regenton: rainBarrel, vogelbad: birdBath, gieter: wateringCan, kei: rock,
     'stenen valk': pedestal, 'houten valk': falconStump, 'holle boomstam': hollowLog,
   };
+  // Zonder omgevingsschaduw lijkt alles te zweven. Dan ligt er een zachte donkere vlek onder.
+  const blot = quality().post ? null : new THREE.MeshBasicMaterial({ map: contactShadow(), transparent: true, opacity: 0.32, depthWrite: false });
   falconThings.forEach((thing, index) => {
+    if (blot && thing.shadow) {
+      const spot = new THREE.Mesh(new THREE.PlaneGeometry(...thing.shadow).rotateX(-QUARTER), blot);
+      spot.position.set(thing.x, terrain(thing.x, thing.z) + 0.026, thing.z);
+      spot.rotation.y = thing.turn ?? 0;
+      root.add(spot);
+    }
     const build = builders[thing.name];
     if (!build) return;
     const random = seededRandom(index * 71 + 5);
@@ -98,7 +111,9 @@ export function buildObjects(root: THREE.Object3D): void {
       add: (geometry, material, [x, y, z] = [0, 0, 0]) => {
         const mesh = new THREE.Mesh(geometry, material);
         mesh.position.set(x, y, z);
-        mesh.castShadow = mesh.receiveShadow = true;
+        // Een kei ligt half in de grond. Waar al een donkere vlek ligt, maken alleen de grote dingen ook echt schaduw.
+        mesh.castShadow = thing.name !== 'kei' && (!blot || TALL.includes(thing.name));
+        mesh.receiveShadow = true;
         group.add(mesh);
         return mesh;
       },
@@ -458,8 +473,8 @@ function crate({ add, between }: Craft, { board, dark, split }: Look): void {
   for (let i = 0; i < 4; i++) slats.push(slab(w - 0.03, 0.01, 0.1, 'long', 0.003).translate(0, 0.02, (i - 1.5) * 0.108));
   add(mergeGeometries(slats), board);
   add(mergeGeometries(twice.flatMap((a) => twice.map((b) => slab(0.032, h + 0.012, 0.032, 'up', 0.004).translate(a * (w / 2 - 0.028), h / 2 + 0.006, b * (w / 2 - 0.028))))), dark);
-  const sticks = Array.from({ length: 34 }, (_, i) => slab(between(0.3, 0.39), between(0.012, 0.03), between(0.012, 0.03), 'long', 0.003)
-    .rotateZ(between(-0.09, 0.09)).rotateY(between(-0.2, 0.2)).translate(between(-0.02, 0.02), 0.045 + (i / 34) * 0.25 + between(-0.01, 0.01), between(-0.175, 0.175)));
+  const sticks = Array.from({ length: 20 }, (_, i) => slab(between(0.3, 0.39), between(0.014, 0.034), between(0.016, 0.036), 'long', 0.003)
+    .rotateZ(between(-0.09, 0.09)).rotateY(between(-0.2, 0.2)).translate(between(-0.02, 0.02), 0.17 + (i / 20) * 0.14 + between(-0.01, 0.01), between(-0.175, 0.175)));
   add(mergeGeometries(sticks), split);
   add(slab(w - 0.06, 0.22, w - 0.06), plain('#1d1812', 1), [0, 0.13, 0]);
 }
@@ -489,7 +504,7 @@ function spareTiles({ add, random, between }: Craft, { dark }: Look): void {
   add(mergeGeometries(pallet), dark);
   /** Eén pan: een golf van klei, 21 cm breed en ruim een centimeter dik. */
   const tile = () => {
-    const [w, h, steps] = [0.212, 0.25, 9];
+    const [w, h, steps] = [0.212, 0.25, 6];
     const wave = (u: number) => 0.017 * Math.sin(u * Math.PI * 2 - 0.6) + 0.008 * Math.cos(u * Math.PI);
     const line = Array.from({ length: steps + 1 }, (_, i) => [(i / steps - 0.5) * w, wave(i / steps)] as const);
     const shape = new THREE.Shape([...line.map(([x, y]) => new THREE.Vector2(x, y)), ...[...line].reverse().map(([x, y]) => new THREE.Vector2(x, y + 0.013))]);
