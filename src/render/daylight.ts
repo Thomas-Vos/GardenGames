@@ -6,7 +6,7 @@ import { fitShadow, SUN_MAP, useSoftShadows } from './shadows';
 import { bakeClouds, lightFromSky, skyMaterial, SUN } from './sky';
 import { WORLD } from './surface';
 
-const SUN_COLOR = '#ffe8cc';
+const SUN_COLOR = '#ffecd8';
 const SUN_STRENGTH = 5.2;
 /** Hoe dik de nevel is: op 60 meter zie je ongeveer half zo veel. */
 const HAZE = 0.014;

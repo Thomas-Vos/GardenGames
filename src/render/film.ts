@@ -18,7 +18,7 @@ vec3 filmCurve( vec3 x ) {
   x = pow( max( x, vec3( 0.0 ) ), vec3( 1.5 ) ) * 1.155;
   float grey = dot( x, vec3( 0.2126, 0.7152, 0.0722 ) );
   x = mix( vec3( grey ), x, 1.12 );
-  x = mix( x * vec3( 0.98, 0.995, 1.025 ), x * vec3( 1.012, 1.0, 0.985 ), smoothstep( 0.05, 0.7, grey ) );
+  x = mix( x * vec3( 0.98, 0.995, 1.025 ), x * vec3( 1.006, 1.0, 0.994 ), smoothstep( 0.05, 0.7, grey ) );
   x = fromLog * x;
   return clamp( pow( max( x, vec3( 0.0 ) ), vec3( 2.2 ) ), 0.0, 1.0 );
 }`;
@@ -30,4 +30,4 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
 );
 
 /** Hoe licht de foto is. */
-export const EXPOSURE = 1.45;
+export const EXPOSURE = 1.58;
