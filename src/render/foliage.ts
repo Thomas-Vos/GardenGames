@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { order } from './baker';
 import { quality } from './quality';
-import { WORLD, finish, grainOf, plain, surface } from './surface';
-import { recipes, type SurfaceName } from './surfaces';
+import { WORLD, finish, grainOf, surface } from './surface';
+import { recipes } from './surfaces';
 import { CELLS, CLUMPS, SPRAYS } from './surfaces/foliage';
 import { seededRandom } from './textures';
 
@@ -77,7 +77,7 @@ function growing(name: 'bladeren' | 'twijgen' | 'trossen'): THREE.MeshStandardMa
     alphaToCoverage: quality().post,
   });
   material.name = name;
-  material.userData.packed = true;
+  material.userData.isPacked = true;
   material.userData.depth = depthOf(color);
   return finish(material, {
     patches: 0.07,
@@ -142,13 +142,14 @@ export const sprayMaterial = (): THREE.MeshStandardMaterial => (whole ??= growin
 /** Voor vormen van takken vol blad (`Weave.clump`). */
 export const clumpMaterial = (): THREE.MeshStandardMaterial => (bunch ??= growing('trossen'));
 
+export type BarkName = 'schors' | 'schorsGlad' | 'berkenbast';
 const barks = new Map<string, THREE.MeshStandardMaterial>();
 /** Bast van een stam en takken, die bovenin meewaait met het blad. De uv is in meters: zie `limb`. */
-export function barkMaterial(name: 'schors' | 'schorsGlad', tint: THREE.ColorRepresentation = '#ffffff'): THREE.MeshStandardMaterial {
+export function barkMaterial(name: BarkName, tint: THREE.ColorRepresentation = '#ffffff'): THREE.MeshStandardMaterial {
   const key = `${name} ${new THREE.Color(tint).getHexString()}`;
   let material = barks.get(key);
   if (!material) {
-    material = surface((name in recipes ? name : 'houtDonker') as SurfaceName, {
+    material = surface(name, {
       tint, key: 'schors',
       extend: (shader) => {
         shader.vertexShader = shader.vertexShader
@@ -166,10 +167,10 @@ export function barkMaterial(name: 'schors' | 'schorsGlad', tint: THREE.ColorRep
 }
 
 /** Kale aarde onder een heg of in een bak. */
-export const earthMaterial = (): THREE.MeshStandardMaterial => surface(('aarde' in recipes ? 'aarde' : 'grasgrond') as SurfaceName, { tint: '#9a8674' });
+export const earthMaterial = (): THREE.MeshStandardMaterial => surface('aarde');
 
 /** Het donker binnenin een struik of heg. */
-export const coreMaterial = (): THREE.MeshStandardMaterial => plain('#1d2811', 1, 0, { patches: 0.4 });
+export const coreMaterial = (): THREE.MeshStandardMaterial => surface('struikgewas', { patches: 0.5 });
 
 /** Een blad dat schaduw geeft, heeft daar zijn eigen tekenaar voor nodig. */
 export function withShadow<M extends THREE.Mesh>(mesh: M, casts = true): M {

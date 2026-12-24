@@ -226,7 +226,7 @@ export function buildGarden(): GardenView {
   // --- Voorwerpen uit de map: beeld en botsvorm komen uit dezelfde beschrijving ---
   const bowlGlow = new BowlGlow();
   for (const thing of gardenThings) {
-    const built = buildThing(thing, thing.name === 'bloempot' ? { ...looks, leaf: leafy('hortensia', '#c983a4') } : looks, garden.terrain(thing.x, thing.z));
+    const built = buildThing(thing, thing.name === 'bloempot' ? { ...looks, leaf: leafy('hortensia', '#d99aa8') } : looks, garden.terrain(thing.x, thing.z));
     if (thing.name.startsWith('lantaarn')) lightLantern(built, { flame: glow, wax: frame }, thing.x);
     root.add(built);
     for (const [id, { x, z }] of Object.entries(layout.bowls)) if (thing.x === x && thing.z === z) bowlGlow.add(id, built);

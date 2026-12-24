@@ -623,4 +623,62 @@ const clumps: Recipe = {
     }`,
 };
 
-export const foliage = { bladeren: leaves, twijgen: sprays, trossen: clumps } satisfies Record<string, Recipe>;
+/** Witte bast van een berk, met zwarte dwarsstreepjes en ruwe plekken waar takken zaten. u loopt omhoog. */
+const birch: Recipe = {
+  metres: [1.2, 0.6],
+  relief: 0.005,
+  grain: 'up',
+  glsl: /* glsl */`
+    void paint(vec2 uv, inout Paint p) {
+      float big = cloud(uv, vec2(5.0, 4.0), 5, 1.0), band = cloud(uv, vec2(60.0, 3.0), 4, 2.0), fine = cloud(uv, vec2(260.0, 70.0), 3, 3.0);
+      vec3 c = mix(hex(0xb9b2a4), hex(0xdcd8cd), big * 0.6 + band * 0.5);
+      c = mix(c, hex(0xc9a98c), smoothstep(0.58, 0.8, band) * 0.4);
+      float mark = 0.0;
+      for (int i = 0; i < 2; i++) {
+        vec2 n = fit(vec2(34.0, 9.0) * (1.0 + 0.7 * float(i))), q = uv * n + float(i) * 5.0;
+        vec4 r = hash4(wrap(floor(q), n) + float(i) * 33.0);
+        vec2 f = (fract(q) - vec2(0.3 + 0.4 * r.x, 0.5)) / vec2(0.05 + 0.1 * r.z * r.z, 0.16 + 0.32 * r.y);
+        mark = max(mark, step(r.w, 0.5) * (1.0 - smoothstep(0.55, 1.0, length(f) + (fine - 0.5) * 0.7)));
+      }
+      // Oude, opengebarsten plekken.
+      float rough = smoothstep(0.62, 0.7, cloud(uv, vec2(5.0, 6.0), 5, 9.0) + 0.1 * (fine - 0.5));
+      c = mix(c, hex(0x3a332c) * (0.7 + 0.8 * fine), max(mark * 0.85, rough * 0.8));
+      p.color = c * (0.94 + 0.1 * fine);
+      p.height = 0.5 + 0.2 * (big - 0.5) + 0.16 * (band - 0.5) - 0.2 * mark + rough * (fine - 0.3) * 0.7;
+      p.rough = 0.72 + 0.2 * max(mark, rough);
+    }`,
+};
+
+/** Een dichte wand van donker blad, voor het binnenste van heggen en struiken. Dat zie je tussen de echte blaadjes door. */
+const thicket: Recipe = {
+  metres: [0.5, 0.5],
+  relief: 0.02,
+  cavity: 1,
+  glsl: /* glsl */`
+    void paint(vec2 uv, inout Paint p) {
+      p.color = hex(0x11160a);
+      p.height = 0.0;
+      p.rough = 0.9;
+      for (int layer = 0; layer < 6; layer++) {
+        float deep = float(layer) / 5.0;
+        vec2 n = vec2(9.0), q = uv * n + vec2(0.37, 0.61) * float(layer);
+        for (int k = 0; k < 9; k++) {
+          vec2 spot = floor(q) + vec2(float(k % 3), float(k / 3)) - 1.0;
+          vec4 r = hash4(wrap(spot, n) + float(layer) * 19.0);
+          if (r.w > 0.72) continue;
+          float turn = r.z * 6.2831853;
+          vec2 at = q - spot - r.xy, along = vec2(cos(turn), sin(turn));
+          at = vec2(dot(at, along), dot(at, vec2(-along.y, along.x))) / (0.62 + 0.3 * r.w);
+          float wide = 0.44 * (1.0 - at.x * at.x) * (1.0 - 0.3 * at.x), side = abs(at.y) / max(wide, 0.001);
+          if (abs(at.x) > 1.0 || side > 1.0) continue;
+          float vein = max(1.0 - smoothstep(0.0, 0.07, abs(at.y)), 0.5 * smoothstep(0.8, 1.0, abs(fract((at.x - abs(at.y) * 0.7) * 4.0) - 0.5) * 2.0));
+          vec3 c = mix(hex(0x33461c), hex(0x55692c), fract(r.x * 7.0 + r.y * 3.0)) * mix(0.35, 1.0, deep);
+          p.color = mix(c * (1.05 - 0.35 * side), c * 1.5, vein * 0.35);
+          p.height = 0.12 + 0.66 * deep + 0.14 * (1.0 - side) - 0.05 * vein;
+          p.rough = 0.62 - 0.12 * deep;
+        }
+      }
+    }`,
+};
+
+export const foliage = { berkenbast: birch, struikgewas: thicket, bladeren: leaves, twijgen: sprays, trossen: clumps } satisfies Record<string, Recipe>;

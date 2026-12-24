@@ -228,6 +228,15 @@ export function buildHedge(minX: number, maxX: number, z: number, style = WILD_H
         spin: random() * 6.28, size: between(0.9, 1.4), tint: green(0.6 + between(-0.2, 0.35)),
       });
     }
+    // Tussen de stammen door zie je schemerig blad en geen gladde wand.
+    for (let x = minX + 0.08; x < maxX - 0.05; x += 0.15 * spread) {
+      for (const y of [0.1, 0.3]) {
+        inner.push({
+          at: new THREE.Vector3(x + between(-0.06, 0.06), y + between(-0.08, 0.08), UNDER_DEPTH - between(0.05, 0.12)), grow: new THREE.Vector3(between(-1, 1), between(-0.5, 0.9), -0.15).normalize(),
+          face: new THREE.Vector3(between(-0.4, 0.4), between(0, 0.5), -1).normalize(), size: between(0.3, 0.42), tint: green(0.1 + between(-0.1, 0.2)).multiplyScalar(between(0.5, 0.75)),
+        });
+      }
+    }
     root.add(scatter(card('beukentros', true), clumpMaterial(), inner));
     // Lange loten van dit jaar steken boven de rest uit, met jong en licht blad.
     const shoots = Array.from({ length: style.shoots }, (_, i): Spot => {
@@ -267,7 +276,7 @@ export function buildHedge(minX: number, maxX: number, z: number, style = WILD_H
   }
 
   function addStems(): void {
-    const wood = barkMaterial('schors', '#c9bfae');
+    const wood = barkMaterial('schorsGlad', '#c9bfae');
     const parts: THREE.BufferGeometry[] = [];
     const twigs: Spot[] = [];
     for (let x = minX + 0.2; x < maxX - 0.1; x += between(0.16, 0.38)) {
@@ -349,7 +358,7 @@ export function hedgeBlock({ width, height, depth, hole, kind = 'liguster', seed
   const core = (x0: number, x1: number, y0: number, y1: number) =>
     new THREE.BoxGeometry(x1 - x0, y1 - y0, depth - inset * 2).translate((x0 + x1) / 2, (y0 + y1) / 2, 0);
   const cores = hole
-    ? [core(-w + inset, -hole.width / 2 - 0.03, 0, height - inset), core(hole.width / 2 + 0.03, w - inset, 0, height - inset), core(-hole.width / 2 - 0.03, hole.width / 2 + 0.03, hole.height + 0.03, height - inset)]
+    ? [core(-w + inset, -hole.width / 2 - inset, 0, height - inset), core(hole.width / 2 + inset, w - inset, 0, height - inset), core(-hole.width / 2 - inset, hole.width / 2 + inset, hole.height + inset, height - inset)]
     : [core(-w + inset, w - inset, 0, height - inset)];
   root.add(withShadow(new THREE.Mesh(inMetres(merge(...cores)), coreMaterial())));
 
@@ -378,7 +387,8 @@ export function hedgeBlock({ width, height, depth, hole, kind = 'liguster', seed
       const size = inner * between(0.85, 1.15) * spread ** 0.5;
       const grow = new THREE.Vector3(between(-1, 1), between(-0.3, 1), between(-1, 1)).projectOnPlane(out).normalize();
       const middle = new THREE.Vector3(fit(at.x, w, size), out.y ? at.y : clamp(at.y, size * 0.45, height - size * 0.45), fit(at.z, d, size));
-      if (inHole(middle.x, middle.y, size * 0.35)) return;
+      // Voor een opening hangt niets. De wanden van de doorgang zelf horen er wel bij.
+      if (Math.abs(out.z) > 0.5 && inHole(middle.x, middle.y, size * 0.35)) return;
       full.push({
         at: middle.addScaledVector(out, -0.03 - random() * 0.03).addScaledVector(grow, -size / 2), grow,
         face: out.clone().add(new THREE.Vector3(between(-0.3, 0.3), between(-0.2, 0.3), between(-0.3, 0.3))), size, tint: new THREE.Color(0.95, 1, 0.9).multiplyScalar(light * 0.62),

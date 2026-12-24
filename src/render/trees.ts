@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Weave, barkMaterial, leafMaterial, limb, scatter, clumpMaterial, sprig, standing, withShadow, type Spot, type ClumpName, type SprigShape } from './foliage';
+import { Weave, barkMaterial, clumpMaterial, leafMaterial, limb, scatter, sprig, standing, withShadow, type BarkName, type ClumpName, type Spot, type SprigShape } from './foliage';
 import { markLoose } from './loose';
 import { quality } from './quality';
 import { plain } from './surface';
@@ -32,7 +32,7 @@ interface Species {
   clump: ClumpName;
   clumps: number;
   reach: number;
-  bark: 'schors' | 'schorsGlad';
+  bark: BarkName;
   barkTint: string;
 }
 
@@ -58,7 +58,7 @@ const SPECIES: Record<TreeKind, Species> = {
   berk: {
     middle: 4.9, wide: 1.75, tall: 2.7, fork: 2.2, gnarl: 0.5, hang: 0.85,
     sprig: { leaf: 'berk', leaves: 12, twig: 0.34, leafLength: 0.062, leafWidth: 0.046, open: 1.1 }, sprigs: 1000,
-    clump: 'berkentros', clumps: 260, reach: 0.75, bark: 'schorsGlad', barkTint: '#ffffff',
+    clump: 'berkentros', clumps: 260, reach: 0.75, bark: 'berkenbast', barkTint: '#ffffff',
   },
   spar: {
     middle: 4.4, wide: 1.75, tall: 3.4, fork: 1, gnarl: 0, hang: 0.7,
