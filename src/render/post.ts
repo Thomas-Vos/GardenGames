@@ -166,11 +166,6 @@ export class Post {
     texel: { value: new THREE.Vector2() }, sunInView: this.look.uniforms.sunInView!, sunColor: WORLD.sunColor, exposure: { value: EXPOSURE }, seed: { value: 0 },
   }, { AIR: '', LENS: '' });
 
-  /** Kan deze videokaart naar een beeld met hoog contrast tekenen? Anders tekenen we direct naar het scherm. */
-  static works(renderer: THREE.WebGLRenderer): boolean {
-    return renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
-  }
-
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly sun: THREE.DirectionalLight) {
     this.quad.frustumCulled = false;
     useSqueezedLight();

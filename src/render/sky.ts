@@ -248,7 +248,7 @@ export function skyMaterial(clouds: THREE.Texture, sunDisc: boolean): THREE.Shad
 }
 
 /** Het licht van de hele hemel, als omgeving voor alle materialen. Elke tekenaar heeft zijn eigen kopie nodig. */
-export function skyEnvironment(renderer: THREE.WebGLRenderer, clouds?: THREE.Texture): THREE.Texture {
+function skyEnvironment(renderer: THREE.WebGLRenderer, clouds?: THREE.Texture): THREE.Texture {
   // Een omgeving is wazig, dus zonder kaart is een kleintje genoeg.
   const own = clouds ? null : bakeClouds(renderer, 256, 0.08);
   const generator = new THREE.PMREMGenerator(renderer);
@@ -262,4 +262,23 @@ export function skyEnvironment(renderer: THREE.WebGLRenderer, clouds?: THREE.Tex
   dome.geometry.dispose();
   dome.material.dispose();
   return texture;
+}
+
+/** Kan deze videokaart naar kommagetallen tekenen? Zonder dat is er geen nabewerking en geen licht uit een hemelplaatje. */
+export const drawsFloats = (renderer: THREE.WebGLRenderer): boolean =>
+  renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
+
+const SKY_LAMP = 'hemellamp';
+
+/** Zet het licht van de hemel in `scene`. Roep dit opnieuw aan als de videokaart alles kwijt is. */
+export function lightFromSky(renderer: THREE.WebGLRenderer, scene: THREE.Scene, clouds?: THREE.Texture): void {
+  if (drawsFloats(renderer)) {
+    scene.environment?.dispose();
+    scene.environment = skyEnvironment(renderer, clouds);
+  } else if (!scene.getObjectByName(SKY_LAMP)) {
+    // Ongeveer even licht als de echte hemel, anders is het in de schaduw pikzwart.
+    const lamp = new THREE.HemisphereLight('#a9cbf0', '#8f8f68', 1.85 * scene.environmentIntensity);
+    lamp.name = SKY_LAMP;
+    scene.add(lamp);
+  }
 }

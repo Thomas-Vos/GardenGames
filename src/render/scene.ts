@@ -23,6 +23,7 @@ import { Post } from './post';
 import { Puff } from './puff';
 import { quality } from './quality';
 import { SandSpray } from './sandSpray';
+import { drawsFloats } from './sky';
 import { Sharpness } from './sharpness';
 import { MOST_FEET, WORLD } from './surface';
 import { buildYard } from './yard';
@@ -123,7 +124,7 @@ export class SceneView {
     const { tier } = quality();
     // Met nabewerking worden de randen al eerder glad gemaakt.
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !quality().post, powerPreference: 'high-performance' });
-    const post = quality().post && Post.works(this.renderer);
+    const post = quality().post && drawsFloats(this.renderer);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = post ? THREE.NoToneMapping : THREE.CustomToneMapping;
@@ -133,7 +134,7 @@ export class SceneView {
     this.daylight.cover(map);
 
     this.spray = new SandSpray(tier === 'laag');
-    this.motes.cover(map.bounds);
+    this.motes.cover(map);
     this.scene.add(this.spray.root, this.motes.root);
     this.garden = buildGarden();
     this.scene.add(this.garden.root);
@@ -165,7 +166,7 @@ export class SceneView {
     this.placeChild(map);
     this.showPetryk(null, false);
     this.daylight.cover(map);
-    this.motes.cover(map.bounds);
+    this.motes.cover(map);
     bakeAll();
     this.sharpness.rest();
     this.clearAnimals();

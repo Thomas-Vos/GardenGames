@@ -6,7 +6,7 @@ import { bakeAll } from './baker';
 import { EXPOSURE } from './film';
 import { PortraitActor, type PortraitMode } from './portraitActor';
 import { fitShadow } from './shadows';
-import { skyEnvironment, SUN } from './sky';
+import { lightFromSky, SUN } from './sky';
 
 /** Ruim twee beeldpunten per punt op het scherm: een plaatje is in het menu hoogstens 130 breed. */
 const WIDTH = 300;
@@ -66,7 +66,7 @@ export class AnimalPortraits {
 
   /** De hemel bestaat alleen op de videokaart, dus na een storing moet hij opnieuw. */
   private relight(): void {
-    this.scene.environment = skyEnvironment(this.renderer);
+    lightFromSky(this.renderer, this.scene);
     for (const portrait of this.portraits.values()) this.draw(portrait, 0);
   }
 

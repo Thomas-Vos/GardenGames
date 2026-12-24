@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { layout } from '../maps/layout';
+import type { GameMap } from '../maps/types';
 import { quality } from './quality';
 import { SUN_MAP, SUN_MAP_GLSL } from './shadows';
 import { finish, WORLD, WORLD_GLSL, worldUniforms } from './surface';
@@ -124,8 +126,9 @@ export class Motes {
     this.root.add(this.dust, this.butterfly);
   }
 
-  /** De vlinder blijft boven deze tuin. */
-  cover({ minX, maxX, minZ, maxZ }: { minX: number; maxX: number; minZ: number; maxZ: number }): void {
+  /** De vlinder blijft boven deze tuin, en komt dus niet in huis. */
+  cover({ id, bounds }: GameMap): void {
+    const { minX, maxX, minZ, maxZ } = id === 'garden' || id === 'house' ? layout.bounds : bounds;
     this.middle.set((minX + maxX) / 2, (minZ + maxZ) / 2);
     this.reach.set((maxX - minX) * 0.36, (maxZ - minZ) * 0.36);
   }

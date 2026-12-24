@@ -3,7 +3,7 @@ import type { GameMap } from '../maps/types';
 import { useHaze } from './haze';
 import { quality } from './quality';
 import { fitShadow, SUN_MAP, useSoftShadows } from './shadows';
-import { bakeClouds, skyEnvironment, skyMaterial, SUN } from './sky';
+import { bakeClouds, lightFromSky, skyMaterial, SUN } from './sky';
 import { WORLD } from './surface';
 
 const SUN_COLOR = '#ffe8cc';
@@ -48,11 +48,10 @@ export class Daylight {
   private light(): void {
     const { renderer, scene, dome } = this;
     this.clouds?.dispose();
-    scene.environment?.dispose();
     const low = quality().tier === 'laag';
     this.clouds = low ? bakeClouds(renderer, 1024, 0.03) : bakeClouds(renderer, 2048, 0.02);
     dome.material.uniforms.cloudMap!.value = this.clouds.texture;
-    scene.environment = skyEnvironment(renderer, this.clouds.texture);
+    lightFromSky(renderer, scene, this.clouds.texture);
   }
 
   /** Vlak voor het tekenen. De schaduwkaart zelf is er pas na het eerste beeld. */
