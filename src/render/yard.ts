@@ -97,7 +97,7 @@ export function buildYard(): YardView {
 
   // --- De brik op zijn sokkel ---
   const { brig } = layout;
-  const bronze = new THREE.MeshLambertMaterial({ map: grain, vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+  const bronze = new THREE.MeshStandardMaterial({ map: grain, vertexColors: true, flatShading: true, side: THREE.DoubleSide });
   const ship = add(brigStatue(), bronze, brig.x, terrain(brig.x, brig.z) + brig.foot + 0.03, brig.z);
   ship.name = 'brik';
   ship.rotation.y = brig.turn;
@@ -151,7 +151,7 @@ export function buildYard(): YardView {
   pathShape.setAttribute('color', new THREE.Float32BufferAttribute(tones, 3));
   pathShape.setAttribute('uv', new THREE.Float32BufferAttribute(grains, 2));
   pathShape.computeVertexNormals();
-  const gravel = new THREE.MeshLambertMaterial({ color: '#c2b89e', map: grain, vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+  const gravel = new THREE.MeshStandardMaterial({ color: '#c2b89e', map: grain, vertexColors: true, flatShading: true, side: THREE.DoubleSide });
   flat(add(pathShape, gravel, 0, 0, 0));
   const onPath = (x: number, z: number) => line.some((p) => Math.hypot(p.x - x, p.z - z) < layout.path.width / 2 + 0.02);
 

@@ -107,7 +107,7 @@ function createParts() {
     head: createHead(),
     wings: [loft(wingRings(-1), 6, 1, 3), loft(wingRings(1), 6, 1, 3)] as const,
     leg: createLeg(),
-    skin: new THREE.MeshLambertMaterial({ map: feathers(), vertexColors: true, flatShading: true }),
+    skin: new THREE.MeshStandardMaterial({ map: feathers(), vertexColors: true, flatShading: true }),
   };
 }
 

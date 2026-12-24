@@ -12,13 +12,18 @@ import { buildFalcon } from './falcon';
 import { Fallen } from './fallen';
 import { buildGarden, type GardenView } from './garden';
 import { bake } from './bake';
+import { bakeAll } from './baker';
+import { Daylight } from './daylight';
+import { EXPOSURE } from './film';
 import { buildHideHouse } from './hideHouse';
 import { buildOrchard } from './orchard';
 import { createLeaf } from './leaf';
+import { Post } from './post';
 import { Puff } from './puff';
+import { quality } from './quality';
 import { SandSpray } from './sandSpray';
 import { Sharpness } from './sharpness';
-import { SKY_HORIZON, sky } from './textures';
+import { MOST_FEET, WORLD } from './surface';
 import { buildYard } from './yard';
 
 const FIELD_OF_VIEW = 62;
@@ -57,16 +62,6 @@ interface Animal {
   rest: number;
 }
 
-/** Hoe ver de zon rond het midden van een map schaduw geeft. */
-const SHADOW_AREA = {
-  garden: { left: -9, right: 9.5, top: 8, bottom: -9, near: 1, far: 28 },
-  /** Ook over de kamers achterin, anders schijnt de zon daar dwars door het dak. */
-  house: { left: -9, right: 14.5, top: 8, bottom: -10, near: -4, far: 28 },
-  orchard: { left: -14, right: 14, top: 12, bottom: -11, near: -6, far: 32 },
-  yard: { left: -15, right: 15, top: 13, bottom: -12, near: -6, far: 34 },
-  falcon: { left: -14, right: 14, top: 12, bottom: -12, near: -6, far: 34 },
-};
-
 /** Een tuin voor een ronde, met een schuur waarvan de deur open kan. */
 interface RoundGarden {
   root: THREE.Group;
@@ -92,7 +87,9 @@ export class SceneView {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.03, 90);
   private readonly animals = new Map<number, Animal>();
-  private readonly sun = new THREE.DirectionalLight('#ffebcb', 3.6);
+  private readonly daylight: Daylight;
+  /** Nabewerking, alleen als de computer dat aankan. */
+  private readonly post: Post | null;
   /** De tuinen die al gebouwd zijn, en die waar nu gespeeld wordt. */
   private readonly roundGardens = new Map<string, RoundGarden>();
   private roundGarden: RoundGarden | null = null;
@@ -114,36 +111,26 @@ export class SceneView {
   private view = FIELD_OF_VIEW;
   private width = 0;
   private height = 0;
-  /** Alleen op een telefoon of tablet, die zijn minder snel. */
-  private readonly sharpness = matchMedia('(pointer: coarse)').matches ? new Sharpness(window.devicePixelRatio) : null;
+  private readonly sharpness = new Sharpness(window.devicePixelRatio, quality().ratios);
 
   constructor(private readonly canvas: HTMLCanvasElement, private map: GameMap) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setPixelRatio(this.sharpness?.ratio ?? Math.min(window.devicePixelRatio, 2));
+    const { post, tier } = quality();
+    // Met nabewerking worden de randen al eerder glad gemaakt.
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !post, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(this.sharpness.ratio);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.toneMapping = post ? THREE.NoToneMapping : THREE.CustomToneMapping;
+    this.renderer.toneMappingExposure = EXPOSURE;
+    this.post = post ? new Post(this.renderer) : null;
+    this.daylight = new Daylight(this.renderer, this.scene);
+    this.daylight.cover(map);
 
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
-
-    this.scene.background = sky();
-    this.scene.fog = new THREE.Fog(SKY_HORIZON, 12, 60);
-    // Weinig licht van rondom en een sterke zon: dat geeft diepe schaduwen.
-    this.scene.add(new THREE.HemisphereLight('#c3d6e8', '#8a8268', 2.3));
-    const { sun } = this;
-    // Van rechtsvoor, zodat het bordje aan de schutting in de zon hangt.
-    sun.position.set(4.4, 9.5, 6.3);
-    sun.castShadow = true;
-    sun.shadow.mapSize.setScalar(this.sharpness ? 1024 : 2048);
-    sun.shadow.bias = -0.0006;
-    sun.shadow.normalBias = 0.015;
-    Object.assign(sun.shadow.camera, SHADOW_AREA.garden);
-    this.scene.add(sun);
-
-    this.spray = new SandSpray(this.sharpness !== null);
+    this.spray = new SandSpray(tier === 'laag');
     this.scene.add(this.spray.root);
     this.garden = buildGarden();
     this.scene.add(this.garden.root);
+    bakeAll();
     this.resize();
   }
 
@@ -169,9 +156,8 @@ export class SceneView {
     this.garden.innerDoor.visible = !inHouse;
     this.placeChild(map);
     this.showPetryk(null, false);
-    const { camera } = this.sun.shadow;
-    Object.assign(camera, isRoundGarden(id) ? SHADOW_AREA[id] : inHouse ? SHADOW_AREA.house : SHADOW_AREA.garden);
-    camera.updateProjectionMatrix();
+    this.daylight.cover(map);
+    bakeAll();
     this.clearAnimals();
   }
 
@@ -277,6 +263,7 @@ export class SceneView {
       animal.model.update(pose, floor, dt, this.slope(pose.x, pose.z, floor));
       animal.pose = pose;
     }
+    this.pressGrass(poses);
     this.spray.update(dt);
     this.fallen = this.fallen.filter((fallen) => {
       if (fallen.update(dt)) this.puff(fallen.pose);
@@ -293,6 +280,17 @@ export class SceneView {
       this.scene.remove(model.root);
       this.animals.delete(id);
     }
+  }
+
+  /** Vertelt de shaders waar dieren staan, zodat het gras daar platgaat. De dichtstbijzijnde tellen het eerst. */
+  private pressGrass(poses: readonly AnimalView[]): void {
+    const { x, z } = this.camera.position;
+    const near = poses.length > MOST_FEET ? [...poses].sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)) : poses;
+    WORLD.feet.value.forEach((spot, i) => {
+      const pose = near[i];
+      if (pose) spot.set(pose.x, pose.y, pose.z, pose.dead ? 0.26 : 0.15);
+      else spot.set(0, -99, 0, 0);
+    });
   }
 
   /** Een wolk van stof en veren op de plek van een dier. */
@@ -400,9 +398,10 @@ export class SceneView {
 
   render(dt: number): void {
     this.resize();
-    if (this.sharpness?.frame(dt)) this.renderer.setPixelRatio(this.sharpness.ratio);
+    if (this.sharpness.frame(dt)) this.renderer.setPixelRatio(this.sharpness.ratio);
     this.roundGarden?.update(dt);
     this.time += dt;
+    WORLD.time.value = this.time;
     if (this.child?.root.visible) this.child.update(dt, this.childCalls);
     if (this.leaf && this.leafSpot) {
       // Zweeft net boven het gras en draait rond, zodat het opvalt.
@@ -410,7 +409,7 @@ export class SceneView {
       this.leaf.position.set(x, y + 0.05 + Math.sin(this.time * 2.5) * 0.025, z);
       this.leaf.rotation.set(-0.45, this.time * 1.2, 0, 'YXZ');
     }
-    this.scene.backgroundRotation.y += dt * 0.003;
-    this.renderer.render(this.scene, this.camera);
+    if (this.post) this.post.render(this.scene, this.camera);
+    else this.renderer.render(this.scene, this.camera);
   }
 }

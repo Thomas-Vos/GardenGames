@@ -28,7 +28,7 @@ export class SandSpray {
   constructor(light: boolean) {
     const count = light ? MOST.light : MOST.full;
     this.rate = light ? RATE.light : RATE.full;
-    this.root = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.012), new THREE.MeshLambertMaterial({ flatShading: true }), count);
+    this.root = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.012), new THREE.MeshStandardMaterial({ flatShading: true }), count);
     this.root.frustumCulled = false;
     this.root.visible = false;
     this.grains = Array.from({ length: count }, (_, i) => {

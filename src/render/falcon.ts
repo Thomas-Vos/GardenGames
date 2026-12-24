@@ -93,7 +93,7 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
     plank: lambert('#ffffff', signBoards),
     bark: lambert('#8a7a6a', fenceTexture),
     white: lambert('#d8d2c2', grain),
-    canvas: new THREE.MeshLambertMaterial({ color: '#e6dfcd', map: grain, flatShading: true, side: THREE.DoubleSide }),
+    canvas: new THREE.MeshStandardMaterial({ color: '#e6dfcd', map: grain, flatShading: true, side: THREE.DoubleSide }),
     stone: lambert('#97938a', grain),
     metal: lambert('#3a3d40'),
     terracotta: lambert('#a8674c', grain),
@@ -145,7 +145,7 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
 
   /** De twee valken waar de tuin naar heet. */
   function buildStatues(): void {
-    const carved = (map: THREE.Texture) => new THREE.MeshLambertMaterial({ map, vertexColors: true, flatShading: true });
+    const carved = (map: THREE.Texture) => new THREE.MeshStandardMaterial({ map, vertexColors: true, flatShading: true });
     const { stone: grey, wood } = layout.statues;
     for (const [name, { x, z, turn, size, head, lean, foot }, map, colors] of [
       ['stenen valk', grey, grain, { light: '#aeaca4', dark: '#6f706c', groove: '#33342f', grain: { width: 0.9, from: 0.4 } }],
@@ -171,7 +171,7 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
     const arc = [gap - Math.PI / 2, 2 * (Math.PI - gap)] as const;
     const pipe = (r: number, material: THREE.Material) => add(new THREE.CylinderGeometry(r, r, length, 11, 1, true, ...arc).rotateZ(Math.PI / 2), material, 0, 0, 0, trunk);
     pipe(radius, looks.bark);
-    pipe(hollow + 0.04, new THREE.MeshLambertMaterial({ color: '#5b4838', map: fenceTexture, flatShading: true, side: THREE.BackSide }));
+    pipe(hollow + 0.04, new THREE.MeshStandardMaterial({ color: '#5b4838', map: fenceTexture, flatShading: true, side: THREE.BackSide }));
     for (const end of [-1, 1]) add(new THREE.RingGeometry(hollow + 0.04, radius, 11, 1, ...arc).rotateY((end * Math.PI) / 2), looks.plank, (end * length) / 2, 0, 0, trunk);
     // Mos bovenop.
     for (let i = 0; i < 9; i++) markLoose(add(new THREE.IcosahedronGeometry(0.09, 0), leaf, (random() - 0.5) * (length - 0.3), radius - 0.02, (random() - 0.5) * 0.3, trunk), 'leaves').scale.set(1.3, 0.35, 1);
@@ -214,7 +214,7 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
       shape.computeVertexNormals();
       flat(add(shape, material, 0, 0, 0));
     };
-    const bare = (color: string) => new THREE.MeshLambertMaterial({ color, map: grain, vertexColors: true, flatShading: true });
+    const bare = (color: string) => new THREE.MeshStandardMaterial({ color, map: grain, vertexColors: true, flatShading: true });
     earth(bare('#926650'), 0.012, 60, 20, (u, v) => {
       const z = strip.minZ + v * (strip.maxZ + 0.5 - strip.minZ);
       const past = Math.max(0, z - left.maxZ + 0.1);
@@ -260,7 +260,7 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
     pathShape.setAttribute('color', new THREE.Float32BufferAttribute(tones, 3));
     pathShape.setAttribute('uv', new THREE.Float32BufferAttribute(grains, 2));
     pathShape.computeVertexNormals();
-    flat(add(pathShape, new THREE.MeshLambertMaterial({ color: '#c2b89e', map: grain, vertexColors: true, flatShading: true, side: THREE.DoubleSide }), 0, 0, 0));
+    flat(add(pathShape, new THREE.MeshStandardMaterial({ color: '#c2b89e', map: grain, vertexColors: true, flatShading: true, side: THREE.DoubleSide }), 0, 0, 0));
     const onPath = (x: number, z: number) => line.some((p) => Math.hypot(p.x - x, p.z - z) < layout.path.width / 2 + 0.02);
 
     // Tegels: licht op het terras en voor de garage, donker in de doorgang.
@@ -314,7 +314,7 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
     root.add(markLoose(tufts, 'grass'));
 
     // Dor blad uit het bos, vooral op de strook.
-    const litter = new THREE.InstancedMesh(new THREE.CircleGeometry(0.035, 5).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide }), 420);
+    const litter = new THREE.InstancedMesh(new THREE.CircleGeometry(0.035, 5).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#ffffff', side: THREE.DoubleSide }), 420);
     const browns = ['#8a6f45', '#7a4d32', '#9a7a42', '#6b4a33'].map((color) => new THREE.Color(color));
     for (let i = 0; i < litter.count; i++) {
       const onEarth = i % 4 > 0;
@@ -421,7 +421,7 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
     gable(right, topRight);
 
     // Het dak, vlak voor vlak. Eerst de goot, dan de nok erboven.
-    const pans = new THREE.MeshLambertMaterial({ color: '#8fb4bd', map: tex.roofTiles(), flatShading: true });
+    const pans = new THREE.MeshStandardMaterial({ color: '#8fb4bd', map: tex.roofTiles(), flatShading: true });
     const cap = lambert('#4a4644');
     const slope = (gutter: readonly [Point, Point], top: readonly [Point, Point]) => {
       const [a, b, c, d] = [gutter[0], gutter[1], top[1], top[0]].map((p) => new THREE.Vector3(...p)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];

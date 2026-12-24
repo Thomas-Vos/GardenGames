@@ -34,9 +34,9 @@ export function featherShape(): THREE.BufferGeometry {
 function createParts() {
   return {
     dust: new THREE.IcosahedronGeometry(0.05, 1),
-    dustSkin: new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.42, depthWrite: false }),
+    dustSkin: new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.42, depthWrite: false }),
     feather: featherShape(),
-    featherSkin: new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }),
+    featherSkin: new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }),
   };
 }
 let parts: ReturnType<typeof createParts> | null = null;

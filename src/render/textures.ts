@@ -407,48 +407,6 @@ export function wallShadow(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(canvas);
 }
 
-/** Rondom doorlopende lucht met zachte wolken en nevel boven de horizon. */
-export function sky(): THREE.CanvasTexture {
-  const width = 2048;
-  const height = 1024;
-  const { canvas, ctx } = createCanvas(width, height);
-  const random = seededRandom(5);
-  const fade = ctx.createLinearGradient(0, 0, 0, height);
-  fade.addColorStop(0, '#5583ad');
-  fade.addColorStop(0.3, '#86abc8');
-  fade.addColorStop(0.47, '#c4d3da');
-  fade.addColorStop(0.52, SKY_HORIZON);
-  fade.addColorStop(1, SKY_HORIZON);
-  ctx.fillStyle = fade;
-  ctx.fillRect(0, 0, width, height);
-  for (let i = 0; i < 34; i++) {
-    const high = random();
-    const cloudX = random() * width;
-    const cloudY = height * (0.45 - high * 0.28);
-    const scale = 0.45 + high;
-    const length = (110 + random() * 170) * scale;
-    for (let j = 0; j < 46; j++) {
-      const along = random() * 2 - 1;
-      const x = cloudX + along * length;
-      const y = cloudY + (random() - 0.5) * 34 * scale * (1.1 - Math.abs(along));
-      const radius = (14 + random() * 34) * scale * (1.15 - Math.abs(along) * 0.7);
-      // Ook links en rechts van de rand, zodat er geen naad ontstaat.
-      for (const shift of [-width, 0, width]) {
-        const puff = ctx.createRadialGradient(x + shift, y, 0, x + shift, y, radius);
-        puff.addColorStop(0, 'rgba(246,247,246,0.15)');
-        puff.addColorStop(1, 'rgba(246,247,246,0)');
-        ctx.fillStyle = puff;
-        ctx.fillRect(x + shift - radius, y - radius, radius * 2, radius * 2);
-      }
-    }
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.mapping = THREE.EquirectangularReflectionMapping;
-  return texture;
-}
-
-export const SKY_HORIZON = '#d3dbdb';
 /** Een getekend vlak met tekst dat je later opnieuw kunt beschrijven. */
 export interface BoardLine {
   text: string;

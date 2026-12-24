@@ -51,7 +51,7 @@ export function createLeaf(): THREE.Mesh {
   parts ??= {
     shape: leafShape(),
     // Geeft zelf een beetje licht, zodat het ook in de schaduw opvalt.
-    material: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, emissive: '#2c4a12' }),
+    material: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, emissive: '#2c4a12' }),
   };
   const mesh = new THREE.Mesh(parts.shape, parts.material);
   mesh.name = 'slablaadje';

@@ -9,7 +9,7 @@ const LIGHT = 0.55;
 interface Bowl {
   /** Het bordje met zijn tekst en schroeven. De palen blijven staan. */
   board: { part: THREE.Object3D; y: number }[];
-  materials: THREE.MeshLambertMaterial[];
+  materials: THREE.MeshStandardMaterial[];
   near: number;
   height: number;
   speed: number;
@@ -24,7 +24,7 @@ export class BowlGlow {
     const bowl = this.bowl(id);
     const colored = thing.children[0] as THREE.Mesh;
     // Bakken met dezelfde kleur delen een materiaal, en er mag er maar één oplichten.
-    const material = (colored.material as THREE.MeshLambertMaterial).clone();
+    const material = (colored.material as THREE.MeshStandardMaterial).clone();
     material.emissive.copy(material.color);
     material.emissiveIntensity = 0;
     colored.material = material;

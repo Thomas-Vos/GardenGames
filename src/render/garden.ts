@@ -32,10 +32,10 @@ export interface GardenView {
 }
 
 const lambert = (color: string, map?: THREE.Texture) =>
-  new THREE.MeshLambertMaterial({ color, map: map ?? null, flatShading: true });
+  new THREE.MeshStandardMaterial({ color, map: map ?? null, flatShading: true });
 
 /** De felle zon maakt kleuren voller. Iets matter geverfd komt een kleur in beeld uit zoals hij bedoeld is. */
-function painted(color: string): THREE.MeshLambertMaterial {
+function painted(color: string): THREE.MeshStandardMaterial {
   const paint = lambert(color);
   const { h, s, l } = paint.color.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
   paint.color.setHSL(h, s * 0.68, l * 0.92, THREE.SRGBColorSpace);
@@ -43,7 +43,7 @@ function painted(color: string): THREE.MeshLambertMaterial {
 }
 
 /** Zelfde texture, maar met een eigen herhaling per vlak. */
-function tiled(texture: THREE.Texture, x: number, y: number): THREE.MeshLambertMaterial {
+function tiled(texture: THREE.Texture, x: number, y: number): THREE.MeshStandardMaterial {
   const copy = texture.clone();
   copy.repeat.set(x, y);
   copy.needsUpdate = true;
@@ -291,7 +291,7 @@ export function buildGarden(): GardenView {
   const { sandbox } = layout;
   const pit = group(sandbox.x, sandbox.z, sandbox.turn);
   const plume = featherShape();
-  const plumes = ['#f0ede6', '#9a603c', '#3b3b42'].map((color) => new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
+  const plumes = ['#f0ede6', '#9a603c', '#3b3b42'].map((color) => new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide }));
   [[-0.58, 0.3, 0.6], [-0.3, -0.38, 2.4], [0.18, 0.36, 4], [0.62, -0.14, 1.2], [0.4, -0.42, 5.2]].forEach(([x, z, angle], i) => {
     add(plume, plumes[i % plumes.length]!, x!, SAND_HEIGHT + 0.003, z!, pit).rotation.y = angle!;
   });
@@ -305,7 +305,7 @@ export function buildGarden(): GardenView {
     points.setXYZ(i, (along * cloth.length) / 2, cloth.height(along) + across ** 2 * cloth.rim(along), across * cloth.halfWidth(along));
   }
   clothShape.computeVertexNormals();
-  add(clothShape, new THREE.MeshLambertMaterial({ map: tex.stripes(), side: THREE.DoubleSide, flatShading: true }), hammock.x, 0, hammock.z);
+  add(clothShape, new THREE.MeshStandardMaterial({ map: tex.stripes(), side: THREE.DoubleSide, flatShading: true }), hammock.x, 0, hammock.z);
 
   // Losse bladeren en bloemen buigen mee, dus die botsen niet.
   layout.plants.forEach(({ x, z }, i) => {
@@ -344,7 +344,7 @@ export function buildGarden(): GardenView {
   // --- Tekst en schroeven op het bord met de kamercode ---
   const sign = new TextBoard(512, 320, PALETTE.parchment, PALETTE.espresso);
   const boardFront = layout.sign.x + signBoard.thickness;
-  const board = add(new THREE.PlaneGeometry(1.18, 0.7375), new THREE.MeshLambertMaterial({ map: sign.texture }), boardFront + 0.003, signBoard.middle, layout.sign.z);
+  const board = add(new THREE.PlaneGeometry(1.18, 0.7375), new THREE.MeshStandardMaterial({ map: sign.texture }), boardFront + 0.003, signBoard.middle, layout.sign.z);
   board.rotation.y = Math.PI / 2;
   board.castShadow = false;
   // Vier schroeven, door het bord heen in de paal van de schutting.
@@ -365,7 +365,7 @@ export function buildGarden(): GardenView {
     }
     // Start heeft een dikkere rand dan de rest.
     const plate = id === 'start' ? 0.93 : 1;
-    const face = add(new THREE.PlaneGeometry(0.62 * plate, 0.3617 * plate), new THREE.MeshLambertMaterial({ map: text.texture }), 0, 0.5, bowlBoard.front + 0.003, g);
+    const face = add(new THREE.PlaneGeometry(0.62 * plate, 0.3617 * plate), new THREE.MeshStandardMaterial({ map: text.texture }), 0, 0.5, bowlBoard.front + 0.003, g);
     face.castShadow = false;
     return text;
   };

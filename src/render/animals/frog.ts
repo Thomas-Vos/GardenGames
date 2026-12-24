@@ -94,7 +94,7 @@ function createParts() {
       painted(new THREE.CylinderGeometry(0.009, 0.012, 1, 6).rotateX(-Math.PI / 2).translate(0, 0, -0.5), '#c4606a'),
       painted(new THREE.IcosahedronGeometry(0.022, 1).scale(1, 0.8, 3).translate(0, 0, -1), '#d0707a'),
     ),
-    skin: new THREE.MeshLambertMaterial({ map: frogSkin(), vertexColors: true, flatShading: true }),
+    skin: new THREE.MeshStandardMaterial({ map: frogSkin(), vertexColors: true, flatShading: true }),
   };
 }
 

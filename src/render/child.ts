@@ -73,7 +73,7 @@ const arm = () => merge(
 export function createChild(): ChildView {
   const root = new THREE.Group();
   root.name = 'kindje';
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true });
   const joint = (parent: THREE.Object3D, geometry: THREE.BufferGeometry, x: number, y: number, z: number) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = 'kindje';

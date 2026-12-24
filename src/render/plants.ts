@@ -253,7 +253,7 @@ export function buildPlant(index: number): { tub: THREE.Mesh; leaves: THREE.Mesh
   const random = seededRandom(811 + index * 97);
   const between: Between = (from, to) => lerp(from, to, random());
   const mesh = (geometry: THREE.BufferGeometry, side: THREE.Side) => {
-    const result = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side }));
+    const result = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side }));
     result.castShadow = result.receiveShadow = true;
     return result;
   };

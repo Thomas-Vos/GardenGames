@@ -111,7 +111,7 @@ function createParts(coat: Coat) {
 }
 
 const cache = new Map<RabbitCoat, ReturnType<typeof createParts>>();
-let skin: THREE.MeshLambertMaterial | null = null;
+let skin: THREE.MeshStandardMaterial | null = null;
 
 export class RabbitModel extends AnimalModel {
   private readonly body = new THREE.Group();
@@ -128,7 +128,7 @@ export class RabbitModel extends AnimalModel {
     super(0.4, 0.62);
     let parts = cache.get(coatName);
     if (!parts) cache.set(coatName, (parts = createParts(COATS[coatName])));
-    const material = (skin ??= new THREE.MeshLambertMaterial({ map: fur(), vertexColors: true, flatShading: true }));
+    const material = (skin ??= new THREE.MeshStandardMaterial({ map: fur(), vertexColors: true, flatShading: true }));
 
     this.root.add(this.body);
     this.part(this.body, parts.body, material);

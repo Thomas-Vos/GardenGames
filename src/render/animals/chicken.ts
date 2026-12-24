@@ -127,7 +127,7 @@ const createParts = (plumage: Plumage) => ({
 });
 
 const cache = new Map<ChickenPlumage, ReturnType<typeof createParts>>();
-let skin: THREE.MeshLambertMaterial | null = null;
+let skin: THREE.MeshStandardMaterial | null = null;
 
 export class ChickenModel extends AnimalModel {
   private readonly body = new THREE.Group();
@@ -139,7 +139,7 @@ export class ChickenModel extends AnimalModel {
     super(0.4, 0.55);
     let parts = cache.get(plumageName);
     if (!parts) cache.set(plumageName, (parts = createParts(PLUMAGES[plumageName])));
-    const material = (skin ??= new THREE.MeshLambertMaterial({ map: feathers(), vertexColors: true, flatShading: true }));
+    const material = (skin ??= new THREE.MeshStandardMaterial({ map: feathers(), vertexColors: true, flatShading: true }));
 
     this.root.add(this.body);
     this.part(this.body, parts.body, material);

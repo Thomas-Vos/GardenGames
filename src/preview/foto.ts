@@ -7,7 +7,11 @@ import { hideHouse } from '../maps/hideHouse';
 import { orchard } from '../maps/orchard';
 import type { GameMap } from '../maps/types';
 import { yard } from '../maps/yard';
+import { bakeAll } from '../render/baker';
+import { drum, inMetres, slab } from '../render/metric';
 import { SceneView, type AnimalView } from '../render/scene';
+import { surface } from '../render/surface';
+import { recipes, type SurfaceName } from '../render/surfaces';
 import type { AnimalKind } from '../sim/animals';
 import { groundHeight } from '../sim/pigeon';
 
@@ -23,6 +27,8 @@ interface Shot {
   /** Kijkhoek in graden, voor een close-up. */
   view?: number;
   animals: readonly Spot[];
+  /** Laat in plaats van de tuin dit zien. */
+  stage?: () => THREE.Object3D;
 }
 
 const animal = (kind: AnimalKind, x: number, z: number, yaw: number, speed = 0): Spot => ({ kind, x, z, yaw, speed });
@@ -67,10 +73,34 @@ export const SHOTS: Record<string, Shot> = {
   'dieren-klein': portrait('hedgehog', 'frog'),
 };
 
+/** Eén oppervlak op een vloer, een muur, een bol, een balk en een paal. Alles op ware grootte. */
+function samples(name: SurfaceName): THREE.Object3D {
+  const stage = new THREE.Group();
+  const material = surface(name);
+  const show = (shape: THREE.BufferGeometry, x: number, y: number, z: number) => {
+    const mesh = new THREE.Mesh(shape, material);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = mesh.receiveShadow = true;
+    stage.add(mesh);
+    return mesh;
+  };
+  show(slab(6, 0.1, 5), 0, -0.05, 0);
+  show(slab(6, 2.4, 0.2), 0, 1.2, -1.2);
+  show(inMetres(new THREE.SphereGeometry(0.3, 64, 48)), -0.75, 0.3, 0).geometry.computeVertexNormals();
+  show(slab(1, 0.16, 0.16, 'long'), 0.35, 0.08, 0.35).rotation.y = 0.4;
+  show(drum(0.14, 0.14, 0.7), 0.9, 0.35, -0.4);
+  return stage;
+}
+for (const name of Object.keys(recipes) as SurfaceName[]) {
+  SHOTS[`oppervlak-${name}`] = { map: garden, from: [0.2, 0.85, 2], to: [0, 0.42, -0.4], view: 48, animals: [], stage: () => samples(name) };
+}
+
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const view = new SceneView(canvas, garden);
 const camera = view['camera'] as THREE.PerspectiveCamera;
+const scene = view['scene'] as THREE.Scene;
 let shown: Shot | null = null;
+let stage: THREE.Object3D | null = null;
 
 /** Eén beeld van deze plek. */
 function draw(shot: Shot, dt: number, time: number): void {
@@ -95,14 +125,21 @@ function draw(shot: Shot, dt: number, time: number): void {
 }
 
 const api = {
-  names: Object.keys(SHOTS),
+  names: Object.keys(SHOTS).filter((name) => !name.startsWith('oppervlak-')),
   /** Zet een plek klaar: alle dieren zijn geland en alles is geladen. */
   async show(name: string): Promise<void> {
     const shot = SHOTS[name];
-    if (!shot) throw new Error(`Er is geen plek "${name}". Kies uit: ${api.names.join(', ')}`);
+    if (!shot) throw new Error(`Er is geen plek "${name}". Kies uit: ${Object.keys(SHOTS).join(', ')}`);
     shown = null;
     view.setMap(shot.map);
     view.clearAnimals();
+    stage?.removeFromParent();
+    stage = shot.stage?.() ?? null;
+    if (stage) {
+      view.garden.root.visible = false;
+      scene.add(stage);
+      bakeAll();
+    } else if (shot.map === garden || shot.map === hideHouse) view.garden.root.visible = true;
     await document.fonts.ready;
     for (let i = 0; i < 90; i++) draw(shot, 1 / 30, i < 80 ? 0 : 1 / 60);
     shown = shot;

@@ -140,8 +140,8 @@ export function buildHedge(minX: number, maxX: number, z: number, style = WILD_H
   };
 
   addCore();
-  const wood = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  const foliage = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+  const wood = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true });
+  const foliage = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
   const greens = style.greens.map((color) => new THREE.Color(color));
   const place = new THREE.Object3D();
   const color = new THREE.Color();
@@ -217,7 +217,7 @@ export function buildHedge(minX: number, maxX: number, z: number, style = WILD_H
     }
     const core = new THREE.Mesh(
       triangles(points, colors),
-      new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }),
+      new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }),
     );
     core.castShadow = core.receiveShadow = true;
     root.add(core);

@@ -32,7 +32,7 @@ const WINDOWS: Opening[] = [
   { z: 0.2, y: 6.2, width: 0.9, height: 1.1, panes: 2 },
 ];
 
-function repeated(texture: THREE.Texture, x: number, y: number): THREE.MeshLambertMaterial {
+function repeated(texture: THREE.Texture, x: number, y: number): THREE.MeshStandardMaterial {
   texture.repeat.set(x, y);
   return lambert('#ffffff', texture);
 }
