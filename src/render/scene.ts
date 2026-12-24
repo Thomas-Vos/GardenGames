@@ -11,7 +11,7 @@ import { createChild, type ChildView } from './child';
 import { buildFalcon } from './falcon';
 import { Fallen } from './fallen';
 import { buildGarden, type GardenView } from './garden';
-import { bake, bakeGarden } from './bake';
+import { bakeGarden } from './bake';
 import { bakeAgain, bakeSome, isBaking } from './baker';
 import { Daylight } from './daylight';
 import { EXPOSURE } from './film';
@@ -187,7 +187,8 @@ export class SceneView {
     this.garden.root.visible = !this.roundGarden;
     const inHouse = map.hide !== undefined;
     if (inHouse && !this.hideHouse) {
-      this.hideHouse = bake(buildHideHouse());
+      this.hideHouse = buildHideHouse();
+      bakeGarden(this.hideHouse, []);
       this.scene.add(this.hideHouse);
     }
     if (this.hideHouse) this.hideHouse.visible = inHouse;
