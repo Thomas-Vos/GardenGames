@@ -114,16 +114,17 @@ export class SceneView {
   private readonly sharpness = new Sharpness(window.devicePixelRatio, quality().ratios);
 
   constructor(private readonly canvas: HTMLCanvasElement, private map: GameMap) {
-    const { post, tier } = quality();
+    const { tier } = quality();
     // Met nabewerking worden de randen al eerder glad gemaakt.
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !post, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !quality().post, powerPreference: 'high-performance' });
+    const post = quality().post && Post.works(this.renderer);
     this.renderer.setPixelRatio(this.sharpness.ratio);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = post ? THREE.NoToneMapping : THREE.CustomToneMapping;
     this.renderer.toneMappingExposure = EXPOSURE;
-    this.post = post ? new Post(this.renderer) : null;
     this.daylight = new Daylight(this.renderer, this.scene);
+    this.post = post ? new Post(this.renderer, this.daylight.sun) : null;
     this.daylight.cover(map);
 
     this.spray = new SandSpray(tier === 'laag');
