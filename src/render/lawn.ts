@@ -11,6 +11,8 @@ const TILE = 0.4;
 /** Hoe ver onder de tuin de grond erbuiten ligt. */
 const OUTSIDE_DROP = 0.03;
 const OUTSIDE = 45;
+/** In zoveel stukjes is een meter grond verdeeld. De heuvels zijn flauw, dus fijner zie je niet. */
+const PER_METER = 6;
 
 interface Reach {
   /** Sprieten per vierkante meter, vlak voor de camera. */
@@ -28,7 +30,7 @@ interface Reach {
 /** Een telefoon tekent minder en bredere sprieten. Daar zie je meer van de grond, dus die lijkt dan ook dichtbij al op gras. */
 function reachFor(detail: number): Reach {
   return {
-    crowd: Math.round(26000 * detail ** 1.45),
+    crowd: Math.round(22000 * detail ** 1.3),
     full: 0.75 + 0.27 * detail,
     end: 6 + 9 * detail,
     wide: 0.0029 + 0.0044 * (1 - detail),
@@ -346,8 +348,7 @@ export class Lawn extends THREE.LOD {
 
   private addGround({ bounds: { minX, maxX, minZ, maxZ }, terrain }: LawnPlan, material: THREE.Material): void {
     const [width, depth] = [maxX - minX, maxZ - minZ];
-    const each = quality().detail > 0.5 ? 10 : 6;
-    const shape = new THREE.PlaneGeometry(width, depth, Math.round(width * each), Math.round(depth * each)).rotateX(-Math.PI / 2).translate((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
+    const shape = new THREE.PlaneGeometry(width, depth, Math.round(width * PER_METER), Math.round(depth * PER_METER)).rotateX(-Math.PI / 2).translate((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
     const { position, uv } = shape.attributes;
     for (let i = 0; i < position!.count; i++) {
       const [x, z] = [position!.getX(i), position!.getZ(i)];

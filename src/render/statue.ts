@@ -195,24 +195,26 @@ Cut carve( vec3 r, vec2 plume, vec4 zone ) {
   float bare = zone.w;
   // Borst en rug: rijen schubben, naar boven toe kleiner.
   float around = atan( side, r.z - 0.01 );
-  vec2 body = feathers( vec2( around * 5.4, ( 1.0 - r.y ) * mix( 21.0, 27.0, r.y ) ), 0.62 );
+  // Elke veer kost de videokaart rekenwerk, dus alleen wat hier echt zit rekenen we uit.
+  vec2 body = zone.z < 0.7 && zone.x < 1.0 && zone.y < 1.0 ? feathers( vec2( around * 5.4, ( 1.0 - r.y ) * mix( 21.0, 27.0, r.y ) ), 0.62 ) : vec2( 0.0 );
   float bodyHigh = 0.0095;
   // De kop: fijne veertjes die vanaf de snavel naar achteren lopen.
   vec3 fromBeak = r - vec3( 0.0, 0.872, 0.105 );
-  vec2 face = feathers( vec2( atan( side, fromBeak.y ) * 8.5, length( fromBeak ) * 62.0 ), 0.7 );
+  vec2 face = zone.z > 0.3 ? feathers( vec2( atan( side, fromBeak.y ) * 8.5, length( fromBeak ) * 62.0 ), 0.7 ) : vec2( 0.0 );
   vec2 cut = mix( body * vec2( bodyHigh, 1.0 ), face * vec2( 0.0026, 0.7 ), smoothstep( 0.3, 0.7, zone.z ) );
   // De vleugel: dekveren die steeds langer worden, en daaronder de slagpennen.
-  float line = 0.3 - 0.06 * plume.x + 0.02 * cos( plume.x * 9.0 );
-  vec2 cover = feathers( vec2( plume.x * 2.7 + 9.0, 7.2 * ( 1.0 - exp( - plume.y * 4.4 ) ) ), 0.55 ) * vec2( 0.0095, 1.0 );
-  vec2 long_ = quills( plume.x * 3.1 + 0.4 * plume.y, plume.y ) * vec2( 0.0085, 1.0 );
-  float over = smoothstep( line, line - 0.002, plume.y );
-  long_.y = max( long_.y, ( 1.0 - smoothstep( 0.0, 0.016, plume.y - line ) ) );
-  cut = mix( cut, mix( long_, cover + vec2( 0.006, 0.0 ), over ), zone.x );
-  // Een richel langs de voorrand van de vleugel.
-  cut.x += zone.x * 0.004 * smoothstep( -0.72, -0.86, plume.x );
+  if ( zone.x > 0.0 ) {
+    float line = 0.3 - 0.06 * plume.x + 0.02 * cos( plume.x * 9.0 );
+    vec2 cover = feathers( vec2( plume.x * 2.7 + 9.0, 7.2 * ( 1.0 - exp( - plume.y * 4.4 ) ) ), 0.55 ) * vec2( 0.0095, 1.0 );
+    vec2 long_ = quills( plume.x * 3.1 + 0.4 * plume.y, plume.y ) * vec2( 0.0085, 1.0 );
+    float over = smoothstep( line, line - 0.002, plume.y );
+    long_.y = max( long_.y, ( 1.0 - smoothstep( 0.0, 0.016, plume.y - line ) ) );
+    cut = mix( cut, mix( long_, cover + vec2( 0.006, 0.0 ), over ), zone.x );
+    // Een richel langs de voorrand van de vleugel.
+    cut.x += zone.x * 0.004 * smoothstep( -0.72, -0.86, plume.x );
+  }
   // De staart.
-  vec2 fan = quills( r.x * 34.0 + 0.5, r.y ) * vec2( 0.007, 1.0 );
-  cut = mix( cut, fan, zone.y );
+  if ( zone.y > 0.0 ) cut = mix( cut, quills( r.x * 34.0 + 0.5, r.y ) * vec2( 0.007, 1.0 ), zone.y );
   float mark = 0.0;
   // Snavel, washuid, neusgat en de lijn van de bek.
   if ( r.y > 0.7 ) {
@@ -273,8 +275,20 @@ function carved(key: string, helpers: string, height: string, paint: string): TH
           vec3 facing = inverseTransformDirection( normalize( vNormal ), viewMatrix );
           float roughHere = 0.9;
           bend0 = heightAt( vRest, vPlume, vZone, cut );
-          bendX = heightHere( vRest + dFdx( vRest ), vPlume + dFdx( vPlume ), vZone + dFdx( vZone ) ) - bend0;
-          bendY = heightHere( vRest + dFdy( vRest ), vPlume + dFdy( vPlume ), vZone + dFdy( vZone ) ) - bend0;
+          vec3 restX = dFdx( vRest ), restY = dFdy( vRest );
+          float pixel = sqrt( dot( restX, restX ) + dot( restY, restY ) );
+          // Van ver zijn de veren smaller dan een beeldpunt. Dan vervagen ze, anders wordt de valk gespikkeld.
+          float clear = 1.0 - 0.85 * smoothstep( 0.0035, 0.012, pixel );
+          cut.deep = mix( 0.3, cut.deep, clear );
+          bendX = dFdx( bend0 ) * clear;
+          bendY = dFdy( bend0 ) * clear;
+          vec2 plumeX = dFdx( vPlume ), plumeY = dFdy( vPlume );
+          vec4 zoneX = dFdx( vZone ), zoneY = dFdy( vZone );
+          // Van dichtbij rekenen we de helling precies uit. Van ver is het verschil tussen buurpunten goed genoeg, en drie keer zo snel.
+          if ( pixel < 0.0035 ) {
+            bendX = heightHere( vRest + restX, vPlume + plumeX, vZone + zoneX ) - bend0;
+            bendY = heightHere( vRest + restY, vPlume + plumeY, vZone + zoneY ) - bend0;
+          }
           ${paint}`)
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = roughHere;')
         .replace('#include <clearcoat_normal_fragment_begin>', '#include <clearcoat_normal_fragment_begin>\nnormal = carvedNormal( normal, bendX, bendY );');

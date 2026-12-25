@@ -52,22 +52,39 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
   };
 }
 
+/** Van zo ver zie je niet meer hoe fijn een valk gebeeldhouwd is. */
+const SIMPLE_FROM = 3.4;
+
 /** De twee valken waar de tuin naar heet. */
 function buildStatues(root: THREE.Object3D): void {
   const { stone, wood } = falconLayout.statues;
-  // De schaduw komt van een grove versie die je zelf niet ziet: aan de rand van een schaduw tellen de veren niet mee.
-  // Op een langzaam apparaat is de valk zelf al zo grof.
+  // De schaduw komt van een grove versie die je zelf niet ziet: aan de rand van een schaduw tellen de veren niet mee. Van een
+  // afstand is die ook mooi genoeg om te zien. Op een langzaam apparaat is de valk zelf al zo grof.
   const unseen = quality().tier === 'laag' ? null : new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   for (const [name, { x, z, turn, size, head, lean, foot }, material] of [['stenen valk', stone, falconStone()], ['houten valk', wood, falconOak()]] as const) {
+    const place = (object: THREE.Object3D) => {
+      object.name = name;
+      object.position.set(x, falcon.terrain(x, z) + foot, z);
+      object.rotation.y = turn;
+      object.scale.setScalar(size);
+      root.add(object);
+    };
     const statue = new THREE.Mesh(falconStatue({ head, lean }), material);
-    const caster = unseen ? new THREE.Mesh(falconStatue({ head, lean }, true), unseen) : statue;
-    statue.receiveShadow = caster.castShadow = true;
-    for (const mesh of new Set([statue, caster])) {
-      mesh.name = name;
-      mesh.position.set(x, falcon.terrain(x, z) + foot, z);
-      mesh.rotation.y = turn;
-      mesh.scale.setScalar(size);
-      root.add(mesh);
+    statue.name = name;
+    statue.receiveShadow = true;
+    if (unseen) {
+      const simple = new THREE.Mesh(falconStatue({ head, lean }, true), material);
+      simple.name = name;
+      simple.receiveShadow = true;
+      const lod = new THREE.LOD().addLevel(statue).addLevel(simple, SIMPLE_FROM, 0.05);
+      lod.userData.apart = true;
+      place(lod);
+      const caster = new THREE.Mesh(simple.geometry, unseen);
+      caster.castShadow = true;
+      place(caster);
+    } else {
+      statue.castShadow = true;
+      place(statue);
     }
   }
 }
