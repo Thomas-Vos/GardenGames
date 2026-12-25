@@ -30,7 +30,7 @@ export function buildYard(): YardView {
   dye(view.root);
   bakeGarden(view.root, hinges);
   slice(view.root);
-  lighten(view.root);
+  lighten(view.root, hinges);
   return view;
 }
 

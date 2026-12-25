@@ -45,9 +45,14 @@ export function dye(root: THREE.Object3D): void {
 }
 
 const HEAVY = ['houtOud', 'hout', 'houtDonker', 'baksteenGeel', 'baksteenRood', 'tegel', 'schors', 'schorsGlad', 'berkenbast', 'struikgewas', 'bladeren', 'trossen', 'canvas', 'kei', 'schaduw'];
-/** Op een telefoon geven alleen de grote dingen schaduw. Kozijnen, buizen en spijkers mis je niet. */
-export function lighten(root: THREE.Object3D): void {
-  if (!isRich()) root.traverse((part) => { if (part instanceof THREE.Mesh && !HEAVY.includes((part.material as THREE.Material).name)) part.castShadow = false; });
+/**
+ * Op een telefoon geven alleen de grote dingen schaduw. Kozijnen, buizen en spijkers mis je niet, maar wat in `moving` zit wel:
+ * zonder schaduw schijnt de zon dwars door een dichte deur.
+ */
+export function lighten(root: THREE.Object3D, moving: readonly THREE.Object3D[]): void {
+  if (isRich() || moving.includes(root)) return;
+  if (root instanceof THREE.Mesh && !HEAVY.includes((root.material as THREE.Material).name)) root.castShadow = false;
+  for (const part of root.children) lighten(part, moving);
 }
 
 /** Vanaf zoveel driehoeken gaat een vorm in stukken, als hij ook verder dan `apart` meter reikt. */
