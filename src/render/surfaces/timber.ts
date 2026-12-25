@@ -268,42 +268,4 @@ export const timber = {
         p.rough = 0.88 + 0.08 * grain;
       }`,
   },
-  /** Gevlochten wilgentenen om staanders heen. u loopt opzij en v omhoog, dus zonder `grain`. */
-  vlechthout: {
-    metres: [1.2, 0.6],
-    relief: 0.022,
-    cavity: 1,
-    glsl: /* glsl */`
-      void paint(vec2 uv, inout Paint p) {
-        // Twijgen van bijna twee centimeter, elk met zijn eigen bochtje. Elke rij gaat andersom om de staanders.
-        float y = uv.y * 32.0 + (cloud(uv, vec2(3.0, 6.0), 2, 1.0) - 0.5) * 1.6 + (cloud(uv, vec2(9.0, 24.0), 2, 11.0) - 0.5) * 0.7;
-        float row = floor(y), id = mod(row, 32.0);
-        float post = uv.x * 6.0 + 0.25;
-        float swing = cos(3.14159265 * (post + row));
-        vec4 r = hash4(vec2(id, 3.0));
-        float across = (fract(y) - 0.5) * 2.0;
-        float thin = 0.96 + 0.14 * r.x + 0.1 * (cloud(uv, vec2(12.0, 1.0), 2, r.y * 30.0) - 0.5);
-        float twig = sqrt(max(0.0, 1.0 - pow(across / thin, 2.0)));
-        float bark = cloud(uv, vec2(16.0, 420.0), 3, r.z * 40.0), blotch = cloud(uv, vec2(9.0, 30.0), 4, r.w * 40.0);
-        vec3 c = mix(mix(hex(0x54463a), hex(0x7a6853), r.x), mix(hex(0x6b5b4a), hex(0x8f836f), r.y), blotch);
-        c = mix(c, hex(0x6d6a5e), smoothstep(0.5, 0.8, blotch) * 0.5) * (0.78 + 0.4 * bark);
-        // Knoppen en zijtakjes die eraf gesneden zijn.
-        vec2 bud = vec2(fract(uv.x * 7.0 + r.z * 7.0) - 0.5, across * 0.5) * vec2(9.0, 3.2);
-        float scar = 1.0 - smoothstep(0.35, 0.6, length(bud - vec2(0.0, r.w - 0.5)));
-        c = mix(c, hex(0xa08c6a), scar * 0.6);
-        // De staander zie je waar de twijg erachterlangs gaat.
-        float px = (fract(post + 0.5) - 0.5) / 6.0 * METRES.x;
-        float pole = sqrt(max(0.0, 1.0 - pow(px / 0.014, 2.0)));
-        float front = 0.54 + 0.24 * swing + 0.42 * (twig - 1.0);
-        float stake = 0.26 + 0.3 * pole;
-        float isStake = step(front, stake) * step(0.02, pole);
-        float grain = cloud(uv, vec2(420.0, 14.0), 3, 9.0);
-        c = mix(c, mix(hex(0x5a4a3a), hex(0x7d6c57), grain), isStake);
-        float height = max(front, isStake * stake);
-        p.color = c * (0.45 + 0.55 * smoothstep(0.0, 0.36, height));
-        p.height = height + 0.03 * (bark - 0.5) + 0.03 * scar;
-        p.rough = 0.8 + 0.12 * bark;
-        p.ao = 0.4 + 0.6 * smoothstep(0.1, 0.5, height);
-      }`,
-  },
 } satisfies Record<string, Recipe>;

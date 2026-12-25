@@ -118,8 +118,7 @@ export function shrub(options: ShrubOptions): THREE.Group {
 }
 
 /**
- * Een uiterlijk voor `bush` in een map: dan tekent `buildThing` geen bal maar een echte struik van dit soort. Voor een
- * losse kleine bal (een bloem) gebruik je `blooming`.
+ * Het uiterlijk van een struik van dit soort. `growBush` tekent hem.
  */
 export function leafy(kind: ShrubKind, bloom?: THREE.ColorRepresentation): THREE.Material {
   const material = coreMaterial().clone();
@@ -127,39 +126,11 @@ export function leafy(kind: ShrubKind, bloom?: THREE.ColorRepresentation): THREE
   return material;
 }
 
-/** Een uiterlijk voor een kleine losse `bush`: een bloem in deze kleur in plaats van een balletje. */
-export function blooming(kind: BloomKind, color: THREE.ColorRepresentation): THREE.Material {
-  const material = coreMaterial().clone();
-  material.userData.bloom = { kind, color };
-  return material;
-}
-
 type Foliage = Pick<ShrubOptions, 'kind' | 'bloom'>;
-interface Bloom { kind: BloomKind; color: THREE.ColorRepresentation }
-export const foliageOf = (look: THREE.Material) => look.userData.foliage as Foliage | undefined;
-export const bloomOf = (look: THREE.Material) => look.userData.bloom as Bloom | undefined;
+const foliageOf = (look: THREE.Material) => look.userData.foliage as Foliage | undefined;
 
 /** Tekent een bal uit de map als struik, met het midden op nul. */
 export function growBush(look: THREE.Material, radius: number, seed: number): THREE.Group {
   const { core, leaves } = ballOfLeaves({ ...foliageOf(look)!, radius, seed });
   return new THREE.Group().add(core, ...leaves);
-}
-
-export interface Bud { look: THREE.Material; at: THREE.Vector3; radius: number }
-
-/** Tekent balletjes uit de map als bloemen. Ze kijken van het midden van het voorwerp af. */
-export function growBlooms(buds: readonly Bud[]): THREE.InstancedMesh[] {
-  if (!buds.length) return [];
-  const middle = buds.reduce((sum, { at }) => sum.add(at), new THREE.Vector3()).divideScalar(buds.length);
-  const lowest = Math.min(...buds.map(({ at }) => at.y));
-  const byLook = new Map<THREE.Material, Spot[]>();
-  buds.forEach(({ look, at, radius }, i) => {
-    const { kind, color } = bloomOf(look)!;
-    const random = seededRandom(i * 91 + Math.round(at.x * 1000));
-    const grow = at.clone().sub(middle.clone().setY(lowest - 0.12)).normalize();
-    const spots = byLook.get(look) ?? [];
-    byLook.set(look, spots);
-    spots.push({ at, grow, spin: random() * 6.28, size: (radius * 1.25) / BLOOMS[kind].radius, tint: vary(color, 0.14, random) });
-  });
-  return [...byLook].map(([look, spots]) => markLoose(scatter(BLOOMS[bloomOf(look)!.kind].shape(0), leafMaterial(), spots), 'leaves'));
 }

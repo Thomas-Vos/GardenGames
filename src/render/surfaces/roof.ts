@@ -94,28 +94,4 @@ export const roof = {
         p.rough = mix(0.9, 0.5, max(tar, bald * 0.6));
       }`,
   },
-  /** Zinken dak met een staande naad om de 60 cm. v loopt omhoog. */
-  zinkdak: {
-    metres: [1.2, 1.6],
-    relief: 0.026,
-    metal: 0.75,
-    glsl: /* glsl */`
-      void paint(vec2 uv, inout Paint p) {
-        float x = (fract(uv.x * 2.0 + 0.5) - 0.5) * 0.6 + (cloud(uv, vec2(1.0, 3.0), 2, 3.0) - 0.5) * 0.004;
-        float side = floor(uv.x * 2.0 + 0.5);
-        float seam = 1.0 - smoothstep(0.004, 0.0075, abs(x));
-        float foot = 1.0 - smoothstep(0.006, 0.03, abs(x));
-        // Verweerd zink is dof blauwgrijs, met lichte wolken en strepen van de regen.
-        float cloudy = cloud(uv, 7.0, 6, 1.0), streak = cloud(uv, vec2(60.0, 3.0), 5, 2.0), sand = cloud(uv, 520.0, 2, 4.0);
-        vec3 c = mix(vec3(0.52, 0.545, 0.57), vec3(0.62, 0.64, 0.655), smoothstep(0.2, 0.8, cloudy * 0.7 + streak * 0.3));
-        c *= 0.95 + 0.1 * sand + 0.05 * (hash(vec2(mod(side, 2.0), 8.0)) - 0.5);
-        c = mix(c, vec3(0.75, 0.76, 0.75), smoothstep(0.55, 0.9, streak) * 0.25);
-        c = mix(c, c * vec3(0.62, 0.62, 0.6), foot * (1.0 - seam) * (0.35 + 0.4 * streak));
-        float oil = cloud(uv, vec2(2.0, 3.0), 2, 6.0);
-        p.color = c;
-        // Dun plaatwerk is nooit helemaal vlak.
-        p.height = 0.1 + 0.07 * (oil - 0.5) + 0.82 * seam + 0.004 * (sand - 0.5);
-        p.rough = 0.5 + 0.2 * cloudy + 0.12 * (streak - 0.5) + 0.12 * foot;
-      }`,
-  },
 } satisfies Record<string, Recipe>;

@@ -352,18 +352,4 @@ export const hard = {
         p.rough = 0.42 + 0.12 * mottle + 0.1 * skin + 0.12 * vein;
       }`,
   },
-  /** Kaarsvet: melkachtig, met gestolde druipers langs v. */
-  kaarsvet: {
-    metres: [0.3, 0.3],
-    relief: 0.003,
-    scale: 0.25,
-    cavity: 0.3,
-    glsl: /* glsl */`
-      void paint(vec2 uv, inout Paint p) {
-        float drip = cloud(uv, vec2(50.0, 7.0), 2, 1.0), soft = cloud(uv, 24.0, 3, 2.0);
-        p.color = mix(hex(0xe2d8c2), hex(0xece5d5), drip * 0.6 + soft * 0.4);
-        p.height = 0.3 + 0.55 * smoothstep(0.45, 0.8, drip) + 0.15 * soft;
-        p.rough = 0.36 + 0.16 * soft;
-      }`,
-  },
 } satisfies Record<string, Recipe>;

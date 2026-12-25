@@ -257,47 +257,6 @@ export const masonry = {
         p.rough = 0.84 + 0.1 * sand - 0.12 * step(0.72, crystal.z) + 0.06 * lichen;
       }`,
   },
-  /** Gebakken straatklinkers in keperverband, van 20 bij 10 cm, met zand en mos in de voegen. */
-  klinkers: {
-    metres: [1.6, 1.6],
-    relief: 0.016,
-    scale: 2,
-    glsl: /* glsl */`
-      void paint(vec2 uv, inout Paint p) {
-        vec2 m = uv * 16.0 + (vec2(cloud(uv, 3.0, 2, 3.0), cloud(uv, 3.0, 2, 47.0)) - 0.5) * 0.12;
-        vec2 cell = floor(m);
-        // Om en om een liggende en een staande steen van twee vakjes.
-        float turnOf = mod(cell.x - cell.y, 4.0);
-        bool lies = turnOf < 1.5;
-        vec2 first = lies ? cell - vec2(turnOf, 0.0) : cell - vec2(0.0, 3.0 - turnOf);
-        vec2 f = (m - first - (lies ? vec2(1.0, 0.5) : vec2(0.5, 1.0))) * 0.1;
-        if (!lies) f = vec2(f.y, -f.x);
-        vec2 id = wrap(first, vec2(16.0));
-        vec4 r = hash4(id + 3.0), s = hash4(id + 60.0);
-        f = turn((s.x - 0.5) * 0.03) * f + (s.yz - 0.5) * 0.002;
-        float crumble = cloud(uv, 70.0, 3, 9.0), grain = cloud(uv, 650.0, 2, 1.0), lumpy = cloud(uv, 38.0, 4, r.w * 50.0);
-        float edge = roundRect(f, vec2(0.0965, 0.0465) - r.xy * 0.0012, 0.004) + (crumble - 0.5) * 0.004 + (cloud(uv, 380.0, 2, 5.0) - 0.5) * 0.0014;
-        float stone = 1.0 - smoothstep(-0.0008, 0.0008, edge), dome = 1.0 - smoothstep(-0.009, 0.0, edge);
-        float chips = smoothstep(0.66, 0.8, cloud(uv, 48.0, 3, 15.0)) * smoothstep(-0.02, -0.002, edge);
-        float pits = dots(uv, 170.0, 0.25, 4.0);
-        vec3 tone = mix(vec3(0.345, 0.25, 0.225), vec3(0.475, 0.345, 0.3), smoothstep(0.0, 0.7, r.x));
-        tone = mix(tone, vec3(0.53, 0.415, 0.35), smoothstep(0.8, 1.0, r.x));
-        tone = mix(tone, vec3(0.31, 0.27, 0.27), smoothstep(0.72, 0.95, r.y) * 0.8);
-        tone *= 0.84 + 0.28 * lumpy + 0.2 * (grain - 0.5);
-        // Glad gelopen in het midden, vuil langs de randen.
-        tone = mix(tone, tone * 0.7, smoothstep(-0.014, 0.0, edge) * 0.55 + pits * 0.4);
-        tone = mix(tone, vec3(0.45, 0.4, 0.33), smoothstep(0.5, 0.8, cloud(uv, 6.0, 4, 23.0)) * 0.3);
-        float sand = cloud(uv, 300.0, 3, 21.0);
-        float moss = smoothstep(0.42, 0.62, cloud(uv, 7.0, 4, 71.0) + (cloud(uv, 120.0, 2, 72.0) - 0.5) * 0.25);
-        vec3 joint = mix(vec3(0.36, 0.31, 0.24) * (0.7 + 0.5 * sand), mix(vec3(0.165, 0.175, 0.1), vec3(0.31, 0.32, 0.195), sand), moss);
-        // Mos kruipt een stukje over de rand.
-        float creep = moss * smoothstep(-0.006, -0.001, edge + (sand - 0.5) * 0.012);
-        p.color = mix(joint, mix(tone, joint, creep), stone);
-        float top = 0.66 + 0.14 * (r.w - 0.5) + dot(f, (s.zw - 0.5) * vec2(1.6, 3.0)) + 0.12 * (lumpy - 0.5) + 0.05 * (grain - 0.5) - 0.12 * pits - 0.25 * chips;
-        p.height = mix(0.22 + 0.12 * sand + 0.18 * moss * (0.5 + sand), top + creep * 0.06, dome);
-        p.rough = mix(0.95, 0.78 + 0.12 * grain + 0.08 * creep, stone);
-      }`,
-  },
   /** Gebakken klei zonder voegen, voor wat steen voor steen getekend wordt: een rollaag, losse klinkers, een nokvorst. De tint geeft de kleur. */
   gebakkenKlei: {
     metres: [0.8, 0.8],
@@ -340,32 +299,6 @@ export const masonry = {
         p.height = 0.55 + 0.3 * (big - 0.5) + 0.22 * (mid - 0.5) + 0.2 * (sand - 0.5) + 0.12 * (grit.y - 0.3) - 0.3 * holes;
         p.rough = 0.88 + 0.08 * sand - 0.06 * stain;
         p.alpha = 1.0 - green * 0.6;
-      }`,
-  },
-  /** Leisteen: gekloofd, dus in dunne laagjes met scherpe randjes. */
-  leisteen: {
-    metres: [1.2, 1.2],
-    relief: 0.012,
-    glsl: /* glsl */`
-      /** Eén breukvlak: schollen met elk hun eigen hoogte. */
-      vec2 flake(vec2 uv, vec2 perMetre, float seed) {
-        vec2 n = fit(perMetre);
-        vec2 jag = vec2(cloud(uv, perMetre * 3.0, 4, seed + 4.0), cloud(uv, perMetre * 3.0, 4, seed + 5.0)) - 0.5;
-        vec3 c = cells(uv * n + jag * 0.8 + seed, n, 1.0);
-        return vec2(c.z, 1.0 - smoothstep(0.0, 0.06, c.y));
-      }
-      void paint(vec2 uv, inout Paint p) {
-        vec2 a = flake(uv, vec2(3.0, 2.2), 1.0), b = flake(uv, vec2(8.0, 5.0), 11.0), d = flake(uv, vec2(21.0, 13.0), 23.0);
-        float wave = cloud(uv, vec2(5.0, 3.0), 3, 31.0), ripple = cloud(uv, vec2(20.0, 75.0), 4, 6.0), sand = cloud(uv, 600.0, 2, 3.0);
-        float level = a.x * 0.4 + b.x * 0.28 * step(0.45, a.x) + d.x * 0.12 * step(0.5, b.x);
-        float edge = max(a.y, max(b.y * step(0.45, a.x), d.y * step(0.5, b.x)) * 0.7);
-        vec3 c = mix(vec3(0.235, 0.25, 0.262), vec3(0.33, 0.342, 0.346), level * 0.6 + ripple * 0.45) * (0.9 + 0.2 * sand);
-        // Roest uit het ijzer in de steen, en een groenige gloed.
-        c = mix(c, vec3(0.36, 0.31, 0.25), smoothstep(0.5, 0.85, cloud(uv, 6.0, 6, 8.0)) * 0.45);
-        c = mix(c, vec3(0.3, 0.325, 0.285), smoothstep(0.4, 0.8, cloud(uv, 8.0, 5, 9.0)) * 0.4);
-        p.color = c * (1.0 + 0.18 * edge * (sand - 0.2));
-        p.height = 0.08 + level + 0.25 * (wave - 0.5) + 0.09 * (ripple - 0.5) + 0.03 * (sand - 0.5);
-        p.rough = 0.62 + 0.2 * ripple + 0.1 * (sand - 0.5);
       }`,
   },
 } satisfies Record<string, Recipe>;
