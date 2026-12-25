@@ -9,6 +9,7 @@ import { drum, inMetres } from './metric';
 import { clearGlass, windowFrame } from './panes';
 import { plants } from './plants';
 import { quality } from './quality';
+import type { Daylight, Indoors } from './rooms';
 import { surface } from './surface';
 import { seededRandom } from './textures';
 
@@ -42,6 +43,22 @@ const roofAt = (x: number) => RIDGE - Math.abs(x - MIDDLE) * SLOPE;
 interface Hole { from: number; to: number; bottom: number; top: number }
 const WINDOWS: readonly Hole[] = [-2.93, 0.93].map((x) => ({ from: x - 0.41, to: x + 0.41, bottom: 1.02, top: 1.84 }));
 const DOORWAY: Hole = { from: door.x - door.width / 2, to: door.x + door.width / 2, bottom: 0, top: door.height };
+
+/** Van de buitenkant tot hier zitten de planken. Binnen valt daar het licht van de schuur op. */
+const SHELL = BOARD * 2;
+/**
+ * Het licht binnen: door de ramen en de deur. Het wordt één keer uitgerekend, met de deuren open. Zolang ze dicht zijn staat
+ * iedereen hier te wachten, en dan moet je elkaar ook goed kunnen zien.
+ */
+export const BARN_LIGHT: Indoors = {
+  rooms: [{ min: [LEFT + SHELL, 0, BACK + SHELL], max: [RIGHT - SHELL, EAVES, FRONT - SHELL], wall: SHELL * 0.95, walls: '#a08468', floor: '#8d7455' }],
+  daylight: [
+    ...WINDOWS.map((hole): Daylight => ({ axis: 'z', at: FRONT - SHELL, ...hole, strength: 1.5, sunny: wall })),
+    { axis: 'z', at: FRONT - SHELL, ...DOORWAY, strength: 1.1, shine: 0, sunny: wall },
+  ],
+  lamps: [],
+  solids: [],
+};
 
 const old = (tint: THREE.ColorRepresentation) => surface('houtDonker', { tint, vertexColors: true, patches: 0.2 });
 /** Kaal hout dat nooit regen ziet: bruin gebleven en stoffig. */
