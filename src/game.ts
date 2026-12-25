@@ -47,6 +47,8 @@ import { tagLabel, tagNews } from './ui/tagHud';
 import { Ui, hostName, startBowlText, type Label, type UiState } from './ui/ui';
 
 const STEP_MS = STEP * 1000;
+/** Is er zoveel milliseconden niets getekend, dan staat de pagina op de achtergrond en loopt het spel op een eigen timer door. */
+const HIDDEN_MS = 100;
 /** Zoveel stappen onthoudt het spel een sprong die je net vóór het landen indrukt. */
 const JUMP_MEMORY = 4;
 /** Zoveel stappen wacht een gekozen emote tot je stilstaat op de grond. */
@@ -258,7 +260,10 @@ export class Game {
     });
     this.ready = Promise.all([this.network.start(), claimTabKey(this.tab, browserHold).then((key) => (this.tabKey = key))]);
     if (!this.ui.openPanel) this.departPlanned();
-    startTicker(STEP_MS, () => this.tick());
+    startTicker(STEP_MS, () => {
+      const now = performance.now();
+      if (now - this.lastFrame > HIDDEN_MS) this.tick(now);
+    });
     const loop = (now: number) => {
       this.frame(now);
       requestAnimationFrame(loop);
@@ -281,8 +286,7 @@ export class Game {
 
   // --- Vaste stappen ---
 
-  private tick(): void {
-    const now = performance.now();
+  private tick(now: number): void {
     // Na een lange pauze, zoals een dichtgeklapte laptop, niet alles inhalen.
     if (now - this.simulated > 500) this.simulated = now - 500;
     while (now - this.simulated >= STEP_MS) {
@@ -503,9 +507,11 @@ export class Game {
   private frame(now: number): void {
     const dt = Math.min(0.1, Math.max(0, now - this.lastFrame) / 1000);
     this.lastFrame = now;
-    const clock = performance.now();
-    const alpha = Math.min(1, Math.max(0, (clock - this.simulated) / STEP_MS));
-    const poses = this.room.poses(clock / 1000, alpha);
+    // De stappen lopen in de maat van het scherm. Een losse timer loopt er steeds net naast: dan staat je dier even stil
+    // en springt het daarna vooruit, en de camera springt mee.
+    if (now - this.simulated >= STEP_MS) this.tick(now);
+    const alpha = Math.min(1, Math.max(0, (now - this.simulated) / STEP_MS));
+    const poses = this.room.poses(now / 1000, alpha);
     const self = this.viewed(poses);
     if (!self) return;
 
