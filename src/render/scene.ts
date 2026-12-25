@@ -13,7 +13,7 @@ import { buildFalcon } from './falcon';
 import { Fallen } from './fallen';
 import { buildGarden, type GardenView } from './garden';
 import { bakeGarden } from './bake';
-import { bakeAgain, bakeSome, isBaking } from './baker';
+import { bakeAgain, bakeFirst, bakeSome, isBakingFirst } from './baker';
 import { Daylight } from './daylight';
 import { EXPOSURE } from './film';
 import { buildHideHouse } from './hideHouse';
@@ -63,6 +63,10 @@ const RESTART_TIME = 0.6;
 const LONGEST_VEIL = 5;
 /** Zoveel nieuwe materialen komen er achter de sluier per beeld bij. */
 const NEW_PER_FRAME = 4;
+/** En zoveel geven we er per beeld aan de browser om te vertalen. */
+const TRANSLATED_PER_FRAME = 8;
+/** En om de zoveel beelden daarna één van wat er buiten beeld staat. */
+const LATER_EVERY = 3;
 
 interface Animal {
   kind: AnimalKind;
@@ -93,6 +97,14 @@ export type AnimalView = AnimalPose & { id: number; kind?: AnimalKind };
 export interface ScreenPoint {
   x: number;
   y: number;
+}
+
+/** Een materiaal dat nog nooit getekend is, met alles wat ervan gemaakt is. */
+interface Newcomer {
+  material: THREE.Material;
+  objects: THREE.Object3D[];
+  /** Hoe ver de browser is met de shader. */
+  state: 'nieuw' | 'bezig' | 'klaar';
 }
 
 export class SceneView {
@@ -132,12 +144,14 @@ export class SceneView {
   private frames = 0;
   /** Zoveel seconden mag de sluier nog blijven. */
   private veil = 0;
-  /** Hoe ver de browser is met de shaders van deze tuin. */
-  private shaders: 'nieuw' | 'bezig' | 'klaar' = 'nieuw';
-  /** Materialen die nog nooit getekend zijn, met wat ervan gemaakt is. Die komen achter de sluier een paar tegelijk aan de beurt. */
-  private unseen: [THREE.Material, THREE.Object3D[]][] | null = null;
-  /** Wat achter de sluier ook getekend wordt als het buiten beeld staat. */
-  private uncropped: THREE.Object3D[] = [];
+  /** Zijn de shaders van de nabewerking vertaald? */
+  private isPostReady = false;
+  /** Is van deze tuin al bekend wat er nog nooit getekend is? */
+  private isSorted = false;
+  /** Materialen die nog nooit getekend zijn en wel in beeld. Die komen achter de sluier een paar tegelijk aan de beurt. */
+  private unseen: Newcomer[] = [];
+  /** Materialen buiten beeld. Die volgen als de sluier weg is. */
+  private later: Newcomer[] = [];
 
   constructor(private readonly canvas: HTMLCanvasElement, private map: GameMap) {
     const { tier } = quality();
@@ -150,6 +164,7 @@ export class SceneView {
     this.renderer.toneMappingExposure = EXPOSURE;
     this.daylight = new Daylight(this.renderer, this.scene);
     this.post = post ? new Post(this.renderer, this.daylight.sun) : null;
+    void Promise.resolve(this.post?.prepare()).then(() => { this.isPostReady = true; });
     this.daylight.cover(map);
     this.reflections = new Reflections(this.renderer, this.scene);
     this.reflections.cover(map);
@@ -208,11 +223,11 @@ export class SceneView {
   /** Een tuin waar de oppervlakken nog niet van klaar zijn, blijft even achter een sluier. */
   private unveil(ready: boolean): void {
     this.veil = ready ? 0 : LONGEST_VEIL;
-    this.unseen?.forEach(([material]) => { material.visible = true; });
-    this.unseen = null;
-    this.uncropped.forEach((object) => { object.frustumCulled = true; });
-    this.uncropped = [];
-    if (!ready) this.shaders = 'nieuw';
+    for (const { material } of this.unseen.splice(0)) material.visible = true;
+    if (!ready) {
+      this.isSorted = false;
+      this.later = [];
+    }
     this.canvas.classList.toggle('veiled', !ready);
   }
 
@@ -459,43 +474,58 @@ export class SceneView {
   }
 
   /**
-   * Laat de browser de shaders van deze tuin vertalen, en zegt of dat klaar is. Wie eerder tekent, wacht op elke shader
-   * apart, en dan staat de hele pagina stil.
+   * Zet op een rij wat er nog nooit getekend is. De videokaart maakt een materiaal pas echt klaar als hij het voor het eerst
+   * tekent. Voor een hele tuin ineens duurt dat seconden, en al die tijd reageert ook het menu niet. Daarom een paar per
+   * beeld: eerst wat je ziet, en de rest als de sluier weg is.
    */
-  private hasShaders(): boolean {
-    if (this.shaders === 'nieuw') {
-      this.shaders = 'bezig';
-      const { map } = this;
-      const done = this.post ? this.post.translate(this.scene, this.camera) : this.renderer.compileAsync(this.scene, this.camera);
-      void done.then(() => { if (map === this.map) this.shaders = 'klaar'; });
-    }
-    return this.shaders === 'klaar';
+  private sortNewcomers(): void {
+    this.isSorted = true;
+    this.camera.updateMatrixWorld();
+    this.scene.updateMatrixWorld();
+    const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
+    const all = new Map<THREE.Material, Newcomer>();
+    const seen = new Set<Newcomer>();
+    this.scene.traverseVisible((object) => {
+      const { material } = object as Partial<THREE.Mesh>;
+      for (const one of Array.isArray(material) ? material : material ? [material] : []) if (one.visible) {
+        const newcomer = all.get(one) ?? { material: one, objects: [], state: 'nieuw' };
+        all.set(one, newcomer);
+        newcomer.objects.push(object);
+        if (!object.frustumCulled || view.intersectsObject(object)) seen.add(newcomer);
+      }
+    });
+    this.unseen = [...seen];
+    this.later = [...all.values()].filter((newcomer) => !seen.has(newcomer));
+    bakeFirst(new Set(this.unseen.flatMap(({ material }) => (material as Partial<THREE.MeshStandardMaterial>).map ?? [])));
+    for (const { material } of this.unseen) material.visible = false;
   }
 
-  /**
-   * De videokaart maakt een materiaal pas echt klaar als hij het voor het eerst tekent. Voor een hele tuin ineens duurt dat
-   * seconden, en al die tijd reageert ook het menu niet. Daarom hier een paar per beeld. Zegt of alles geweest is.
-   */
-  private rehearse(): boolean {
-    if (!this.unseen) {
-      const all = new Map<THREE.Material, THREE.Object3D[]>();
-      this.scene.traverseVisible((object) => {
-        const { material } = object as Partial<THREE.Mesh>;
-        for (const one of Array.isArray(material) ? material : material ? [material] : []) if (one.visible) all.set(one, [...(all.get(one) ?? []), object]);
-      });
-      this.unseen = [...all];
-      this.unseen.forEach(([material]) => { material.visible = false; });
-      return false;
-    }
-    for (const [material, objects] of this.unseen.splice(0, NEW_PER_FRAME)) {
-      material.visible = true;
-      // Ook wat achter je staat: anders hapert het als je je voor het eerst omdraait.
-      for (const object of objects) if (object.frustumCulled) {
-        object.frustumCulled = false;
-        this.uncropped.push(object);
+  /** Laat de browser een paar shaders vertalen. Wie eerder tekent, wacht op elke shader apart, en dan staat de hele pagina stil. */
+  private translateSome(): void {
+    const next = [...this.unseen, ...this.later].filter(({ state }) => state === 'nieuw').slice(0, TRANSLATED_PER_FRAME);
+    const translate = () => {
+      for (const newcomer of next) {
+        newcomer.state = 'bezig';
+        void Promise.all(newcomer.objects.map((object) => this.renderer.compileAsync(object, this.camera, this.scene))).then(() => { newcomer.state = 'klaar'; });
       }
-    }
-    return this.unseen.length === 0;
+    };
+    if (this.post) this.post.within(translate);
+    else translate();
+  }
+
+  /** Haalt er een paar uit de rij die de browser vertaald heeft. */
+  private takeReady(from: Newcomer[], count: number): Newcomer[] {
+    const ready = from.filter(({ state }) => state === 'klaar').slice(0, count);
+    for (const newcomer of ready) from.splice(from.indexOf(newcomer), 1);
+    return ready;
+  }
+
+  /** Tekent één keer iets dat buiten beeld staat. Anders hapert het als je je voor het eerst omdraait. */
+  private drawLater(): () => void {
+    const [newcomer] = this.frames % LATER_EVERY === 0 ? this.takeReady(this.later, 1) : [];
+    const culled = newcomer?.objects.filter(({ frustumCulled }) => frustumCulled) ?? [];
+    for (const object of culled) object.frustumCulled = false;
+    return () => { for (const object of culled) object.frustumCulled = true; };
   }
 
   /** Met `hurry` wordt er nergens op gewacht: dan is dit beeld meteen af, hoe lang het ook duurt. */
@@ -506,9 +536,16 @@ export class SceneView {
     if (hurry) this.unveil(true);
     if (this.veil > 0) {
       this.veil -= dt;
-      if (this.veil > 0 && !this.hasShaders()) return;
-      if (this.veil <= 0 || (this.rehearse() && !isBaking() && !isLighting())) this.unveil(true);
+      if (!this.isSorted) this.sortNewcomers();
+      const fresh = this.isPostReady ? this.takeReady(this.unseen, NEW_PER_FRAME) : [];
+      for (const { material } of fresh) material.visible = true;
+      this.translateSome();
+      // Achter de sluier heeft tekenen alleen zin als er iets nieuws bij komt.
+      if (this.veil > 0 && (!this.isPostReady || (this.unseen.length > 0 && fresh.length === 0))) return;
+      if (this.veil <= 0 || (this.unseen.length === 0 && !isBakingFirst() && !isLighting() && !this.reflections.isMissing)) this.unveil(true);
     }
+    const isReady = this.unseen.length === 0 && !isBakingFirst() && !isLighting();
+    const restore = this.veil > 0 ? null : this.drawLater();
     if (this.sharpness.frame(dt)) this.post?.use(this.sharpness.step);
     this.resize();
     const { shadowEvery = 1 } = this.sharpness.step;
@@ -525,8 +562,9 @@ export class SceneView {
     }
     this.daylight.update();
     this.motes.update(this.time, this.canvas.height, this.calm.matches);
-    this.reflections.update(this.camera, dt, this.motes.root);
+    this.reflections.update(this.camera, dt, this.motes.root, isReady ? this.later.map(({ material }) => material) : null);
     if (this.post) this.post.render(this.scene, this.camera);
     else this.renderer.render(this.scene, this.camera);
+    restore?.();
   }
 }

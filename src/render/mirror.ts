@@ -20,6 +20,8 @@ const MIRROR_LAYER = 1;
 /** Verder dan dit van het water is een dier niet te zien in de spiegeling. */
 const REACH = 5;
 const FOOT_COUNT = 6;
+/** Net als het gewone beeld, zie `Post`. Anders moet de videokaart elk materiaal opnieuw klaarmaken. */
+const SAMPLES = 4;
 
 type Bounds = Pick<GameMap['bounds'], 'minX' | 'maxX' | 'minZ' | 'maxZ'>;
 
@@ -121,6 +123,14 @@ export class Mirror {
 
 const mirrors: Mirror[] = [];
 
+/** Neemt een beeld punt voor punt over. */
+const copier = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  uniforms: { picture: { value: null } }, depthTest: false, depthWrite: false,
+  vertexShader: 'void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
+  fragmentShader: 'uniform sampler2D picture;\nvoid main() { gl_FragColor = texelFetch( picture, ivec2( gl_FragCoord.xy ), 0 ); }',
+}));
+copier.frustumCulled = false;
+
 /** Is dit nu in de tuin te zien? Een andere tuin staat uit. */
 function isShown(object: THREE.Object3D, scene: THREE.Scene): boolean {
   let at: THREE.Object3D | null = object;
@@ -143,13 +153,15 @@ export class Reflections {
   private map: GameMap | null = null;
   /** De camera staat pas goed na het eerste beeld, en dan zijn ook de schaduwen er. */
   private frames = 0;
-  /** Op de foto ontbraken nog oppervlakken. */
-  private isEarly = false;
+  /** Van deze tuin zijn er nog geen foto's. */
+  isMissing = false;
+  /** Op de foto's ontbrak nog iets, dus ze moeten later over. */
+  private isPartial = false;
 
   /** Moet er zijn voordat de eerste tuin gebouwd wordt, want water en glas willen weten of er iets te spiegelen valt. */
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly scene: THREE.Scene) {
     drawsLight = drawsFloats(renderer);
-    this.picture = canReflect() ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: quality().tier === 'hoog' ? 4 : 0 }) : null;
+    this.picture = canReflect() ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: SAMPLES }) : null;
     renderer.domElement.addEventListener('webglcontextrestored', () => this.forget());
   }
 
@@ -161,19 +173,27 @@ export class Reflections {
 
   private forget(): void {
     this.frames = 0;
-    this.isEarly = false;
+    this.isMissing = canReflect();
+    this.isPartial = false;
   }
 
-  /** `adrift` is wat door de lucht zweeft: dat hoort niet stil op een foto te staan. */
-  update(camera: THREE.PerspectiveCamera, dt: number, adrift: THREE.Object3D): void {
+  /**
+   * `adrift` is wat door de lucht zweeft: dat hoort niet stil op een foto te staan. `absent` zijn de materialen die de
+   * videokaart nog niet klaar heeft: die laten we weg, en dan komt er later een betere foto. Zolang het null is wachten we.
+   */
+  update(camera: THREE.PerspectiveCamera, dt: number, adrift: THREE.Object3D, absent: readonly THREE.Material[] | null): void {
     const { scene, map } = this;
     if (!map) return;
     const shown = mirrors.filter(({ surface }) => isShown(surface, scene));
     this.follow(shown, dt);
     if (!canReflect()) return;
-    if (this.frames++ === 1 || (this.isEarly && !isBaking())) {
-      this.isEarly = isBaking();
+    const isPartial = absent !== null && (absent.length > 0 || isBaking());
+    if (this.frames++ > 0 && absent && (this.isMissing || (this.isPartial && !isPartial))) {
+      this.isMissing = false;
+      this.isPartial = isPartial;
+      for (const material of absent) material.visible = false;
       this.photograph(map, shown, adrift);
+      for (const material of absent) material.visible = true;
     }
     camera.updateMatrixWorld();
     const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -228,12 +248,28 @@ export class Reflections {
     const target = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     const eye = new THREE.CubeCamera(near, 90, target);
     eye.position.copy(at);
+    eye.coordinateSystem = renderer.coordinateSystem;
+    eye.updateCoordinateSystem();
     eye.updateMatrixWorld();
     const were = hidden.map(({ visible }) => visible);
     for (const object of hidden) object.visible = false;
     const { autoUpdate } = renderer.shadowMap;
     renderer.shadowMap.autoUpdate = false;
-    eye.update(renderer, scene);
+    // Een kubus kan niet op dezelfde manier getekend worden als het gewone beeld, en dan maakt de videokaart elk materiaal
+    // nog een keer klaar. Dat duurt seconden. Daarom eerst naar een vlak beeld van dezelfde soort, en dat overnemen.
+    const flat = new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, samples: SAMPLES, depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType) });
+    const before = renderer.getRenderTarget();
+    copier.material.uniforms.picture!.value = flat.texture;
+    (eye.children as THREE.PerspectiveCamera[]).forEach((side, i, { length }) => {
+      renderer.setRenderTarget(flat);
+      renderer.render(scene, side);
+      target.texture.generateMipmaps = i === length - 1;
+      renderer.setRenderTarget(target, i);
+      renderer.render(copier, side);
+    });
+    renderer.setRenderTarget(before);
+    flat.depthTexture?.dispose();
+    flat.dispose();
     renderer.shadowMap.autoUpdate = autoUpdate;
     hidden.forEach((object, i) => (object.visible = were[i]!));
     into.picture.value = target.texture;

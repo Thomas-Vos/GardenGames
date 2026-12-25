@@ -186,19 +186,23 @@ export class Post {
     target.dispose();
   }
 
-  /** Laat de browser alle shaders vast vertalen, naast het spel. Klaar als het eerste beeld daar niet meer op hoeft te wachten. */
-  async translate(scene: THREE.Scene, camera: THREE.PerspectiveCamera): Promise<void> {
-    const { renderer, quad, flat, target, look, calm, blur, down, up, develop } = this;
-    const before = renderer.getRenderTarget();
-    // Waar je op tekent, telt mee in de shader.
-    renderer.setRenderTarget(target);
-    const jobs: Promise<unknown>[] = [renderer.compileAsync(scene, camera)];
-    for (const material of [look, calm, blur, down, up, develop]) {
+  /** Doe `job` alsof er in het beeld van deze nabewerking getekend wordt. Waar je op tekent, telt mee in de shader. */
+  within<T>(job: () => T): T {
+    const before = this.renderer.getRenderTarget();
+    this.renderer.setRenderTarget(this.target);
+    const result = job();
+    this.renderer.setRenderTarget(before);
+    return result;
+  }
+
+  /** Laat de browser alvast de shaders van de nabewerking zelf vertalen. */
+  async prepare(): Promise<void> {
+    const { renderer, quad, flat, look, calm, blur, down, up, develop } = this;
+    const jobs = this.within(() => [look, calm, blur, down, up, develop].map((material) => {
       if (material === develop) renderer.setRenderTarget(null);
       quad.material = material;
-      jobs.push(renderer.compileAsync(quad, flat));
-    }
-    renderer.setRenderTarget(before);
+      return renderer.compileAsync(quad, flat);
+    }));
     await Promise.all(jobs);
   }
 

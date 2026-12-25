@@ -27,13 +27,16 @@ float getShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowInte
   if ( spot.x < 0.0 || spot.x > 1.0 || spot.y < 0.0 || spot.y > 1.0 || spot.z > 1.0 ) return 1.0;
   float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;
   float gap = 0.0;
-  ${GAPS.slice(0, -1).map((from, i) => {
-    const at = `vogelDiskSample( ${i}, ${GAPS.length - 1}, phi ) * ${(SOFT.most * 0.8).toFixed(2)}`;
-    return `{ vec2 o = ${at}; gap += ( 1.0 - texture( shadowMap, vec3( spot.xy + o * texel, spot.z + dot( o, lean ) - ${(from / SHADOW_DEPTH).toFixed(6)} ) ) ) * ${((GAPS[i + 1]! - from) / SHADOW_DEPTH).toFixed(6)}; }`;
-  }).join('\n  ')}
+  const vec2 STEPS[ ${GAPS.length - 1} ] = vec2[](${GAPS.slice(0, -1).map((from, i) => `vec2( ${(from / SHADOW_DEPTH).toFixed(6)}, ${((GAPS[i + 1]! - from) / SHADOW_DEPTH).toFixed(6)} )`).join(', ')});
+  // Altijd 0, maar dat weet de videokaart vooraf niet. Daardoor schrijft hij deze lussen niet uit, en dat scheelt laadtijd.
+  int first = int( min( shadowIntensity, 0.0 ) );
+  for ( int i = first; i < ${GAPS.length - 1}; i ++ ) {
+    vec2 o = vogelDiskSample( i, ${GAPS.length - 1}, phi ) * ${(SOFT.most * 0.8).toFixed(2)};
+    gap += ( 1.0 - texture( shadowMap, vec3( spot.xy + o * texel, spot.z + dot( o, lean ) - STEPS[ i ].x ) ) ) * STEPS[ i ].y;
+  }
   float soft = clamp( gap * shadowRadius, ${SOFT.least.toFixed(2)}, ${SOFT.most.toFixed(2)} );
   float light = 0.0;
-  for ( int i = 0; i < ${taps}; i ++ ) {
+  for ( int i = first; i < ${taps}; i ++ ) {
     vec2 o = vogelDiskSample( i, ${taps}, phi ) * soft;
     light += texture( shadowMap, vec3( spot.xy + o * texel, spot.z + dot( o, lean ) ) );
   }

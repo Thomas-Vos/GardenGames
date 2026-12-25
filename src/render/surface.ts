@@ -25,11 +25,15 @@ uniform float worldTime;
 uniform vec2 worldWind;
 uniform vec3 worldSun;
 float placeHash(vec3 p) { p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+/** Ruis van 0 tot 1. Rekent de acht hoekpunten van een vakje met vier tegelijk uit: dat scheelt veel bij het vertalen. */
 float placeNoise(vec3 x) {
   vec3 i = floor(x), f = fract(x);
   f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(placeHash(i), placeHash(i + vec3(1, 0, 0)), f.x), mix(placeHash(i + vec3(0, 1, 0)), placeHash(i + vec3(1, 1, 0)), f.x), f.y),
-    mix(mix(placeHash(i + vec3(0, 0, 1)), placeHash(i + vec3(1, 0, 1)), f.x), mix(placeHash(i + vec3(0, 1, 1)), placeHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  vec3 low = fract(i * 0.3183099 + vec3(0.71, 0.113, 0.419)) * 17.0, high = fract((i + 1.0) * 0.3183099 + vec3(0.71, 0.113, 0.419)) * 17.0;
+  vec4 a = vec4(low.x, high.x, low.x, high.x), b = vec4(low.yy, high.yy), ab = a * b, sum = a + b;
+  vec4 at = mix(fract(ab * low.z * (sum + low.z)), fract(ab * high.z * (sum + high.z)), f.z);
+  at.xy = mix(at.xy, at.zw, f.y);
+  return mix(at.x, at.y, f.x);
 }
 ${ROOMS_GLSL}`;
 
@@ -85,10 +89,10 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
       .replace('#include <color_fragment>', `#include <color_fragment>
         float patchy = placeNoise( vPlace * 0.9 ) * 0.6 + placeNoise( vPlace * 3.7 + 9.0 ) * 0.4;
         diffuseColor.rgb *= 1.0 + ( patchy - 0.5 ) * 2.0 * ${own.patches};
-        #ifdef HAS_GRIME
+        if ( ${own.grime} > 0.0 ) {
           float low = 1.0 - smoothstep( 0.0, 0.18 + 0.34 * placeNoise( vPlace * vec3( 5.0, 1.0, 5.0 ) ), vPlace.y );
           diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.42, 0.44, 0.33 ), low * ${own.grime} );
-        #endif`)
+        }`)
       .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
         #if defined( SHINES_THROUGH ) && NUM_DIR_LIGHTS > 0
           // De zon van achteren door een blad heen.
@@ -102,11 +106,9 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
         // Ook onder een bed of in een kast moet je een dier nog zien zitten. In het licht merk je hier niets van.
         roomLight = sqrt( roomLight * roomLight + ( 1.0 - outdoors ) * vec3( 0.034, 0.032, 0.03 ) );
         irradiance = irradiance * outdoors + roomLight * PI;
-        #ifdef IS_FUZZY
-          // Haartjes op de rand vangen licht van opzij.
-          float rim = 1.0 - saturate( dot( geometryNormal, geometryViewDir ) );
-          irradiance *= 1.0 + fuzz * 1.6 * rim * rim * rim;
-        #endif
+        // Haartjes op de rand vangen licht van opzij.
+        float rim = 1.0 - saturate( dot( geometryNormal, geometryViewDir ) );
+        irradiance *= 1.0 + fuzz * 1.6 * rim * rim * rim;
         if ( outdoors < 1.0 ) {
           radiance = radiance * outdoors + roomMirror( vPlace, reflect( inverseTransformDirection( - geometryViewDir, viewMatrix ), outward ), material.roughness ) * ( 1.0 - outdoors );
           #ifdef SHINES_THROUGH
@@ -145,7 +147,8 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
     }
     extend?.(shader);
   };
-  material.defines = { ...material.defines, ...((grime > 0 || pooled) && { HAS_GRIME: '' }), ...(shine && { SHINES_THROUGH: '' }), ...(fuzz > 0 && { IS_FUZZY: '' }) };
+  // Elke andere shader kost bij het eerste bezoek een tiende seconde. Vuil en pluis zijn daarom een getal en geen aparte shader.
+  if (shine) material.defines = { ...material.defines, SHINES_THROUGH: '' };
   material.customProgramCacheKey = () => `wereld ${isPacked} ${isPainted} ${pooled} ${key}`;
   return material;
 }

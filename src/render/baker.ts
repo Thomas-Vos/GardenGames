@@ -262,12 +262,17 @@ export function order(name: string, recipe: Recipe): Baked {
     };
     made.set(name, item);
     orders.push(item);
+    // Vertalen kan al terwijl het spel de tuin nog bouwt.
+    if (canBake()) attempt(() => takeOrders());
   }
   return item.baked;
 }
 
 /** Vraagt of de browser klaar is met vertalen, zonder erop te wachten (KHR_parallel_shader_compile). */
 const COMPLETION_STATUS = 0x91b1;
+
+/** Zoveel plaatjes mogen er tegelijk onderweg zijn. Met meer staat de videokaart vol en wacht het spel op elk volgend beeld. */
+const MOST_UNDERWAY = 2;
 
 /** Een plaatje dat getekend is en onderweg is van de videokaart naar het geheugen. */
 interface Parcel { item: Order; buffer: WebGLBuffer; arrived: WebGLSync }
@@ -294,23 +299,31 @@ class Oven {
     return this.waiting.length + this.parcels.length === 0;
   }
 
+  /** Is er nog werk aan iets dat voorgaat? */
+  get isUrgent(): boolean {
+    return [...this.waiting, ...this.parcels].some(({ item }) => urgent.has(item.baked.color));
+  }
+
   /** Zet alle recepten tegelijk aan de gang: de browser vertaalt ze naast elkaar. */
   take(list: readonly Order[]): void {
     for (const item of list) this.waiting.push({ item, program: this.start(`${library(item.recipe)}\n${item.recipe.glsl}\n${PAINT_MAIN}`) });
   }
 
-  /** Doet één stap: een aangekomen plaatje uitpakken, of het volgende tekenen. Geeft onwaar als er nu niets te doen is. */
-  step(mayWait: boolean): boolean {
+  /** Doet één stap: een aangekomen plaatje uitpakken, of het volgende tekenen. */
+  step(mayWait: boolean): 'uitgepakt' | 'getekend' | null {
     const { gl } = this;
     const arrived = this.parcels.findIndex(({ arrived }) => mayWait || gl.getSyncParameter(arrived, gl.SYNC_STATUS) === gl.SIGNALED);
     // Bij wachten eerst alles tekenen en dan pas uitpakken, dan werken de browser en de videokaart door elkaar heen.
     if (arrived >= 0 && !(mayWait && this.waiting.length > 0)) {
       this.unpack(this.parcels.splice(arrived, 1)[0]!);
-      return true;
+      return 'uitgepakt';
     }
-    const ready = mayWait || !this.translatesAside ? 0 : this.waiting.findIndex(({ program }) => gl.getProgramParameter(program, COMPLETION_STATUS) as boolean);
+    const isReady = ({ program }: { program: WebGLProgram }) => mayWait || !this.translatesAside || (gl.getProgramParameter(program, COMPLETION_STATUS) as boolean);
+    if (!mayWait && this.parcels.length >= MOST_UNDERWAY) return null;
+    const first = this.waiting.filter(({ item }) => urgent.has(item.baked.color));
+    const ready = this.waiting.indexOf((first.length > 0 ? first : this.waiting).find(isReady)!);
     const next = ready < 0 ? undefined : this.waiting.splice(ready, 1)[0];
-    if (!next) return false;
+    if (!next) return null;
     try {
       this.make(next.item, this.link(next.program, next.item.name));
     } catch (error) {
@@ -318,7 +331,7 @@ class Oven {
       console.error(error);
     }
     gl.deleteProgram(next.program);
-    return true;
+    return 'getekend';
   }
 
   close(): void {
@@ -424,28 +437,49 @@ class Oven {
 
 let oven: Oven | null = null;
 let isBroken = false;
+/** De kleurenplaatjes die voorgaan, omdat ze nu in beeld zijn. */
+let urgent: ReadonlySet<THREE.Texture> = new Set();
 /** Wie er wacht tot alles klaar is. */
 const waiters: (() => void)[] = [];
 
 /** Er zijn nog plaatjes onderweg. */
 export const isBaking = (): boolean => !isBroken && (orders.length > 0 || oven !== null);
 
+/** Laat deze kleurenplaatjes voorgaan. */
+export const bakeFirst = (textures: ReadonlySet<THREE.Texture>): void => void (urgent = textures);
+/** Zijn er nog plaatjes onderweg die voorgaan? */
+export const isBakingFirst = (): boolean => !isBroken && (orders.some(({ baked }) => urgent.has(baked.color)) || (oven?.isUrgent ?? false));
+
 /** Klaar zodra alles wat nu besteld is op zijn plek zit. */
 export const whenBaked = (): Promise<void> => new Promise((done) => (isBaking() ? waiters.push(done) : done()));
 
-/** Doet niets in de tests, want daar is geen videokaart. */
-function bake(end: number, mayWait: boolean): void {
-  if (!isBaking() || typeof WebGL2RenderingContext === 'undefined') return;
+/** In de tests is geen videokaart. */
+const canBake = (): boolean => !isBroken && typeof WebGL2RenderingContext !== 'undefined';
+
+function takeOrders(): Oven {
+  oven ??= new Oven();
+  if (orders.length > 0) oven.take(orders.splice(0));
+  return oven;
+}
+
+/** Liever effen vlakken dan geen spel. */
+function attempt(job: () => void): void {
   try {
-    oven ??= new Oven();
-    if (orders.length > 0) oven.take(orders.splice(0));
-    while (oven.step(mayWait) && performance.now() < end);
-    if (!oven.isEmpty) return;
+    job();
   } catch (error) {
-    // Liever effen vlakken dan geen spel.
     console.error(error);
     isBroken = true;
   }
+}
+
+function bake(end: number, mayWait: boolean): void {
+  if (!isBaking() || !canBake()) return;
+  attempt(() => {
+    const oven = takeOrders();
+    // Tekenen lijkt niets te kosten, maar de videokaart is er daarna wel even mee bezig. Daarom hooguit één per beeld.
+    for (let done = oven.step(mayWait); done && (mayWait || (done === 'uitgepakt' && performance.now() < end)); done = oven.step(mayWait));
+  });
+  if (oven && !oven.isEmpty && !isBroken) return;
   oven?.close();
   oven = null;
   for (const done of waiters.splice(0)) done();
