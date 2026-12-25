@@ -159,6 +159,8 @@ export class SceneView {
   private isPostReady = false;
   /** Is van deze tuin al bekend wat er nog nooit getekend is? */
   private isSorted = false;
+  /** Hoeveel er achter de sluier nog te doen was toen die ervoor kwam. Telt voor het balkje op het laadscherm. */
+  private toDraw = 0;
   /** Materialen die nog nooit getekend zijn en wel in beeld. Die komen achter de sluier een paar tegelijk aan de beurt. */
   private unseen: Newcomer[] = [];
   /** Materialen buiten beeld. Die volgen als de sluier weg is. */
@@ -236,6 +238,15 @@ export class SceneView {
     this.clearAnimals();
   }
 
+  /** Hoe ver de tuin klaar is, van 0 tot 1. Bij 1 kun je hem zien. */
+  get ready(): number {
+    if (this.veil <= 0) return 1;
+    if (!this.isSorted) return 0;
+    const left = this.unseen.length * 3 + this.later.length;
+    this.toDraw = Math.max(this.toDraw, left);
+    return 0.95 * (1 - left / Math.max(1, this.toDraw));
+  }
+
   /** Een tuin waar de oppervlakken nog niet van klaar zijn, blijft even achter een sluier. */
   private unveil(ready: boolean): void {
     this.veil = ready ? 0 : LONGEST_VEIL;
@@ -243,6 +254,7 @@ export class SceneView {
     for (const { material } of this.unseen.splice(0)) material.visible = true;
     if (!ready) {
       this.isSorted = false;
+      this.toDraw = 0;
       this.later = [];
     }
     this.canvas.classList.toggle('veiled', !ready);

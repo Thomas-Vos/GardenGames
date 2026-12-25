@@ -185,6 +185,15 @@ export const SHOTS: Record<string, Shot> = {
       animal('chicken-brown', 0.42, 2.45, 2.9), animal('rooster', 1.12, 2.75, 2.3), animal('rabbit-dutch', 1.72, 3.3, 1.9), animal('rabbit-brown', -0.45, 2.35, -2.8),
     ],
   },
+  // Voor het laadscherm (public/laden.jpg). Bovenin is plaats voor de naam, onderin voor het bord met het balkje.
+  laden: {
+    map: garden, from: [0.1, 0.55, 4.86], to: [0.02, 0.61, 2], view: 64, animals: [
+      animal('pigeon', -0.5, 3.5, 2.6), animal('hedgehog', 0.02, 3.35, 2.75), animal('frog', 0.55, 3.55, 2.6), animal('chicken-white', -1.9, 2.7, -2.4), animal('rabbit-lop', -1.35, 3.45, -2.3),
+      animal('chicken-brown', 0.55, 2.6, 2.9), animal('rooster', 1.3, 2.95, 2.4), animal('rabbit-dutch', 1.7, 3.6, 2.2), animal('rabbit-brown', -0.42, 2.7, -2.9),
+    ],
+  },
+  // Voor het icoon op je beginscherm (public/icon-512.png).
+  icoon: { map: falcon, from: [6.5, 0.3, 5.8], to: [6.425, 0.272, 4], view: 19.5, animals: [animal('pigeon', 6.43, 4, 2.35)] },
   'tuin-heg': { map: garden, from: [-2.6, 0.75, 0.6], to: [1.6, 0.55, 5], animals: crowd([[-0.4, 2.4, 2.4], [0.8, 3, -2], [1.6, 3.6, 1.2]]) },
   'tuin-huis': { map: garden, from: [0.6, 0.95, 4.2], to: [6, 1.35, 0.4], animals: crowd([[2.2, 3, 0.4], [3.6, 2.8, 2], [4.2, 1.6, -1.4]]) },
   'tuin-hoek': { map: garden, from: [1.2, 0.7, 0.4], to: [-5.4, 0.7, -3.4], animals: crowd([[-1.8, -1.6, 0.8], [-3.2, -2.4, 2.2]]) },

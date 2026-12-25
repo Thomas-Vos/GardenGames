@@ -239,9 +239,14 @@ export class Ui {
     this.dialog.tabIndex = -1;
     if (!this.dialog.open) this.dialog.showModal();
     this.dialog.scrollTop = 0;
-    if (this.usesTouch) this.dialog.focus();
-    else panel.element.querySelector<HTMLElement>('[data-focus]')?.focus();
+    this.focusPanel();
     this.actions.panelChanged(true);
+  }
+
+  /** Zet het toetsenbord klaar in het menu dat open staat. Achter het laadscherm kan dat nog niet, dus daarna nog een keer. */
+  focusPanel(): void {
+    if (this.usesTouch) this.dialog.focus();
+    else this.current?.panel.element.querySelector<HTMLElement>('[data-focus]')?.focus();
   }
 
   close(): void {

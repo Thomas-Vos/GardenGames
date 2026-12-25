@@ -82,6 +82,9 @@ Overal **Fredoka**, op de borden en in beeld. Het lettertype zit in het spel zel
 - Vlakken hebben ronde hoeken en een vaste bruine rand; de actieknoppen op een telefoon zijn helemaal rond
 - Knoppen hebben een dikkere, donkere onderrand en zakken in als je erop drukt
 
+### Laadscherm
+Tijdens het laden zie je een foto van de achtertuin met alle dieren op het kleed, de naam van het spel in crème met een bruine rand, en een bord van perkament met een groen balkje. Erbij staat wat er in de tuin gebeurt, zoals "Het gras wordt gemaaid…". Is de tuin klaar, dan vervaagt de foto en komt het menu. Ga je naar een tuin die nog gemaakt moet worden, dan zie je hetzelfde scherm zonder de naam. De foto komt uit het spel zelf: `npm run foto -- laden`, en `icoon` voor het icoon op je beginscherm.
+
 ## Techniek
 Het spel draait in de webbrowser. Spelers hoeven niets te installeren.
 

@@ -42,6 +42,7 @@ import { startTicker } from './ticker';
 import { fighterName, heartsText } from './ui/freeForAllHud';
 import { FrameRate } from './ui/frameRate';
 import { FullScreen } from './ui/fullScreen';
+import type { LoadingScreen } from './ui/loading';
 import { BAD_INVITE, problems, tripProblem } from './ui/messages';
 import { tagLabel, tagNews } from './ui/tagHud';
 import { Ui, hostName, startBowlText, type Label, type UiState } from './ui/ui';
@@ -121,7 +122,7 @@ export class Game {
   private lastFrame = performance.now();
   private readonly frameRate = new FrameRate();
 
-  constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, private readonly garden: GameMap) {
+  constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, private readonly garden: GameMap, private readonly loading: LoadingScreen) {
     const { settings, isNew } = loadSettings();
     this.settings = settings;
     const wasTooHeavy = this.trial.takeFailure() && isDaring(settings.quality);
@@ -483,6 +484,7 @@ export class Game {
     const { map } = this.room;
     this.watching = null;
     this.gardenSounds.clear();
+    this.loading.travel(map);
     this.view.setMap(map);
     this.view.clearAnimals();
     this.controls.look.face(map.spawn.yaw);
@@ -527,6 +529,7 @@ export class Game {
     this.view.updateFieldOfView(self.speed, dt);
     this.view.showNearBowl(round ? null : this.nearby(self), dt);
     this.view.render(dt);
+    if (this.loading.isOpen && this.loading.update(this.view.ready) && this.ui.openPanel) this.ui.focusPanel();
     const fps = this.frameRate.frame(now);
     if (fps !== null) this.ui.setFrameRate(fps);
 
