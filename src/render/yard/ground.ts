@@ -322,10 +322,7 @@ function paving(parent: THREE.Object3D, { area, w, d, color, seed, gap, missing 
         .translate(x + between(random, -1, 1) * 0.0015, 0.017 - thick / 2 + between(random, -1, 1) * 0.0022, z + between(random, -1, 1) * 0.0015));
     }
   }
-  const floor = flat(put(parent, mergeGeometries(tiles), concrete()));
-  floor.name = 'tegels';
-  // Op zichzelf, want vanaf het gras kijk je er vaak met je rug naartoe.
-  floor.userData.apart = tiles.length > 80;
+  flat(put(parent, mergeGeometries(tiles), concrete())).name = 'tegels';
 }
 
 /** Een tegel die onder een stoelpoot gebroken is: twee stukken met een kiertje ertussen. */

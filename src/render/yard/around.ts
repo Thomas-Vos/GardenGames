@@ -78,7 +78,7 @@ function gardenWall(root: THREE.Group, from: number, to: number, z: number, heig
     const cap = isRich() ? slab(0.056, 0.105, 0.27, 'flat', 0.012) : new THREE.BoxGeometry(0.056, 0.105, 0.27);
     return toned(inMetres(cap, 'flat', true), between(random, 0.55, 0.9)).translate(from + ((i + 0.5) * long) / count, height + 0.05 + between(random, -0.003, 0.003), z + 0.11);
   });
-  flat(put(wall, mergeGeometries(caps), redBrick())).userData.apart = true;
+  flat(put(wall, mergeGeometries(caps), redBrick()));
   for (const [x, width, seed] of [[-3.4, 1.9, 21], [5.2, 2, 23]] as const) {
     creeper(wall, x, height - 0.82, z, { width, height: 0.9, seed, coverage: 0.7, hanging: true }).rotation.y = Math.PI;
   }

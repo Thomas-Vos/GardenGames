@@ -127,12 +127,12 @@ function pantile(x: number): number {
 }
 const PAN = { wide: 0.22, tall: 0.33, wave: 0.042, step: 0.024 };
 
-/** Een stuk van het dakvlak aan de tuinkant met echte golven, want je kijkt er schuin langs omhoog. Op een telefoon is het vlak. */
-function tiledSlope(from: number, long: number, slope: number): THREE.BufferGeometry {
-  if (!isRich()) return inMetres(new THREE.PlaneGeometry(long, slope).rotateX(-Math.PI / 2).translate(from + long / 2, PAN.wave, -slope / 2), 'flat');
+/** Het dakvlak aan de tuinkant met echte golven, want je kijkt er schuin langs omhoog. Op een telefoon is het vlak. */
+function tiledSlope(long: number, slope: number): THREE.BufferGeometry {
+  if (!isRich()) return inMetres(new THREE.PlaneGeometry(long, slope).rotateX(-Math.PI / 2).translate(long / 2, PAN.wave, -slope / 2), 'flat');
   const spots = [0, 0.42, 0.72, 0.9];
   const columns = Math.ceil(long / PAN.wide);
-  const across = Array.from({ length: columns }, (_, i) => spots.map((x) => from + (i + x) * PAN.wide)).flat().concat(from + columns * PAN.wide);
+  const across = Array.from({ length: columns }, (_, i) => spots.map((x) => (i + x) * PAN.wide)).flat().concat(columns * PAN.wide);
   const rows = Math.ceil(slope / PAN.tall);
   const [positions, uvs, index]: [number[], number[], number[]] = [[], [], []];
   for (let row = 0; row < rows; row++) {
@@ -173,9 +173,7 @@ function buildRoof(face: THREE.Object3D, long: number, eaves: number, ridge: num
   /** Een vlak dat op het dak ligt: x langs de goot, -z langs het dak omhoog vanaf de goot, y eruit. */
   const plane = group(roof, 'dak', 0, ridge - (half + OVERHANG) * Math.tan(pitch) + 0.05, OVERHANG);
   plane.rotation.x = pitch;
-  // In drie stukken, want van dichtbij zie je er hooguit één.
-  const part = Math.ceil((long + 0.5) / 3 / PAN.wide) * PAN.wide;
-  for (let i = 0; i < 3; i++) flat(put(plane, tiledSlope(i * part, Math.min(part, long + 0.5 - i * part), slope), tiles, -0.25, 0.012, 0)).userData.apart = true;
+  flat(put(plane, tiledSlope(long + 0.5, slope), tiles, -0.25, 0.012, 0));
   // Het dakbeschot, en de achterkant van het huis die niemand ziet.
   put(plane, timber(long + 0.46, 0.05, slope, 'long'), oldWood(), long / 2, -0.03, -slope / 2 + 0.01);
   const gable = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(0, eaves), new THREE.Vector2(-depth, eaves), new THREE.Vector2(-half, ridge)]), { depth: long, bevelEnabled: false }).rotateY(-Math.PI / 2);

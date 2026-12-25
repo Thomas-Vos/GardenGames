@@ -50,50 +50,104 @@ export function lighten(root: THREE.Object3D): void {
   if (!isRich()) root.traverse((part) => { if (part instanceof THREE.Mesh && !HEAVY.includes((part.material as THREE.Material).name)) part.castShadow = false; });
 }
 
-/** Zoveel driehoeken moet het blad van één soort hebben om op te splitsen, en zo ver moet het uit elkaar staan. */
-const SLICE = { apart: 4, triangles: { rich: 12000, plain: 3500 } };
+/** Vanaf zoveel driehoeken gaat een vorm in stukken, als hij ook verder dan `apart` meter reikt. */
+const SLICE = { apart: 4, triangles: { rich: 8000, plain: 3000 }, most: 6 };
+
+/** Verdeelt plekken (steeds x en z) over buurten. De middelpunten schuiven vanzelf naar waar het druk is. */
+function neighbourhoods(spots: Float32Array, count: number): Uint8Array {
+  const total = spots.length / 2;
+  const centres = Array.from({ length: count }, (_, k) => {
+    const i = Math.floor(((k + 0.5) / count) * total);
+    return { x: spots[i * 2]!, z: spots[i * 2 + 1]! };
+  });
+  const nearest = (i: number) => {
+    let [best, least] = [0, Infinity];
+    centres.forEach(({ x, z }, k) => {
+      const away = (x - spots[i * 2]!) ** 2 + (z - spots[i * 2 + 1]!) ** 2;
+      if (away < least) [best, least] = [k, away];
+    });
+    return best;
+  };
+  // Een steekproef is genoeg om de middelpunten te vinden.
+  const step = Math.max(1, Math.floor(total / 1500));
+  for (let round = 0; round < 8; round++) {
+    const sums = centres.map(() => ({ x: 0, z: 0, n: 0 }));
+    for (let i = 0; i < total; i += step) {
+      const sum = sums[nearest(i)]!;
+      sum.x += spots[i * 2]!;
+      sum.z += spots[i * 2 + 1]!;
+      sum.n++;
+    }
+    sums.forEach(({ x, z, n }, k) => { if (n) centres[k] = { x: x / n, z: z / n }; });
+  }
+  return Uint8Array.from({ length: total }, (_, i) => nearest(i));
+}
+
+/** Een deel van een groep losse kopieën. */
+function sliceCopies(whole: THREE.InstancedMesh, count: number): THREE.Mesh[] {
+  const [place, color] = [new THREE.Matrix4(), new THREE.Color()];
+  const spots = new Float32Array(whole.count * 2);
+  for (let i = 0; i < whole.count; i++) spots.set([whole.instanceMatrix.array[i * 16 + 12]!, whole.instanceMatrix.array[i * 16 + 14]!], i * 2);
+  const owners = neighbourhoods(spots, count);
+  return Array.from({ length: count }, (_, k) => {
+    const own = Array.from(owners.keys()).filter((i) => owners[i] === k);
+    const part = new THREE.InstancedMesh(whole.geometry, whole.material, own.length);
+    own.forEach((i, n) => {
+      whole.getMatrixAt(i, place);
+      part.setMatrixAt(n, place);
+      if (!whole.instanceColor) return;
+      whole.getColorAt(i, color);
+      part.setColorAt(n, color);
+    });
+    return part;
+  });
+}
+
+/** Een deel van een gewone vorm: dezelfde hoekpunten, maar elk stuk tekent alleen zijn eigen driehoeken. */
+function sliceShape(whole: THREE.Mesh<THREE.BufferGeometry>, count: number): THREE.Mesh[] {
+  const { geometry } = whole;
+  const position = geometry.attributes.position!;
+  const corners = geometry.index?.array ?? Uint32Array.from({ length: position.count }, (_, i) => i);
+  const spots = new Float32Array((corners.length / 3) * 2);
+  for (let i = 0; i < corners.length; i += 3) spots.set([position.getX(corners[i]!), position.getZ(corners[i]!)], (i / 3) * 2);
+  const owners = neighbourhoods(spots, count);
+  const lists: number[][] = Array.from({ length: count }, () => []);
+  owners.forEach((k, i) => lists[k]!.push(corners[i * 3]!, corners[i * 3 + 1]!, corners[i * 3 + 2]!));
+  const at = new THREE.Vector3();
+  return lists.map((list) => {
+    const shape = new THREE.BufferGeometry();
+    for (const [name, attribute] of Object.entries(geometry.attributes)) shape.setAttribute(name, attribute);
+    shape.setIndex(new THREE.BufferAttribute(Uint32Array.from(list), 1));
+    const box = new THREE.Box3();
+    for (const i of list) box.expandByPoint(at.fromBufferAttribute(position, i));
+    shape.boundingBox = box;
+    shape.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    return new THREE.Mesh(shape, whole.material);
+  });
+}
+
 /**
- * Samengevoegd blad staat door de hele tuin en wordt dan altijd helemaal getekend. Hier gaat het in drie stukken, zodat de
- * planten achter je rug niets kosten.
+ * Na het samenvoegen loopt één vorm door de hele tuin, en die wordt dan altijd helemaal getekend. Hier gaan de grootste in
+ * stukken per hoek van de tuin, zodat wat achter je rug staat niets kost.
  */
 export function slice(root: THREE.Object3D): void {
-  const [place, at, color] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Color()];
-  const most = SLICE.triangles[isRich() ? 'rich' : 'plain'];
-  const all: THREE.InstancedMesh[] = [];
-  root.traverse((part) => { if (part instanceof THREE.InstancedMesh) all.push(part); });
+  root.updateMatrixWorld(true);
+  const all: THREE.Mesh<THREE.BufferGeometry>[] = [];
+  root.traverse((part) => { if (part instanceof THREE.Mesh && !(part.geometry instanceof THREE.InstancedBufferGeometry) && !(part.parent instanceof THREE.LOD)) all.push(part); });
+  const least = SLICE.triangles[isRich() ? 'rich' : 'plain'];
   for (const whole of all) {
-    const each = (whole.geometry.index ?? whole.geometry.attributes.position!).count / 3;
-    whole.computeBoundingSphere();
-    if (each * whole.count < most || whole.boundingSphere!.radius < SLICE.apart) continue;
-    const spots = Array.from({ length: whole.count }, (_, i) => {
-      whole.getMatrixAt(i, place);
-      at.setFromMatrixPosition(place);
-      return { i, x: at.x, z: at.z };
-    });
-    // Drie middelpunten die vanzelf naar de drukste plekken schuiven.
-    let centres = [0, 1, 2].map((k) => spots[Math.floor(((k + 0.5) / 3) * spots.length)]!).map(({ x, z }) => ({ x, z }));
-    const nearest = ({ x, z }: { x: number; z: number }) => centres.reduce((best, c, k) => (Math.hypot(c.x - x, c.z - z) < Math.hypot(centres[best]!.x - x, centres[best]!.z - z) ? k : best), 0);
-    for (let round = 0; round < 6; round++) {
-      const owners = spots.map(nearest);
-      centres = centres.map((old, k) => {
-        const own = spots.filter((_, n) => owners[n] === k);
-        return own.length ? { x: own.reduce((sum, { x }) => sum + x, 0) / own.length, z: own.reduce((sum, { z }) => sum + z, 0) / own.length } : old;
-      });
-    }
-    const owners = spots.map(nearest);
-    for (let k = 0; k < centres.length; k++) {
-      const own = spots.filter((_, n) => owners[n] === k);
-      if (!own.length) continue;
-      const part = new THREE.InstancedMesh(whole.geometry, whole.material, own.length);
+    const { geometry } = whole;
+    const isCopies = whole instanceof THREE.InstancedMesh;
+    const triangles = ((geometry.index ?? geometry.attributes.position!).count / 3) * (isCopies ? whole.count : 1);
+    if (triangles < least) continue;
+    if (isCopies) whole.computeBoundingSphere();
+    else geometry.computeBoundingSphere();
+    if ((isCopies ? whole : geometry).boundingSphere!.radius < SLICE.apart) continue;
+    const count = Math.min(SLICE.most, 1 + Math.ceil(triangles / least));
+    for (const part of isCopies ? sliceCopies(whole, count) : sliceShape(whole, count)) {
       Object.assign(part, { name: whole.name, castShadow: whole.castShadow, receiveShadow: whole.receiveShadow, customDepthMaterial: whole.customDepthMaterial, userData: whole.userData });
+      part.layers.mask = whole.layers.mask;
       part.applyMatrix4(whole.matrixWorld);
-      own.forEach(({ i }, n) => {
-        whole.getMatrixAt(i, place);
-        part.setMatrixAt(n, place);
-        if (!whole.instanceColor) return;
-        whole.getColorAt(i, color);
-        part.setColorAt(n, color);
-      });
       root.add(part);
     }
     whole.removeFromParent();

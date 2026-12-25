@@ -86,7 +86,7 @@ const benchRound: Draw = (root) => {
 const TREES: readonly { kind: TreeKind; seed: number }[] = [{ kind: 'linde', seed: 2 }, { kind: 'appel', seed: 1 }, { kind: 'berk', seed: 4 }];
 let planted = 0;
 const trunk: Draw = (root, { size = 1 }) => {
-  const own = tree({ ...TREES[planted++ % TREES.length]!, size, fruit: 30 });
+  const own = tree({ ...TREES[planted++ % TREES.length]!, size, fruit: 30, leaves: 0.72 });
   root.scale.setScalar(1);
   // De linde strooit zonnevlekken over het pad, daarvoor is de helft van zijn blad genoeg. Bij de andere twee geven de takken
   // binnen in de kruin de schaduw. Die zijn elk één plaatje.
@@ -110,7 +110,7 @@ const bush: Draw = (root, { parts }, index) => {
 
 const hedge: Draw = (root) => {
   const { width, height, depth, hole } = layout.hedge;
-  const green = hedgeBlock({ width, height, depth, hole, seed: 3 });
+  const green = hedgeBlock({ width, height, depth, hole, leaves: 0.62, seed: 3 });
   green.children.forEach((part) => part instanceof THREE.InstancedMesh && markLoose(flat(part), 'leaves'));
   root.add(green);
 };
@@ -280,9 +280,13 @@ const planter: Draw = (root, { parts }, index) => {
   flat(put(root, inMetres(soil), surface('aarde'), 0, 0.352, 0));
   const kinds: readonly PlantKind[] = index % 2 ? ['lavendel', 'geranium', 'lavendel', 'tijm'] : ['geranium', 'lavendel', 'geranium', 'tijm'];
   shade(root, 0, 0.46, 0, w, 0.36, d);
-  kinds.forEach((kind, k) => root.add(flat(plants(kind, Array.from({ length: kind === 'tijm' ? 5 : 3 }, (_, i): Spot => ({
-    at: new THREE.Vector3(kind === 'tijm' ? -w / 2 + 0.12 : between(random, -0.06, 0.06), 0.35, ((i * 4 + k + 0.5) / 12 - 0.5) * (d - 0.36)), spin: random() * 6.3, size: kind === 'tijm' ? 0.5 : between(random, 0.62, 0.85),
-  }))))));
+  const each = isRich() ? 3 : 2;
+  kinds.forEach((kind, k) => {
+    const [isLow, count] = [kind === 'tijm', kind === 'tijm' ? each * 2 : each];
+    root.add(flat(plants(kind, Array.from({ length: count }, (_, i): Spot => ({
+      at: new THREE.Vector3(isLow ? -w / 2 + 0.12 : between(random, -0.06, 0.06), 0.35, ((i + (k + 0.5) / 4) / count - 0.5) * (d - 0.36)), spin: random() * 6.3, size: isLow ? 0.5 : between(random, 0.62, 0.85),
+    })))));
+  });
 };
 
 /** Een eiken ton van losse duigen met ijzeren banden en een houten deksel. */
@@ -530,7 +534,7 @@ const pot: Draw = (root, _, index) => {
   const soil = new THREE.CircleGeometry(0.258, 28).rotateX(-TURN);
   put(root, inMetres(soil), surface('aarde'), 0, 0.342, 0);
   const kinds = (['geranium', 'lavendel', 'rozen'] as const)[index % 3]!;
-  const count = kinds === 'rozen' ? 2 : kinds === 'geranium' ? 4 : 5;
+  const count = kinds === 'rozen' ? 2 : kinds === 'geranium' || !isRich() ? 4 : 5;
   shade(root, 0, 0.5, 0, 0.6, 0.5);
   root.add(flat(plants(kinds, Array.from({ length: count }, (_, i): Spot => {
     const [turn, off] = [i * 2.4 + random(), i ? 0.13 : 0];
@@ -727,7 +731,7 @@ export function plantBorders(root: THREE.Group): void {
   /** Vult een strook met planten. Laag spul staat vooraan, zodat je er nog een dier tussen ziet. */
   const border = (from: Point2, to: Point2, deep: Point2, kinds: readonly (readonly [PlantKind, number])[], every: number) => {
     const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    const count = Math.round((long / every) * (isRich() ? 1 : 0.55));
+    const count = Math.round((long / every) * (isRich() ? 1 : 0.42));
     for (let i = 0; i < count; i++) {
       const [kind, size] = kinds[Math.floor(random() * kinds.length)]!;
       const [t, off] = [(i + between(random, 0.15, 0.85)) / count, random()];
