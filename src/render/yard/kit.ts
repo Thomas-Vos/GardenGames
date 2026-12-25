@@ -44,7 +44,7 @@ export function dye(root: THREE.Object3D): void {
   });
 }
 
-const HEAVY = ['houtOud', 'hout', 'houtDonker', 'baksteenGeel', 'baksteenRood', 'tegel', 'schors', 'schorsGlad', 'berkenbast', 'struikgewas', 'trossen', 'canvas', 'kei', 'schaduw'];
+const HEAVY = ['houtOud', 'hout', 'houtDonker', 'baksteenGeel', 'baksteenRood', 'tegel', 'schors', 'schorsGlad', 'berkenbast', 'struikgewas', 'bladeren', 'trossen', 'canvas', 'kei', 'schaduw'];
 /** Op een telefoon geven alleen de grote dingen schaduw. Kozijnen, buizen en spijkers mis je niet. */
 export function lighten(root: THREE.Object3D): void {
   if (!isRich()) root.traverse((part) => { if (part instanceof THREE.Mesh && !HEAVY.includes((part.material as THREE.Material).name)) part.castShadow = false; });

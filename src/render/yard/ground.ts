@@ -172,7 +172,9 @@ export function buildGround(root: THREE.Group): void {
 
   // --- Aarde in de borders ---
   const beds = BEDS.flatMap(([from, to, half, uneven], i) => ribbon(root, 'aarde', {
-    points: stretch(from, to), half: (along, side) => half + uneven * waves(along * 1.7, i * 2.3 + side), look: 'aarde', lift: 0.02, tone: earth, within: bounds,
+    points: stretch(from, to), half: (along, side) => half + uneven * waves(along * 1.7, i * 2.3 + side), look: 'aarde', lift: 0.02, tone: earth,
+    // Binnen in de lange schuur ligt een houten vloer, daar hoort geen aarde doorheen te komen.
+    within: from.x === start.minX ? { ...bounds, maxX: start.minX + 0.01 } : bounds,
   }));
   // Onder de overkapping en in het gangetje komt geen regen: daar groeit haast niets.
   const roofed = ribbon(root, 'aarde', {

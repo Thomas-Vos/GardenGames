@@ -162,7 +162,7 @@ export function startShed(root: THREE.Object3D): Door[] {
     const holes: Hole[] = [...SHED_WINDOWS[which].map(([x, y, wide, tall]) => ({ left: x - wide / 2, right: x + wide / 2, low: y - tall / 2, high: y + tall / 2 })), ...(which === 'zuid' ? [opening] : [])];
     const out = side(shed, 'lange schuur', start, which);
     // Zwart gebeitste rabatdelen op een gemetselde voet.
-    const boards = cladding({ width: long, height: height - 0.09, way: 'along', each: 0.165, thick: 0.02, lap: 0.02, holes: holes.map((hole) => ({ ...hole, low: hole.low - 0.09, high: hole.high - 0.09 })), seed: 40 + i, tones: [0.24, 0.4], damp: 0.25, longest: 3.2 });
+    const boards = cladding({ width: long, height: height - 0.09, way: 'along', each: 0.165, thick: 0.02, lap: 0.02, holes: holes.map((hole) => ({ ...hole, low: hole.low - 0.09, high: hole.high - 0.09 })), seed: 40 + i, tones: [0.34, 0.56], damp: 0.25, longest: 3.2 });
     put(out, boards, black, 0, 0.09, -0.016);
     for (const { left, right, low, high } of around(long, 0.1, holes)) put(out, toned(block(left, right, low, high, -0.05, 0.004), 0.7), redBrick());
     for (const { left, right, low, high } of around(long, height, holes)) put(out, new THREE.BoxGeometry(right - left, high - low, 0.03).translate((left + right) / 2, (low + high) / 2, -0.035), plain('#1c1a18', 1));
