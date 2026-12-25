@@ -159,6 +159,7 @@ function addWebs(pelt: Pelt, rows: number): void {
 function hideMaterial(): THREE.MeshPhysicalMaterial {
   return finish(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.58, clearcoat: 0.45, clearcoatRoughness: 0.24, side: THREE.DoubleSide }), {
     patches: 0,
+    alive: 'lijf',
     key: 'kikker',
     extend: (shader) => {
       Object.assign(shader.uniforms, { grains: { value: hairs() } });
@@ -272,7 +273,7 @@ export const frogParts = new Gradual(function* () {
     far: [{ shape: yield* wrap(false), material }],
     eyes: eyeShape(EYE.at, EYE.radius, EYE.gaze, 0.75),
     tongue: tongueShape(),
-    wet: finish(new THREE.MeshPhysicalMaterial({ color: '#a5434d', roughness: 0.5, clearcoat: 0.8, clearcoatRoughness: 0.15 })),
+    wet: finish(new THREE.MeshPhysicalMaterial({ color: '#a5434d', roughness: 0.5, clearcoat: 0.8, clearcoatRoughness: 0.15 }), { alive: 'kop' }),
     unfolding: [unfold(-1), unfold(1)],
   };
 });

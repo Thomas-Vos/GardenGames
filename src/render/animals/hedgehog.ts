@@ -219,6 +219,7 @@ function* spines(clay: Clay, tries: number, thick: number, bulging: boolean): St
 function spineMaterial(): THREE.MeshStandardMaterial {
   return finish(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide }), {
     patches: 0,
+    alive: 'lijf',
     key: 'stekels',
     extend: (shader) => {
       shader.vertexShader = shader.vertexShader

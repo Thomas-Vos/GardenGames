@@ -47,10 +47,6 @@ const NARROW = 0.7;
  * beeldpunt per pixel van de pagina, dan mag het tot de tweede grens, want daaronder wordt het echt vaag.
  */
 const [MANY_PIXELS, MOST_PIXELS] = [3_000_000, 4_000_000];
-/** Dichterbij dan dit is een dier onzichtbaar, anders kijk je er van binnen tegenaan. */
-const HIDE_DISTANCE = 0.5;
-/** Pas hierna zie je het weer, anders knippert het als de camera precies op de grens staat. */
-const SHOW_DISTANCE = 0.56;
 
 /** Zo lang duurt het voor het stof dicht genoeg is om het nieuwe dier neer te zetten. */
 const SWAP_TIME = 0.16;
@@ -465,15 +461,11 @@ export class SceneView {
     position.copy(this.rig.position);
     this.camera.rotation.set(this.rig.pitch, this.rig.yaw, 0, 'YXZ');
 
-    // Klem in een hoek zit de camera bijna in een dier. Dan zie je liever de tuin.
-    for (const { model: { root } } of [...this.animals.values(), ...this.fallen]) {
-      const distance = Math.hypot(position.x - root.position.x, position.y - root.position.y - 0.2, position.z - root.position.z);
-      root.visible = distance > (root.visible ? HIDE_DISTANCE : SHOW_DISTANCE);
-    }
     crowdAt([...this.animals.values()].map(({ model: { root } }) => root.position.distanceTo(position)), dt);
     for (const id of [...this.blinking.keys()]) {
       const root = this.animals.get(id)?.model.root;
-      if (root && this.isBlinkedOut(id)) root.visible = false;
+      // Is het knipperen klaar, dan staat het dier er weer.
+      if (root) root.visible = !this.isBlinkedOut(id);
     }
   }
 

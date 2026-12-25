@@ -32,7 +32,7 @@ export function blendFor(this: THREE.Material, renderer: THREE.WebGLRenderer): v
 export function plumageMaterial(): THREE.MeshStandardMaterial {
   if (material) return material;
   material = surface('veren', {
-    vertexColors: true, side: THREE.DoubleSide, patches: 0, behind: true, key: 'veren', extend: (shader) => {
+    vertexColors: true, side: THREE.DoubleSide, patches: 0, alive: 'lijf', behind: true, key: 'veren', extend: (shader) => {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nattribute vec3 accent;\nattribute vec4 look;\nvarying vec3 vAccent;\nvarying vec4 vLook;\nvarying vec3 vRest;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;\nvAccent = accent;\nvLook = look;');

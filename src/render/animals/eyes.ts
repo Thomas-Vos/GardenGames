@@ -41,6 +41,7 @@ export function eyeMaterial(kind: EyeKind): THREE.MeshPhysicalMaterial {
   const material = finish(new THREE.MeshPhysicalMaterial({ roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.03 }), {
     patches: 0,
     behind: true,
+    alive: 'kop',
     key: 'oog',
     extend: (shader) => {
       Object.assign(shader.uniforms, {

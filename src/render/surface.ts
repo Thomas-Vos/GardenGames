@@ -77,6 +77,8 @@ export interface Finish {
   thin?: boolean;
   /** Staat nooit in een kamer. Dan hoeft de shader niets van kamers te weten. */
   outdoors?: boolean;
+  /** Een dier: komt de camera er bijna tegenaan, dan lost het op. Zie `FADES`. */
+  alive?: keyof typeof FADES;
   /** De eigen shader gebruikt het zonlicht ook op vlakken die van de zon af staan. */
   behind?: boolean;
   /** Eigen stukjes shader. Krijgt de shader nadat het gewone werk erin zit. */
@@ -90,10 +92,18 @@ export interface Finish {
 const PATCHES = 0.12;
 
 /**
+ * Een dier dat bijna tegen de camera aan zit, zie je van binnen. Klem in een hoek kijk je dan liever de tuin in. Tot de
+ * eerste afstand is het helemaal weg, vanaf de tweede staat het er helemaal, en daartussen vallen er steeds meer
+ * beeldpunten uit. Zijn schaduw houdt het. De derde is hoe hoog het midden zit boven waar het onderdeel vastzit. Ogen en
+ * tong gaan iets eerder, anders zweven die nog even in de lucht.
+ */
+const FADES = { lijf: ['0.44', '0.64', '0.2'], kop: ['0.54', '0.74', '0.0'] } as const;
+
+/**
  * Laat een materiaal meedoen met de wereld: ingepakte plaatjes, vlekken, vuil bij de grond en licht in kamers.
  * Elk vast materiaal in het spel gaat hier doorheen.
  */
-export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patches = PATCHES, grime = 0, through, thin = false, behind = false, outdoors = false, extend, key = '', pooled = false }: Finish = {}): M {
+export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patches = PATCHES, grime = 0, through, thin = false, behind = false, outdoors = false, alive, extend, key = '', pooled = false }: Finish = {}): M {
   const { isPacked = false, isPainted = false, fuzz = 0 } = material.userData as { isPacked?: boolean; isPainted?: boolean; fuzz?: number };
   const shine = through === undefined ? null : new THREE.Color(through);
   const own = pooled ? { rough: 'vGloss.x', metal: 'vGloss.y', patches: 'vGloss.z', grime: 'vGloss.w' } : { rough: 'roughness', metal: 'metalness', patches: 'patches', grime: 'grime' };
@@ -153,6 +163,17 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
             reflectedLight.indirectDiffuse += through * behindIt;
           #endif
         }`);
+    if (alive) {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying float vSolid;')
+        .replace('#include <project_vertex>', `#include <project_vertex>
+          vSolid = smoothstep( ${FADES[alive][0]}, ${FADES[alive][1]}, distance( cameraPosition, modelMatrix[ 3 ].xyz + vec3( 0.0, ${FADES[alive][2]}, 0.0 ) ) );
+          if ( vSolid <= 0.0 ) gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 );`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vSolid;')
+        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+          if ( vSolid < 1.0 && fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) >= vSolid ) discard;`);
+    }
     if (pooled) {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nattribute vec4 gloss;\nvarying vec4 vGloss;')
@@ -184,7 +205,7 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
   };
   // Elke andere shader kost bij het eerste bezoek een tiende seconde. Vuil en pluis zijn daarom een getal en geen aparte shader.
   if (shine || thin || behind) material.defines = { ...material.defines, ...(shine && { SHINES_THROUGH: '' }), ...(thin && { THIN: '' }), ...(behind && { LIT_FROM_BEHIND: '' }) };
-  material.customProgramCacheKey = () => `wereld ${isPacked} ${isPainted} ${pooled} ${outdoors} ${key}`;
+  material.customProgramCacheKey = () => `wereld ${isPacked} ${isPainted} ${pooled} ${outdoors} ${alive} ${key}`;
   return material;
 }
 

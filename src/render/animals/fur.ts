@@ -163,6 +163,7 @@ const PELT_VERTEX = /* glsl */`
 export function skinMaterial({ second = '#ffffff', deep = '#8a7f78', soft = 0 }: Coat, veins: THREE.Texture | null = null): THREE.MeshStandardMaterial {
   return finish(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }), {
     patches: 0,
+    alive: 'lijf',
     key: `huid ${veins !== null}`,
     extend: (shader) => {
       Object.assign(shader.uniforms, { second: { value: new THREE.Color(second) }, deep: { value: new THREE.Color(deep) }, veins: { value: veins }, soft: { value: soft } });
@@ -233,6 +234,7 @@ export function furMaterial(shells: number, { second = '#ffffff', spacing = 0.00
     patches: 0,
     thin: true,
     behind: true,
+    alive: 'lijf',
     key: 'vacht',
     extend: (shader) => {
       Object.assign(shader.uniforms, {

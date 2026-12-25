@@ -242,12 +242,14 @@ export function startShed(root: THREE.Object3D): Door[] {
 
 /** Zo diep liggen de planken achter de stijlen van de binnenmuur. */
 const RECESS = 0.13;
+/** Zoveel blijven die planken rond een raam achter de betimmering. Liggen ze gelijk, dan flikkert de rand. */
+const BEHIND = 0.003;
 
 /** Eén binnenmuur: planken, stijlen ervoor en een regel halverwege. */
 function interior(parent: THREE.Group, long: number, holes: readonly Hole[], seed: number): void {
   const random = randomFrom(seed);
   const tall = start.height;
-  const lining = cladding({ width: long + 0.24, height: tall, way: 'along', each: 0.17, thick: 0.018, gap: 0.004, holes: holes.map((hole) => ({ ...hole, left: hole.left + 0.12, right: hole.right + 0.12 })), seed, tones: [0.55, 0.88], damp: 0.35, longest: 3 } satisfies Cladding);
+  const lining = cladding({ width: long + 0.24, height: tall, way: 'along', each: 0.17, thick: 0.018, gap: 0.004, holes: holes.map(({ left, right, low, high }) => ({ left: left + 0.12 - BEHIND, right: right + 0.12 + BEHIND, low: low - BEHIND, high: high + BEHIND })), seed, tones: [0.55, 0.88], damp: 0.35, longest: 3 } satisfies Cladding);
   put(parent, lining, oldWood(), -0.12, 0, -RECESS - 0.018).castShadow = false;
   const frame = wood();
   const beam = (w: number, h: number, x: number, y: number, tone: number, grain: 'long' | 'up') => put(parent, toned(timber(w, h, RECESS - 0.012, grain, 0.004), tone), frame, x, y, -RECESS / 2 - 0.004);
