@@ -3,13 +3,12 @@ import { yard } from '../maps/yard';
 import { yardThings } from '../maps/yardThings';
 import { bakeGarden } from './bake';
 import { quality } from './quality';
-import type { Indoors } from './rooms';
 import { contactShadow } from './textures';
 import { buildSurroundings } from './yard/around';
 import { buildGround } from './yard/ground';
 import { buildHouse } from './yard/house';
 import { dye, lighten, slice } from './yard/kit';
-import { SHED_LIGHT, brickBarn, carportRoof, startShed, tinyShed } from './yard/sheds';
+import { brickBarn, carportRoof, startShed, tinyShed } from './yard/sheds';
 import { placeThings, placeWater, plantBorders } from './yard/things';
 
 /** Hoe ver de schuurdeuren opendraaien, en hoeveel seconden dat duurt. */
@@ -18,8 +17,6 @@ const DOOR_TIME = 0.8;
 
 export interface YardView {
   root: THREE.Group;
-  /** Waar geen hemellicht komt, en wat er wel naar binnen schijnt. */
-  indoors: Indoors;
   setDoor(open: boolean): void;
   update(dt: number): void;
 }
@@ -55,7 +52,6 @@ export function buildYardParts(): YardView & { hinges: THREE.Group[] } {
   let opened = 0;
   return {
     root,
-    indoors: SHED_LIGHT,
     hinges: doors.map(({ hinge }) => hinge),
     setDoor: (open) => (wanted = Number(open)),
     update: (dt) => {

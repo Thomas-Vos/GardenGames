@@ -3,7 +3,9 @@ import { hideHouseThings, ROOM_HEIGHT, rooms, type HouseLook } from '../maps/hid
 import { doorLeaf, house, houseColliders } from '../maps/house';
 import { collidersOf, type Thing } from '../maps/thing';
 import type { Collider, GameMap } from '../maps/types';
+import { yard } from '../maps/yard';
 import type { Daylight, Indoors, Lamp, Room, Solid } from './rooms';
+import { SHED_LIGHT } from './yard/sheds';
 
 /** Kleuren van muren, vloeren en meubels: om te schilderen, en voor het licht dat ze terugkaatsen. */
 export const PAINT = {
@@ -93,7 +95,7 @@ function houseSolids(): Solid[] {
 let small: Indoors | null = null;
 let large: Indoors | null = null;
 
-/** De kamers van deze map: in de lobby alleen de keuken, bij Hide & seek het hele huis. Andere tuinen hebben er geen. */
+/** De kamers van deze map: in de lobby alleen de keuken, bij Hide & seek het hele huis en in de schuurtjestuin de lange schuur. Andere tuinen hebben er geen. */
 export function indoorsOf(map: GameMap): Indoors | null {
   if (map.id === hideHouse.id) {
     return (large ??= {
@@ -106,6 +108,7 @@ export function indoorsOf(map: GameMap): Indoors | null {
       solids: [...kitchenSolids(), ...houseSolids()].filter(isBig),
     });
   }
+  if (map.id === yard.id) return SHED_LIGHT;
   if (map.id !== 'garden') return null;
   return (small ??= { rooms: [kitchenRoom], daylight: [doorway, windows.keuken], lamps: [lamps.tafel], solids: kitchenSolids().filter(isBig) });
 }
