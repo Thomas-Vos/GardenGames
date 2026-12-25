@@ -214,6 +214,9 @@ export function bakeClouds(renderer: THREE.WebGLRenderer, size: number, step: nu
 }
 
 /** De hemel op een bol om de camera. `sunDisc` tekent de zon zelf, en die hoort niet in het licht van de omgeving. */
+/** Zoveel van de kleur van hemel en grond zit er in het licht dat ze geven. Hun helderheid blijft gelijk. */
+const LIGHT_COLOR = 0.6;
+
 export function skyMaterial(clouds: THREE.Texture, sunDisc: boolean): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -237,6 +240,9 @@ export function skyMaterial(clouds: THREE.Texture, sunDisc: boolean): THREE.Shad
         vec3 color = skyLight( dir );
         #ifdef SUN_DISC
           color += vec3( 60.0, 48.0, 32.0 ) * smoothstep( 0.99985, 0.99996, dot( dir, worldSun ) );
+        #else
+          // Een oog went aan de kleur van het licht. Zonder dit is steen in de schaduw paarsblauw en krijgt elke voeg een gele rand.
+          color = mix( vec3( dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ) ), color, ${LIGHT_COLOR.toFixed(2)} );
         #endif
         gl_FragColor = vec4( color, 1.0 );
         #include <tonemapping_fragment>

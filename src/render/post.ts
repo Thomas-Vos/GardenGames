@@ -48,13 +48,13 @@ export class Post {
 
   private readonly calm = pass(CALM_FRAGMENT, { source: { value: null }, way: { value: new THREE.Vector2() } });
 
-  /** Net als een echte lens: wat vlak voor de camera hangt en wat heel ver weg staat, is een tikje onscherp. */
+  /** Net als een echte lens: wat tegen de camera aan hangt en wat heel ver weg staat, is een tikje onscherp. Een muur waar je langs loopt niet. */
   private readonly blur = pass(/* glsl */`
     varying vec2 at;
     ${DEPTH_GLSL}
     uniform sampler2D source;
     uniform vec2 texel;
-    float unsharp( float z ) { return max( smoothstep( 0.5, 0.2, z ), smoothstep( 15.0, 45.0, z ) * 0.3 ); }
+    float unsharp( float z ) { return max( smoothstep( 0.24, 0.1, z ), smoothstep( 15.0, 45.0, z ) * 0.3 ); }
     void main() {
       vec4 sum = vec4( 0.0 );
       float turn = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2831853;
