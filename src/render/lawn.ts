@@ -17,7 +17,7 @@ const PER_METER = 6;
 interface Reach {
   /** Sprieten per vierkante meter, vlak voor de camera. */
   crowd: number;
-  /** Tot hier staan ze er allemaal. Verderop steeds minder, en steeds bredere. */
+  /** Tot hier staan ze er allemaal. Verderop heel geleidelijk minder, en steeds bredere. */
   full: number;
   /** Voorbij deze afstand zie je alleen nog de grond, in dezelfde kleur. */
   end: number;
@@ -51,7 +51,7 @@ vec2 lawnSpot( vec2 at ) { return at * lawnPlace.zw + lawnPlace.xy; }
 /** Welk deel van de sprieten er op deze afstand nog staat. Dezelfde formule staat in \`shareAt\`. */
 float lawnShare( float away ) {
   float thin = min( 1.0, lawnReach.y / max( away, 0.01 ) );
-  return thin * thin * ( 1.0 - smoothstep( lawnReach.z * 0.7, lawnReach.z, away ) );
+  return thin * sqrt( thin ) * ( 1.0 - smoothstep( lawnReach.z * 0.7, lawnReach.z, away ) );
 }
 /** Hoe ver de grond al op het gras zelf lijkt in plaats van op de donkere aarde eronder. */
 float lawnBlur( float away ) { return mix( 1.0, smoothstep( lawnReach.y * 0.5, lawnReach.z * 0.45, away ), lawnSoil ); }
@@ -61,6 +61,22 @@ vec3 lawnColor( float dry ) {
   color = mix( color, vec3( 0.19, 0.21, 0.055 ), smoothstep( 0.0, 0.65, dry ) );
   return mix( color, vec3( 0.4, 0.32, 0.155 ), smoothstep( 0.6, 1.1, dry ) ) * lawnTint;
 }
+/** De kleur van alle sprieten op één plek samen. Dat is geler dan de kleur van een gemiddelde spriet, want strootjes vallen op. */
+vec3 lawnMean( float dry ) {
+  vec3 most = lawnColor( dry - 0.36 ) + lawnColor( dry - 0.12 ) + lawnColor( dry + 0.12 ) + lawnColor( dry + 0.36 );
+  return mix( most * 0.25, lawnColor( 1.1 ), 0.035 );
+}
+uvec3 lawnMix( uvec3 v ) {
+  v = v * 1664525u + 1013904223u;
+  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+  v ^= v >> 16u;
+  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+  return v;
+}
+/** Drie willekeurige getallen van 0 tot 1. Vlakbij elkaar is niets hetzelfde. */
+vec3 lawnRandom( ivec3 at ) { return vec3( lawnMix( uvec3( at + 32768 ) ) >> 8u ) / 16777216.0; }
+/** Gras groeit in polletjes. Sprieten en grond kennen dezelfde, dus van ver zie je ze op dezelfde plek. */
+vec2 lawnBunch( vec2 at ) { return at / 0.055 + 0.35 * sin( at.yx * 31.0 ); }
 ${SHADE_GLSL}`;
 
 /** Zon die door de sprieten heen schijnt. Tegen de zon in licht een gazon op. */
@@ -73,17 +89,10 @@ vec3 lawnGlow( vec3 color, vec3 light, vec3 toEye, vec3 toSun ) {
 const BLADE_GLSL = /* glsl */`
 attribute vec2 tile;
 uniform float lawnPixel;
-centroid varying vec3 vBlade;
+centroid varying vec4 vBlade; // kleur, en hoe droog het puntje is
 centroid varying vec4 vCare; // zon, hemel, plek over de breedte, hoe dichtbij
-uvec3 lawnMix( uvec3 v ) {
-  v = v * 1664525u + 1013904223u;
-  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
-  v ^= v >> 16u;
-  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
-  return v;
-}
-/** Drie willekeurige getallen van 0 tot 1. Vlakbij elkaar is niets hetzelfde. */
-vec3 lawnRandom( ivec3 at ) { return vec3( lawnMix( uvec3( at + 32768 ) ) >> 8u ) / 16777216.0; }
+centroid varying vec4 vTall; // plek langs de spriet, hoogte boven de grond, hoe licht het polletje is, licht van opzij
+uniform float lawnSimple;
 /** Een spriet staat scheef en buigt verder door naar zijn punt. Zijn lengte blijft gelijk. */
 vec3 lawnCurve( float t, vec2 lean, vec2 bend, float high ) {
   vec2 slope = lean + bend * t;
@@ -101,16 +110,15 @@ const BLADE_MAIN = /* glsl */`
   float share = lawnShare( away );
   float small = saturate( ( share - ( position.z + 0.5 ) / lawnReach.x ) / ( share * 0.35 + 1e-5 ) );
   vec3 place = vec3( root.x, 0.0, root.y ), objectNormal = vec3( 0.0, 1.0, 0.0 );
-  vBlade = vec3( 0.0 );
-  vCare = vec4( 0.0 );
+  vBlade = vCare = vTall = vec4( 0.0 );
   // Wie hier niet mag staan, blijft een punt zonder grootte.
   if ( small > 0.0 ) {
     vec3 r = lawnRandom( ivec3( here, number ) ), q = lawnRandom( ivec3( here.yx, number + 8192 ) );
     root += ( r.xy - 0.5 ) * 0.024;
     // Gras groeit in polletjes: naar het hart toe geschoven en ervandaan gebogen.
-    vec2 bunch = floor( root / 0.055 + 0.35 * sin( root.yx * 31.0 ) );
+    vec2 inBunch = lawnBunch( root ), bunch = floor( inBunch );
     vec3 b = lawnRandom( ivec3( ivec2( bunch ), 77 ) );
-    vec2 fromHeart = root / 0.055 + 0.35 * sin( root.yx * 31.0 ) - bunch - 0.2 - 0.6 * b.xy;
+    vec2 fromHeart = inBunch - bunch - 0.2 - 0.6 * b.xy;
     root -= fromHeart * 0.055 * 0.32;
 
     vec4 ground = textureLod( lawnGround, lawnSpot( root ), 0.0 );
@@ -146,19 +154,26 @@ const BLADE_MAIN = /* glsl */`
     gust *= gust;
     float flutter = sin( worldTime * ( 5.0 + 3.0 * r.x ) + r.y * 6.28 + root.x * 7.0 );
     vec2 bend = facing * ( 0.12 + 0.75 * r.z ) + worldWind * ( 0.05 + 0.42 * gust + 0.05 * flutter * ( 0.3 + gust ) ) * ( 1.0 - pressed );
-    vec3 spine = lawnCurve( t, lean, bend, high );
-    vec3 ahead = lawnCurve( t + 0.06, lean, bend, high + 1e-4 ) - lawnCurve( t, lean, bend, high + 1e-4 );
+    // Ver weg is een spriet één driehoek. Vlak daarvoor krijgt hij die vorm al, anders zie je een kring waar dat begint.
+    float simple = smoothstep( lawnSimple * 0.55, lawnSimple, away );
+    vec3 spine = mix( lawnCurve( t, lean, bend, high ), lawnCurve( 1.0, lean, bend, high ) * t, simple );
+    float along = mix( t, 0.5, simple );
+    vec3 ahead = lawnCurve( along + 0.06, lean, bend, high + 1e-4 ) - lawnCurve( along, lean, bend, high + 1e-4 );
 
     // Verder weg draaien ze naar je toe en worden ze minstens een beeldpunt breed, anders gaat het beeld kriebelen.
     vec2 toEye = normalize( cameraPosition.xz - root );
     vec2 right = vec2( toEye.y, - toEye.x );
-    float far = smoothstep( lawnReach.y * 0.8, lawnReach.y * 3.2, away );
+    // Alles wat met de afstand verandert, doet dat over het hele gazon heen. Gebeurt het op een kort stuk, dan zie je een kring.
+    float far = smoothstep( lawnReach.y, lawnReach.z * 0.9, away );
+    float turned = smoothstep( 0.0, lawnReach.z * 0.5, away );
     vec2 flank = normalize( vec2( - facing.y, facing.x ) + facing * ( q.z - 0.5 ) * 1.2 );
     flank *= dot( flank, right ) < 0.0 ? - 1.0 : 1.0;
-    flank = normalize( mix( flank, right, far * 0.85 ) + 1e-4 );
+    flank = normalize( mix( flank, right, turned * 0.85 ) + 1e-4 );
     float pixel = lawnPixel * distance( vec3( root.x, ground.x, root.y ), cameraPosition );
     float wide = max( lawnReach.w * ( 0.62 + 0.76 * r.x ), pixel * 1.35 ) * smoothstep( 0.0, 0.5, small );
     float shape = t < 0.5 ? mix( 0.8, 1.0, t * 2.0 ) : 1.0 - pow( ( t - 0.5 ) * 2.0, 1.7 );
+    // Een driehoek met evenveel oppervlak.
+    shape = mix( shape, 1.42 * ( 1.0 - t ), simple );
     place += vec3( 0.0, - 0.002, 0.0 ) + spine + vec3( flank.x, 0.0, flank.y ) * across * 0.5 * wide * shape;
 
     vec3 face = normalize( cross( vec3( flank.x, 0.0, flank.y ), ahead ) + vec3( 0.0, 1e-5, 0.0 ) );
@@ -170,17 +185,17 @@ const BLADE_MAIN = /* glsl */`
     // Onderin is het donker: daar houden de andere sprieten het licht tegen. Langs een rand valt er licht van opzij in.
     float level = saturate( spine.y / ( ground.z * 0.85 ) );
     float side = 1.0 - smoothstep( 0.0, 0.05, ground.y );
-    float light = mix( smoothstep( - 0.25, 0.8, level * ( 0.75 + 0.5 * b.x ) ), 1.0, max( side * 0.35, far * 0.25 ) );
-    vCare = vec4( light * under, mix( 0.36, 1.0, level ) * look.w * under, across, 1.0 - far );
+    vTall = vec4( t, level, 0.75 + 0.5 * b.x, side * 0.35 );
+    // Van opzij zie je vooral de lichte punten. Zonder dit wordt een gazon naar de verte toe steeds lichter.
+    vCare = vec4( under * ( 1.0 - 0.2 * far ), look.w * under, across, 1.0 - far );
     float dry = look.z + ( r.y - 0.5 ) * 0.75 + ( b.x - 0.5 ) * 0.55;
-    dry = q.x > 0.965 ? 1.1 : mix( dry, look.z, far * 0.6 );
-    vBlade = lawnColor( dry ) * ( 0.86 + 0.28 * t ) * ( 0.84 + 0.32 * q.y );
+    vec3 color = lawnColor( q.x > 0.965 ? 1.1 : dry ) * ( 0.84 + 0.32 * q.y );
     // De maaier laat droge puntjes achter.
-    vBlade = mix( vBlade, vec3( 0.27, 0.24, 0.12 ), smoothstep( 0.8, 1.0, t ) * step( 0.6, r.z ) * 0.45 * ( 1.0 - far ) );
+    vBlade = vec4( mix( color, lawnMean( look.z ), far * 0.5 ), step( 0.6, r.z ) * 0.45 * ( 1.0 - far ) );
   }`;
 
 /** Zoveel zon en hemel vangt het gazon van een afstand gemiddeld. Zo sluiten de sprieten zonder ring aan op de grond. */
-const CANOPY = { sun: 0.92, sky: 0.92 };
+const CANOPY = { sun: 0.66, sky: 0.74, glow: 0.45 };
 
 type Uniforms = Record<string, THREE.IUniform>;
 
@@ -204,11 +219,16 @@ function bladeMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <opaque_fragment>', shadeShare('0.0'))
         .replace('#include <common>', `#include <common>
-          centroid varying vec3 vBlade;
-          centroid varying vec4 vCare;`)
+          centroid varying vec4 vBlade;
+          centroid varying vec4 vCare;
+          centroid varying vec4 vTall;`)
         .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${GLOW_GLSL}`)
         // Een lichte nerf in het midden.
-        .replace('#include <color_fragment>', `diffuseColor.rgb = vBlade * ( 1.0 + vCare.w * 0.4 * ( 0.35 - abs( vCare.z ) ) );
+        .replace('#include <color_fragment>', `diffuseColor.rgb = vBlade.rgb * ( 0.86 + 0.28 * vTall.x ) * ( 1.0 + vCare.w * 0.4 * ( 0.35 - abs( vCare.z ) ) );
+          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.27, 0.24, 0.12 ), smoothstep( 0.8, 1.0, vTall.x ) * vBlade.a );
+          // Per beeldpunt en niet per hoekpunt, want een spriet ver weg heeft bijna geen hoekpunten.
+          float bladeSun = mix( smoothstep( - 0.25, 0.8, vTall.y * vTall.z ), 1.0, vTall.w ) * vCare.x;
+          float bladeSky = mix( 0.36, 1.0, vTall.y ) * vCare.y;
           #include <color_fragment>`)
         // De normaal wijst al naar de kijker, ook op de achterkant.
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal );\nvec3 nonPerturbedNormal = normal;')
@@ -216,10 +236,10 @@ function bladeMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
           #if NUM_DIR_LIGHTS > 0
             reflectedLight.directDiffuse += lawnGlow( diffuseColor.rgb, directLight.color, geometryViewDir, directLight.direction );
           #endif
-          reflectedLight.directDiffuse *= vCare.x;
-          reflectedLight.directSpecular *= vCare.x * ( 0.25 + 0.5 * vCare.w );
-          reflectedLight.indirectDiffuse *= vCare.y;
-          reflectedLight.indirectSpecular *= vCare.y * 0.3;
+          reflectedLight.directDiffuse *= bladeSun;
+          reflectedLight.directSpecular *= bladeSun * ( 0.25 + 0.5 * vCare.w );
+          reflectedLight.indirectDiffuse *= bladeSky;
+          reflectedLight.indirectSpecular *= bladeSky * 0.3;
           vec3 totalDiffuse =`);
     },
   });
@@ -247,8 +267,13 @@ function groundMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
           vec3 average = max( textureLod( map, vMapUv, 12.0 ).rgb, vec3( 0.01 ) );
           float fine = dapple( vPlace * 130.0 ) * 0.5 + dapple( vPlace * 47.0 ) * 0.5;
           vec3 speckle = mix( vec3( 1.0 ), diffuseColor.rgb / average, 0.4 ) * ( 0.55 + 0.9 * fine );
-          vec3 litter = mix( diffuseColor.rgb, lawnColor( lawnHow.z ) * speckle * 0.8, covered * 0.6 );
-          diffuseColor.rgb = mix( litter, lawnColor( lawnHow.z ) * speckle, asGrass );
+          // Dezelfde polletjes als de sprieten, tot ze kleiner zijn dan een beeldpunt.
+          vec2 inBunch = lawnBunch( vPlace.xz );
+          float seen = 1.0 - smoothstep( 0.35, 1.1, max( fwidth( inBunch.x ), fwidth( inBunch.y ) ) );
+          float tuft = ( lawnRandom( ivec3( ivec2( floor( inBunch ) ), 77 ) ).x - 0.5 ) * seen;
+          vec3 grass = lawnMean( lawnHow.z + tuft * 0.55 ) * speckle * ( 1.0 + tuft * 0.5 );
+          vec3 litter = mix( diffuseColor.rgb, grass * 0.8, covered * 0.6 );
+          diffuseColor.rgb = mix( litter, grass, asGrass );
           float under = 1.0;
           for ( int i = 0; i < ${MOST_FEET}; i ++ ) {
             vec4 foot = lawnFeet[ i ];
@@ -260,7 +285,7 @@ function groundMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
           #include <color_fragment>`)
         .replace('vec3 totalDiffuse =', `
           #if NUM_DIR_LIGHTS > 0
-            reflectedLight.directDiffuse += lawnGlow( diffuseColor.rgb, directLight.color, geometryViewDir, directLight.direction ) * asGrass;
+            reflectedLight.directDiffuse += lawnGlow( diffuseColor.rgb, directLight.color, geometryViewDir, directLight.direction ) * asGrass * ${CANOPY.glow.toFixed(2)};
           #endif
           reflectedLight.directDiffuse *= lawnSun;
           reflectedLight.directSpecular *= lawnSun * ( 1.0 - 0.6 * covered );
@@ -302,7 +327,9 @@ const THIN = Math.SQRT1_2;
 const FINE = [0, 0.36, 0.7];
 const PLAIN = [0, 0.55];
 const TINY = [0];
-const rowsAt = (level: number, detail: number) => (level < 1 && detail > 0.5 ? FINE : level < 2 + 5 * detail ? PLAIN : TINY);
+/** Vanaf deze groep is een spriet één driehoek. */
+const simpleFrom = (detail: number) => Math.ceil(2 + 3 * detail);
+const rowsAt = (level: number, detail: number) => (level < 1 && detail > 0.5 ? FINE : level < simpleFrom(detail) ? PLAIN : TINY);
 
 /**
  * Een gazon: de grond, en rond de camera losse sprieten. Het aantal hangt af van waar je kijkt en niet van hoe groot de tuin is.
@@ -327,13 +354,20 @@ export class Lawn extends THREE.LOD {
     super();
     this.name = 'gazon';
     const { map, reach } = { map: (this.map = new LawnMap(plan)), reach: this.reach };
+    this.limits = Array.from({ length: LEVELS }, (_, level) => {
+      let away = 0;
+      while (away < reach.end && this.shareAt(away) > (level < LEVELS - 1 ? THIN ** (level + 1) : 1e-4)) away += 0.01;
+      return away ** 2;
+    });
+    // Een tegel hoort bij een groep als zijn dichtstbijzijnde punt voorbij de grens van de vorige ligt.
+    const simple = Math.sqrt(this.limits[simpleFrom(quality().detail) - 1]!);
     const perTile = Math.round(reach.crowd * TILE * TILE);
     const uniforms: Uniforms = {
       lawnGround: { value: map.ground }, lawnLook: { value: map.look }, lawnPlace: { value: map.toMap },
       lawnReach: { value: new THREE.Vector4(perTile, reach.full, reach.end, reach.wide) },
       lawnSoil: { value: reach.soil },
       lawnTint: { value: new THREE.Color(plan.tint ?? '#ffffff') },
-      lawnFeet: WORLD.feet, lawnPixel: this.pixel,
+      lawnFeet: WORLD.feet, lawnPixel: this.pixel, lawnSimple: { value: simple },
     };
     this.addGround(plan, groundMaterial(uniforms));
     this.stages = this.addBlades(perTile, bladeMaterial(uniforms));
@@ -344,11 +378,6 @@ export class Lawn extends THREE.LOD {
     const steps = Array.from({ length: (2 * most + 1) ** 2 }, (_, i) => [(i % (2 * most + 1)) - most, Math.floor(i / (2 * most + 1)) - most] as const);
     this.around = Int16Array.from(steps.filter(([x, z]) => x * x + z * z <= most * most).sort(([ax, az], [bx, bz]) => ax * ax + az * az - bx * bx - bz * bz).flat());
     this.tiles = this.tileFloors(plan);
-    this.limits = Array.from({ length: LEVELS }, (_, level) => {
-      let away = 0;
-      while (away < reach.end && this.shareAt(away) > (level < LEVELS - 1 ? THIN ** (level + 1) : 1e-4)) away += 0.01;
-      return away ** 2;
-    });
   }
 
   private addGround({ bounds: { minX, maxX, minZ, maxZ }, terrain }: LawnPlan, material: THREE.Material): void {
@@ -418,7 +447,7 @@ export class Lawn extends THREE.LOD {
   /** Dezelfde formule als `lawnShare` in de shader. */
   private shareAt(away: number): number {
     const { full, end } = this.reach;
-    return away >= end ? 0 : Math.min(1, full / Math.max(away, 0.01)) ** 2 * (1 - THREE.MathUtils.smoothstep(away, end * 0.7, end));
+    return away >= end ? 0 : Math.min(1, full / Math.max(away, 0.01)) ** 1.5 * (1 - THREE.MathUtils.smoothstep(away, end * 0.7, end));
   }
 
   /** Zoekt uit welke tegels in beeld zijn, en hoeveel sprieten elke tegel nodig heeft. Loopt elk beeld, dus zo zuinig mogelijk. */
