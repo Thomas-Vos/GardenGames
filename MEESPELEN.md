@@ -93,6 +93,8 @@ Er zijn al 8 spelers, toeschouwers meegeteld.
 Controleer je internet. Het spel probeert het vanzelf opnieuw.
 
 **'De tuin bestaat, maar verbinden lukt niet'**
+Speel je op een telefoon met Android 17 of nieuwer, op dezelfde wifi als de host? Dan moet je browser eerst toestemming krijgen. Het spel laat een knop zien waarmee je telefoon dat vraagt. Zelf aanzetten kan ook: open de instellingen van je telefoon en kies **Apps**, je browser, **Rechten**, **Apparaten in de buurt** en **Toestaan**.
+
 Probeer het nog eens. Lukt het dan nog niet, gebruik dan een ander netwerk, bijvoorbeeld de hotspot van je telefoon. Netwerken van school of werk houden dit soort verbindingen soms tegen.
 
 Kom je er niet uit? Stuur Sander of Thomas een schermafbeelding van de melding.

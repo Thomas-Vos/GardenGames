@@ -16,6 +16,7 @@ import { LIST_ADDRESS, askGardens } from './net/openGardens';
 import { findCompany, findGarden, type Found, type Search } from './net/quickPlay';
 import { HostRoom } from './net/hostRoom';
 import { readInvite } from './net/invite';
+import { askPermission, findQuestion } from './net/localNetwork';
 import { Network, makePeer } from './net/network';
 import { OpenCode, OwnCode, browserHold, canHold, claimTabKey } from './net/ownCode';
 import { PROTOCOL_VERSION } from './net/protocol';
@@ -113,6 +114,8 @@ export class Game {
   /** De code waarmee je op bezoek bent. Zo kun jij ook vrienden uitnodigen. */
   private visitCode: string | null = null;
   private joining = false;
+  /** De tuin die niet te bereiken was, en het adres waarmee we om toestemming voor je wifi vragen. */
+  private blocked: { code: string; open: boolean; address: string } | null = null;
   private suggestedTurning = false;
   private peck = false;
   private jumpMemory = 0;
@@ -149,7 +152,10 @@ export class Game {
     this.travel = new Travel(this.tab, {
       visit: ({ code, open }, timeout) => this.visit(code, open, timeout),
       arrive: (room, { code, open }) => this.arrive(room, code, open),
-      failed: (problem, trip) => this.ui.toast(tripProblem(problem, trip), true),
+      failed: (problem, trip) => {
+        this.ui.toast(tripProblem(problem, trip), true);
+        if (problem === 'failed') void this.offerNearby(trip.code, trip.open);
+      },
       changed: () => this.refresh(),
     });
     const invite = this.takeInvite();
@@ -165,6 +171,11 @@ export class Game {
       watchFriends: (open) => (open ? this.friendWatch.open() : this.friendWatch.close()),
       watchGardens: (open) => (open ? this.gardenWatch.open() : this.gardenWatch.close()),
       visitOpenGarden: (code) => this.join(code, true),
+      askNearby: async () => {
+        if (this.blocked) await askPermission(this.blocked.address);
+        return this.retryJoin();
+      },
+      retryJoin: () => this.retryJoin(),
       quickPlay: () => void this.quickPlay(),
       openGarden: () => this.openGarden(),
       closeGarden: () => this.closeGarden(),
@@ -697,12 +708,32 @@ export class Game {
       this.arrive(room, code, open);
       return null;
     } catch (error) {
-      if (error instanceof JoinError) return problems[error.reason];
+      if (error instanceof JoinError) {
+        if (error.reason === 'failed') void this.offerNearby(code, open);
+        return problems[error.reason];
+      }
       console.error(error);
       return problems.failed;
     } finally {
       this.joining = false;
     }
+  }
+
+  /** Verbinden lukte niet. Kan dat aan de toestemming voor je wifi liggen, leg dat dan uit. */
+  private async offerNearby(code: string, open: boolean): Promise<void> {
+    // Dan staat de uitleg er al.
+    if (this.ui.openPanel === 'nearby') return;
+    const { room } = this;
+    const address = await findQuestion();
+    // Ondertussen toch ergens anders heen, of midden in iets.
+    if (!address || this.room !== room || this.travel.trip || this.room.round) return;
+    this.blocked = { code, open, address };
+    this.ui.open('nearby');
+  }
+
+  private retryJoin(): Promise<string | null> {
+    const { blocked } = this;
+    return blocked ? this.join(blocked.code, blocked.open) : Promise.resolve(problems.failed);
   }
 
   private async visit(code: string, open: boolean, timeout?: number): Promise<GuestRoom> {

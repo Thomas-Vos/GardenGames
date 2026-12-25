@@ -23,7 +23,7 @@ import { EmoteWheel } from './emoteWheel';
 import { FreeForAllHud, fighterName, heartsText } from './freeForAllHud';
 import type { FullScreen } from './fullScreen';
 import { HideHud } from './hideHud';
-import { SEARCHING, tripText } from './messages';
+import { SEARCHING, problems, tripText } from './messages';
 import { PetrykHud, ranking, type Directions } from './petrykHud';
 import { qualityField } from './qualityField';
 import { RowList, gardenText, presenceText, type RowButton } from './rows';
@@ -34,7 +34,7 @@ import { TagHud, tagSeconds } from './tagHud';
 import { pageVersion } from '../version';
 import { TouchHud, keepAboveKeyboard, resetZoom } from './touchHud';
 
-export type PanelId = 'welcome' | 'menu' | 'sign' | 'friends' | 'gardens' | 'guests' | 'rules' | 'animal' | 'settings' | 'home' | 'over';
+export type PanelId = 'welcome' | 'menu' | 'sign' | 'friends' | 'gardens' | 'guests' | 'rules' | 'animal' | 'settings' | 'home' | 'nearby' | 'over';
 
 export interface UiState {
   lobby: LobbyState;
@@ -75,6 +75,10 @@ export interface UiActions {
   watchGardens(open: boolean): void;
   /** Zoals `join`, maar dan naar een tuin van die lijst. */
   visitOpenGarden(code: string): Promise<string | null>;
+  /** Laat de browser vragen of hij je wifi op mag, en probeer het daarna nog eens. Geeft een foutmelding, of null als het lukte. */
+  askNearby(): Promise<string | null>;
+  /** Probeer nog eens binnen te komen waar het net niet lukte. */
+  retryJoin(): Promise<string | null>;
   quickPlay(): void;
   openGarden(): void;
   closeGarden(): void;
@@ -389,6 +393,7 @@ export class Ui {
       case 'animal': return this.animalPanel();
       case 'settings': return this.settingsPanel();
       case 'home': return this.homePanel();
+      case 'nearby': return this.nearbyPanel();
       case 'over': return this.overPanel();
     }
   }
@@ -490,6 +495,38 @@ export class Ui {
         ),
         el('p', { className: 'note' }, 'Je vindt deze uitleg terug in het menu, bij Volledig scherm.'),
         el('button', { type: 'button', className: 'main', onclick: () => this.close() }, 'Nu eerst spelen'),
+      ),
+      update: () => {},
+    };
+  }
+
+  /** Android houdt de browser waarschijnlijk tegen op je eigen wifi. Alleen de speler kan dat aanzetten. */
+  private nearbyPanel(): Panel {
+    const b = (text: string) => el('b', {}, text);
+    const problem = el('p', { className: 'problem' });
+    problem.setAttribute('role', 'alert');
+    const byHand = el('p', { hidden: true }, 'Zet het zelf aan: open de ', b('Instellingen'), ' van je telefoon en kies ', b('Apps'), ', je browser, ', b('Rechten'), ', ', b('Apparaten in de buurt'), ' en ', b('Toestaan'), '. Kom dan terug.');
+    const why = el('p', {}, 'Je telefoon houdt je browser waarschijnlijk tegen op je eigen wifi. Tik op de knop en kies daarna ', b('Toestaan'), '.');
+    let asked = false;
+    const go = el('button', { type: 'button', className: 'main', onclick: async () => {
+      go.disabled = true;
+      setText(problem, '');
+      setText(go, asked ? 'Onderweg…' : 'Wachten op je antwoord…');
+      const message = await (asked ? this.actions.retryJoin() : this.actions.askNearby());
+      if (message === null) return;
+      asked = true;
+      go.disabled = false;
+      setText(go, 'Probeer opnieuw');
+      const isBlocked = message === problems.failed;
+      setText(problem, isBlocked ? 'Het is nog niet gelukt.' : message);
+      why.hidden = true;
+      byHand.hidden = !isBlocked;
+    } }, 'Vraag toestemming');
+    return {
+      element: el('div', {},
+        el('h2', {}, 'De tuin is niet te bereiken'), why, problem, byHand, go,
+        el('p', { className: 'note' }, 'Android noemt dit ‘Apparaten in de buurt’. Het spel gebruikt het alleen om met andere spelers te verbinden. Zit je niet op dezelfde wifi als je vriend, dan ligt het aan iets anders.'),
+        this.closeButton('Sluiten'),
       ),
       update: () => {},
     };
