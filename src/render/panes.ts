@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { slab } from './metric';
-import { GARDEN_VIEW, SURROUNDINGS_GLSL, surroundingsDefines, surroundingsUniforms } from './mirror';
+import { PHOTO_SIZE, GARDEN_VIEW, SURROUNDINGS_GLSL, surroundingsDefines, surroundingsUniforms } from './mirror';
 import { ownLight } from './ownLight';
 import { quality } from './quality';
 import { finish, plain, surface } from './surface';
@@ -158,21 +158,25 @@ const ROOM_LIGHT = /* glsl */`
 
   // --- Gordijnen, met plooien ---
   float front = max( 0.0, sunward.z );
+  vec2 hung = at + ray.xy * 0.2 / ray.z;
+  // Van ver weg of schuin gezien is een plooi smaller dan een beeldpunt. Zonder dit gaat hij dan stippelen.
+  float wideOne = min( 0.5, length( vec2( dFdx( hung.x ), dFdy( hung.x ) ) ) );
   if ( curtains > 0.0 ) {
-    vec2 hung = at + ray.xy * 0.2 / ray.z;
+    float pleats = 1.0 - smoothstep( 0.012, 0.04, wideOne );
     float wavy = placeNoise( vec3( hung.x * 7.0, seed, 1.0 ) );
     float fold = hung.x * 88.0 + wavy * 5.0 + sin( hung.y * 2.3 + seed ) * 0.5;
-    float crest = 0.5 + 0.5 * sin( fold );
+    float crest = 0.5 + 0.5 * sin( fold ) * pleats;
     float edge = most.x * 1.04 * ( 1.0 - curtains * 1.05 ) - 0.03 * smoothstep( 0.0, - most.y * 2.0, hung.y - most.y ) + 0.012 * crest;
-    float hides = smoothstep( - 0.004, 0.004, abs( hung.x ) - edge );
-    vec3 way = normalize( vec3( - cos( fold ) * 0.75, 0.0, 1.0 ) );
+    float soft = max( 0.004, wideOne );
+    float hides = smoothstep( - soft, soft, abs( hung.x ) - edge );
+    vec3 way = normalize( vec3( - cos( fold ) * 0.75 * pleats, 0.0, 1.0 ) );
     // De bovenrand van het raam houdt de zon tegen.
     vec2 lit = hung + sunward.xy * 0.2 / max( 0.05, sunward.z );
     float reached = blockAt( lit, most, 0.02 ) * step( 0.0, sunward.z );
     vec3 weave = clothOf( chance( seed, 12.0 ) ) * ( 0.93 + 0.14 * placeNoise( vec3( hung * vec2( 420.0, 300.0 ), 1.0 ) ) );
     vec3 cloth = weave * ( sunHere * reached * max( 0.0, dot( way, sunward ) ) + sky * 0.5 * mix( 0.3, 1.0, crest ) );
     // Aan de rand is de stof dubbel en dus donkerder.
-    inside = mix( inside, cloth * mix( 0.72, 1.0, smoothstep( 0.0, 0.05, abs( hung.x ) - edge ) ), hides );
+    inside = mix( inside, cloth * mix( 0.72, 1.0, smoothstep( 0.0, 0.05 + wideOne, abs( hung.x ) - edge ) ), hides );
   }
 
   #ifdef RICH_ROOM
@@ -241,7 +245,9 @@ const ROOM_LIGHT = /* glsl */`
   float once = 0.045 + 0.955 * pow( 1.0 - straight, 5.0 );
   // Dubbel glas spiegelt op allebei de ruiten.
   float gloss_ = 2.0 * once / ( 1.0 + once );
-  vec3 seen = aroundFrom( vPlace, reflect( look, pane ), 0.0 );
+  vec3 bounce = reflect( look, pane );
+  // Schuin of van ver weg past er veel spiegelbeeld in één beeldpunt. Zonder dit gaan smalle lijnen erin stippelen.
+  vec3 seen = aroundFrom( vPlace, bounce, clamp( log2( length( fwidth( bounce ) ) * ${(PHOTO_SIZE / 2).toFixed(1)} ), 0.0, 5.0 ) );
   // Stof en regenvlekken, het meest langs de randen en onderaan.
   vec2 corner = abs( fract( split ) - 0.5 ) * 2.0;
   float dirt = ( 0.01 + 0.035 * isShed ) * ( 0.3 + 1.8 * placeNoise( vec3( at * 8.0, 3.0 ) ) * placeNoise( vec3( at * vec2( 90.0, 26.0 ), 3.0 ) ) ) + 0.05 * smoothstep( 0.82, 1.0, max( corner.x, corner.y ) ) * placeNoise( vec3( at * 40.0, 9.0 ) );

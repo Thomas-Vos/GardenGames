@@ -142,7 +142,7 @@ function isShown(object: THREE.Object3D, scene: THREE.Scene): boolean {
 interface Walker { x: number; z: number; strength: number }
 
 /** Een foto rondom is zes foto's van zoveel beeldpunten breed. */
-const PHOTO_SIZE = 384;
+export const PHOTO_SIZE = 384;
 const LAST_SIDE = 5;
 /** Zoveel kanten maken we per beeld als er nog een sluier voor de tuin hangt. Daar merk je het niet. */
 const SIDES_AT_ONCE = 3;
