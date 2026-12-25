@@ -199,11 +199,36 @@ export function spawnPigeon(map: GameMap, index: number): PigeonState {
   };
 }
 
+/** Een voorwerp met hoe ver het hooguit uitsteekt vanaf zijn midden. Allemaal met dezelfde velden, want dat leest een browser een stuk sneller. */
+interface Thing { x: number; z: number; size: number; c: Collider }
+const known = new WeakMap<readonly Collider[], Thing[]>();
+
+function thingsOf({ colliders }: GameMap): Thing[] {
+  let things = known.get(colliders);
+  if (!things) {
+    things = colliders.map((c) => ({ x: c.x, z: c.z, size: c.kind === 'circle' ? c.r : Math.hypot(c.halfW, c.halfD), c }));
+    known.set(colliders, things);
+  }
+  return things;
+}
+
+/**
+ * Of een voorwerp met `room` meter eromheen hier zeker niet bij kan, hoe het ook gedraaid staat. Bijna alles staat zo ver weg
+ * dat de precieze berekening niets zou doen. Ruim geschat, dus overslaan verandert nooit iets aan de uitkomst.
+ */
+function isFar(thing: Thing, x: number, z: number, room: number): boolean {
+  const [dx, dz] = [thing.x - x, thing.z - z];
+  const near = thing.size + room * 1.5 + 0.001;
+  return dx * dx + dz * dz > near * near;
+}
+
 /** Hoogte van wat er onder de duif zit: het gras of een voorwerp waar hij boven zit. */
 export function groundHeight(x: number, z: number, y: number, map: GameMap): number {
   const margin = PIGEON_RADIUS * 0.6;
   let ground = map.terrain(x, z);
-  for (const c of map.colliders) {
+  for (const thing of thingsOf(map)) {
+    if (isFar(thing, x, z, margin)) continue;
+    const { c } = thing;
     if (c.height > y + stepUp(c) || c.height <= ground) continue;
     if (isOver(c, x, z, margin)) ground = c.height;
   }
@@ -213,7 +238,9 @@ export function groundHeight(x: number, z: number, y: number, map: GameMap): num
 /** Onderkant van wat er boven de duif hangt, zoals een tafelblad. */
 function ceilingHeight(x: number, z: number, y: number, map: GameMap): number {
   let ceiling = Infinity;
-  for (const c of map.colliders) {
+  for (const thing of thingsOf(map)) {
+    if (isFar(thing, x, z, PIGEON_RADIUS)) continue;
+    const { c } = thing;
     if (c.base === undefined || c.base >= ceiling || c.base + STEP_UP < y + PIGEON_HEIGHT || pastEnd(c, x, z)) continue;
     const pushed = pushOut(x, z, PIGEON_RADIUS, c);
     if (pushed.x !== x || pushed.z !== z) ceiling = c.base;
@@ -231,9 +258,12 @@ export function resolveCollisions(
 ): { x: number; z: number } {
   const jumpsBeside = from !== undefined && y > map.terrain(from.x, from.z) + STEP_UP
     && !map.colliders.some((c) => c.cloth && isOver(c, from.x, from.z, 0));
+  const things = thingsOf(map);
   // Twee rondes, zodat je niet van het ene voorwerp in het andere geduwd wordt.
   for (let round = 0; round < 2; round++) {
-    for (const collider of map.colliders) {
+    for (const thing of things) {
+      if (isFar(thing, x, z, radius)) continue;
+      const collider = thing.c;
       const above = y + stepUp(collider) >= collider.height;
       const below = y + PIGEON_HEIGHT <= (collider.base ?? 0) + STEP_UP && !(collider.cloth && jumpsBeside);
       if (!above && !below && !pastEnd(collider, x, z)) ({ x, z } = pushOut(x, z, radius, collider));
