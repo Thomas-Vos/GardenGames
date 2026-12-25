@@ -140,6 +140,7 @@ function hairMaterial(): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ color: '#9a7450', roughness: 0.9, side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending });
   material.onBeforeRender = blendFor;
   return finish(material, {
+    behind: true,
     patches: 0,
     key: 'haar',
     extend: (shader) => {

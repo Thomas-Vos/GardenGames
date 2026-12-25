@@ -231,6 +231,8 @@ export function furMaterial(shells: number, { second = '#ffffff', spacing = 0.00
   material.onBeforeRender = blendFor;
   return finish(material, {
     patches: 0,
+    thin: true,
+    behind: true,
     key: 'vacht',
     extend: (shader) => {
       Object.assign(shader.uniforms, {

@@ -187,6 +187,9 @@ type Uniforms = Record<string, THREE.IUniform>;
 function bladeMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
   const material = finish(new THREE.MeshStandardMaterial({ roughness: 0.52, side: THREE.DoubleSide }), {
     patches: 0.1,
+    thin: true,
+    behind: true,
+    outdoors: true,
     key: 'gras',
     extend: (shader) => {
       Object.assign(shader.uniforms, uniforms);
@@ -227,6 +230,8 @@ function bladeMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
 function groundMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
   return surface('grasgrond', {
     patches: 0.1,
+    behind: true,
+    outdoors: true,
     key: 'gazon',
     extend: (shader) => {
       Object.assign(shader.uniforms, uniforms);
@@ -240,7 +245,7 @@ function groundMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
           // Van dichtbij kijk je tussen de sprieten door op donkere grond, van ver zie je alleen gras.
           float asGrass = covered * lawnBlur( distance( vPlace.xz, cameraPosition.xz ) );
           vec3 average = max( textureLod( map, vMapUv, 12.0 ).rgb, vec3( 0.01 ) );
-          float fine = placeNoise( vPlace * 130.0 ) * 0.5 + placeNoise( vPlace * 47.0 ) * 0.5;
+          float fine = dapple( vPlace * 130.0 ) * 0.5 + dapple( vPlace * 47.0 ) * 0.5;
           vec3 speckle = mix( vec3( 1.0 ), diffuseColor.rgb / average, 0.4 ) * ( 0.55 + 0.9 * fine );
           vec3 litter = mix( diffuseColor.rgb, lawnColor( lawnHow.z ) * speckle * 0.8, covered * 0.6 );
           diffuseColor.rgb = mix( litter, lawnColor( lawnHow.z ) * speckle, asGrass );

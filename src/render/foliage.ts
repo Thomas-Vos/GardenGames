@@ -81,6 +81,9 @@ function growing(name: 'bladeren' | 'twijgen' | 'trossen'): THREE.MeshStandardMa
   material.userData.depth = depthOf(color);
   return finish(material, {
     patches: 0.07,
+    thin: true,
+    behind: true,
+    outdoors: true,
     key: name === 'bladeren' ? 'blad' : 'blad op een velletje',
     extend: (shader) => {
       shader.vertexShader = shader.vertexShader

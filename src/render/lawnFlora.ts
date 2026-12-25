@@ -125,6 +125,8 @@ function leafShape(): THREE.BufferGeometry {
 function floraMaterial(through: string, sway: number): THREE.MeshStandardMaterial {
   return finish(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }), {
     patches: 0.05,
+    thin: true,
+    outdoors: true,
     through,
     key: `gazonbloem ${sway}`,
     extend: (shader) => {

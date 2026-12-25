@@ -72,6 +72,6 @@ it('past nog op de shaders van Three.js', () => {
   }
   expect(THREE.ShaderChunk.tonemapping_fragment.split('throughHaze')).toHaveLength(2);
   expect(THREE.ShaderChunk.colorspace_fragment.split('PLAIN_LIGHT')).toHaveLength(2);
-  expect(THREE.ShaderChunk.shadowmap_pars_fragment).toContain('vogelDiskSample( i, 12, phi )');
+  expect(THREE.ShaderChunk.shadowmap_pars_fragment).toContain('const vec2 SPOTS[ 12 ]');
   expect(THREE.ShaderLib.standard.fragmentShader.indexOf('#include <tonemapping_fragment>')).toBeLessThan(THREE.ShaderLib.standard.fragmentShader.indexOf('#include <colorspace_fragment>'));
 });

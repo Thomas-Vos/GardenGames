@@ -40,6 +40,7 @@ export function eyeMaterial(kind: EyeKind): THREE.MeshPhysicalMaterial {
   const color = (value: string) => ({ value: new THREE.Color(value) });
   const material = finish(new THREE.MeshPhysicalMaterial({ roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.03 }), {
     patches: 0,
+    behind: true,
     key: 'oog',
     extend: (shader) => {
       Object.assign(shader.uniforms, {

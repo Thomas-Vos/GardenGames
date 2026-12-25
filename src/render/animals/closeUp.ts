@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
 /** Zoveel dieren tegelijk krijgen al hun haren en veren. */
-const MOST = 8;
+const MOST = 5;
 /** Tot zoveel meter zie je losse haren, en zo dichtbij wil je ze altijd zien. */
-const FARTHEST = 5;
+const FARTHEST = 3.5;
 const NEAREST = 1.1;
 
 /**

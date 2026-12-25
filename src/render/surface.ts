@@ -19,11 +19,27 @@ export const WORLD = {
   feet: { value: Array.from({ length: MOST_FEET }, () => new THREE.Vector4(0, -99, 0, 0)) },
 };
 
-/** Ruis en kamerlicht, voor wie zelf een shader schrijft. `vPlace` is de plek in de wereld. */
-export const WORLD_GLSL = /* glsl */`
-uniform float worldTime;
-uniform vec2 worldWind;
-uniform vec3 worldSun;
+/** Een blokje van 32 bij 32 bij 32 willekeurige getallen dat zich herhaalt. Opzoeken is veel sneller dan uitrekenen. */
+const DAPPLES = 32;
+function dapples(): THREE.Data3DTexture {
+  let seed = 7;
+  const data = Uint8Array.from({ length: DAPPLES ** 3 }, () => (seed = (seed * 48271) % 2147483647) >>> 8);
+  const texture = new THREE.Data3DTexture(data, DAPPLES, DAPPLES, DAPPLES);
+  texture.format = THREE.RedFormat;
+  texture.wrapS = texture.wrapT = texture.wrapR = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+const DAPPLE_MAP = { value: dapples() };
+/** Zoals `placeNoise`, maar opgezocht: voor vlekken over grote stukken beeld. Herhaalt zich na 32 vakjes. */
+const DAPPLE_GLSL = /* glsl */`
+uniform mediump sampler3D dappleMap;
+float dapple( vec3 x ) { vec3 i = floor( x ), f = x - i; return texture( dappleMap, ( i + f * f * ( 3.0 - 2.0 * f ) + 0.5 ) / ${DAPPLES}.0 ).r; }`;
+
+const NOISE_GLSL = /* glsl */`
 float placeHash(vec3 p) { p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 /** Ruis van 0 tot 1. Rekent de acht hoekpunten van een vakje met vier tegelijk uit: dat scheelt veel bij het vertalen. */
 float placeNoise(vec3 x) {
@@ -34,7 +50,14 @@ float placeNoise(vec3 x) {
   vec4 at = mix(fract(ab * low.z * (sum + low.z)), fract(ab * high.z * (sum + high.z)), f.z);
   at.xy = mix(at.xy, at.zw, f.y);
   return mix(at.x, at.y, f.x);
-}
+}`;
+
+/** Ruis en kamerlicht, voor wie zelf een shader schrijft. `vPlace` is de plek in de wereld. */
+export const WORLD_GLSL = /* glsl */`
+uniform float worldTime;
+uniform vec2 worldWind;
+uniform vec3 worldSun;
+${NOISE_GLSL}
 ${ROOMS_GLSL}`;
 
 /** De uniforms bij `WORLD_GLSL`. */
@@ -47,6 +70,15 @@ export interface Finish {
   grime?: number;
   /** Licht dat door dun materiaal heen schijnt, zoals blad of doek. Zwart is niets. */
   through?: THREE.ColorRepresentation;
+  /**
+   * Gras, blad en ander klein spul waar er duizenden van in beeld staan. Vlekken komen dan per hoekpunt en schaduw met
+   * weinig metingen: op iets zo smal zie je het verschil niet, en het scheelt de videokaart enorm veel werk.
+   */
+  thin?: boolean;
+  /** Staat nooit in een kamer. Dan hoeft de shader niets van kamers te weten. */
+  outdoors?: boolean;
+  /** De eigen shader gebruikt het zonlicht ook op vlakken die van de zon af staan. */
+  behind?: boolean;
   /** Eigen stukjes shader. Krijgt de shader nadat het gewone werk erin zit. */
   extend?: (shader: THREE.WebGLProgramParametersWithUniforms) => void;
   /** Verplicht bij `extend`: een naam, zodat materialen met dezelfde shader hem delen. */
@@ -61,14 +93,14 @@ const PATCHES = 0.12;
  * Laat een materiaal meedoen met de wereld: ingepakte plaatjes, vlekken, vuil bij de grond en licht in kamers.
  * Elk vast materiaal in het spel gaat hier doorheen.
  */
-export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patches = PATCHES, grime = 0, through, extend, key = '', pooled = false }: Finish = {}): M {
+export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patches = PATCHES, grime = 0, through, thin = false, behind = false, outdoors = false, extend, key = '', pooled = false }: Finish = {}): M {
   const { isPacked = false, isPainted = false, fuzz = 0 } = material.userData as { isPacked?: boolean; isPainted?: boolean; fuzz?: number };
   const shine = through === undefined ? null : new THREE.Color(through);
   const own = pooled ? { rough: 'vGloss.x', metal: 'vGloss.y', patches: 'vGloss.z', grime: 'vGloss.w' } : { rough: 'roughness', metal: 'metalness', patches: 'patches', grime: 'grime' };
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, worldUniforms(), { patches: { value: patches }, grime: { value: grime }, through: { value: shine ?? new THREE.Color(0) }, fuzz: { value: fuzz } });
+    Object.assign(shader.uniforms, worldUniforms(), { dappleMap: DAPPLE_MAP, patches: { value: patches }, grime: { value: grime }, through: { value: shine ?? new THREE.Color(0) }, fuzz: { value: fuzz } });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vPlace;')
+      .replace('#include <common>', `#include <common>\nvarying vec3 vPlace;${thin ? `\nvarying float vPatchy;\n${NOISE_GLSL}` : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
         vec4 placeHere = vec4( transformed, 1.0 );
         #ifdef USE_BATCHING
@@ -77,20 +109,22 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
         #ifdef USE_INSTANCING
           placeHere = instanceMatrix * placeHere;
         #endif
-        vPlace = ( modelMatrix * placeHere ).xyz;`);
+        vPlace = ( modelMatrix * placeHere ).xyz;${thin ? '\nvPatchy = 0.2 + 0.6 * placeNoise( vPlace * 1.3 );' : ''}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vPlace;
+        ${thin ? 'varying float vPatchy;' : ''}
         uniform float patches;
         uniform float grime;
         uniform vec3 through;
         uniform float fuzz;
-        ${WORLD_GLSL}`)
+        ${WORLD_GLSL}
+        ${DAPPLE_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float patchy = placeNoise( vPlace * 0.9 ) * 0.6 + placeNoise( vPlace * 3.7 + 9.0 ) * 0.4;
+        float patchy = ${thin ? 'vPatchy' : 'dapple( vPlace * 0.9 ) * 0.6 + dapple( vPlace * 3.7 + 9.0 ) * 0.4'};
         diffuseColor.rgb *= 1.0 + ( patchy - 0.5 ) * 2.0 * ${own.patches};
         if ( ${own.grime} > 0.0 ) {
-          float low = 1.0 - smoothstep( 0.0, 0.18 + 0.34 * placeNoise( vPlace * vec3( 5.0, 1.0, 5.0 ) ), vPlace.y );
+          float low = 1.0 - smoothstep( 0.0, 0.18 + 0.34 * dapple( vPlace * vec3( 5.0, 1.0, 5.0 ) ), vPlace.y );
           diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.42, 0.44, 0.33 ), low * ${own.grime} );
         }`)
       .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
@@ -99,7 +133,8 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
           float behind = pow( saturate( dot( geometryViewDir, - directionalLights[ 0 ].direction ) ), 3.0 ) * 0.7 + 0.3;
           reflectedLight.directDiffuse += through * directLight.color * saturate( - dot( geometryNormal, directionalLights[ 0 ].direction ) ) * behind * RECIPROCAL_PI;
         #endif`)
-      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+      .replace('#include <lights_fragment_maps>', outdoors ? `#include <lights_fragment_maps>
+        const float outdoors = 1.0;` : `#include <lights_fragment_maps>
         vec3 roomLight;
         vec3 outward = inverseTransformDirection( geometryNormal, viewMatrix );
         float outdoors = skyShare( vPlace, outward, roomLight );
@@ -148,8 +183,8 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
     extend?.(shader);
   };
   // Elke andere shader kost bij het eerste bezoek een tiende seconde. Vuil en pluis zijn daarom een getal en geen aparte shader.
-  if (shine) material.defines = { ...material.defines, SHINES_THROUGH: '' };
-  material.customProgramCacheKey = () => `wereld ${isPacked} ${isPainted} ${pooled} ${key}`;
+  if (shine || thin || behind) material.defines = { ...material.defines, ...(shine && { SHINES_THROUGH: '' }), ...(thin && { THIN: '' }), ...(behind && { LIT_FROM_BEHIND: '' }) };
+  material.customProgramCacheKey = () => `wereld ${isPacked} ${isPainted} ${pooled} ${outdoors} ${key}`;
   return material;
 }
 
