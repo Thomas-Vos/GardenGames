@@ -33,10 +33,50 @@ function layers(roots: readonly THREE.Object3D[]): { mesh: THREE.Mesh; box: THRE
   return found;
 }
 
+/** Zijde van een vak in meters, en vanaf hoeveel driehoeken een mesh in vakken gaat. */
+const PATCH = 0.5;
+const LARGE = 200;
+
+/**
+ * Three.js loopt bij elke straal alle driehoeken van een mesh na, en het gras heeft er duizenden. Daarom ligt hier per vak klaar
+ * welke driehoeken erboven of eronder zitten. Een straal recht naar beneden kan alleen die raken, dus de uitkomst is dezelfde.
+ */
+function patches(mesh: THREE.Mesh): (x: number, z: number) => THREE.Mesh | undefined {
+  const { geometry, matrixWorld } = mesh;
+  const position = geometry.attributes.position!;
+  const corners = geometry.index ? Array.from(geometry.index.array) : Array.from({ length: position.count }, (_, i) => i);
+  // Alleen gewone meshes. Kopieën, vellen met botten en half getekende vormen rekent Three.js zelf op hun plek.
+  if (mesh.constructor !== THREE.Mesh || geometry.drawRange.count !== Infinity || corners.length / 3 < LARGE) return () => mesh;
+  const cell = (at: number) => Math.floor(at / PATCH);
+  const points = Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(matrixWorld));
+  const found = new Map<string, number[]>();
+  for (let i = 0; i + 2 < corners.length; i += 3) {
+    const triangle = corners.slice(i, i + 3);
+    const [xs, zs] = [triangle.map((corner) => points[corner]!.x), triangle.map((corner) => points[corner]!.z)];
+    // Een millimeter extra, zodat afronden nooit een driehoek kost.
+    for (let x = cell(Math.min(...xs) - 0.001); x <= cell(Math.max(...xs) + 0.001); x++) {
+      for (let z = cell(Math.min(...zs) - 0.001); z <= cell(Math.max(...zs) + 0.001); z++) {
+        const key = `${x},${z}`;
+        if (!found.has(key)) found.set(key, []);
+        found.get(key)!.push(...triangle);
+      }
+    }
+  }
+  geometry.computeBoundingSphere();
+  const meshes = new Map([...found].map(([key, index]) => {
+    const part = new THREE.Mesh(new THREE.BufferGeometry(), mesh.material);
+    Object.assign(part.geometry, { attributes: geometry.attributes, boundingSphere: geometry.boundingSphere });
+    part.geometry.setIndex(index);
+    part.matrixWorld.copy(matrixWorld);
+    return [key, part] as const;
+  }));
+  return (x, z) => meshes.get(`${cell(x)},${cell(z)}`);
+}
+
 /** Waar de grond verder boven de schaduw uitsteekt dan mag. Daar zie je een lichte vlek onder een dier. */
 function lightSpots(map: GameMap, roots: readonly THREE.Object3D[]): string[] {
   const { terrain, bounds: { minX, maxX, minZ, maxZ } } = map;
-  const all = layers(roots);
+  const all = layers(roots).map(({ mesh, box }) => ({ box, partAt: patches(mesh) }));
   const ray = new THREE.Raycaster();
   const down = new THREE.Vector3(0, -1, 0);
   const spots: string[] = [];
@@ -51,7 +91,7 @@ function lightSpots(map: GameMap, roots: readonly THREE.Object3D[]): string[] {
         const shadow = floor + slopeX * dx + slopeZ * dz;
         ray.set(new THREE.Vector3(atX, shadow + 0.1, atZ), down);
         const near = all.filter(({ box }) => atX >= box.min.x && atX <= box.max.x && atZ >= box.min.z && atZ <= box.max.z && box.min.y < shadow + 0.1);
-        const hit = ray.intersectObjects(near.map(({ mesh }) => mesh), false)[0];
+        const hit = ray.intersectObjects(near.flatMap(({ partAt }) => partAt(atX, atZ) ?? []), false)[0];
         const above = Math.max(terrain(atX, atZ), hit?.point.y ?? 0) - shadow;
         if (above > SHADOW_REACH) spots.push(`${map.id} x ${atX.toFixed(2)}, z ${atZ.toFixed(2)}: ${(above * 1000).toFixed(0)} mm`);
       }
