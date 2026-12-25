@@ -21,7 +21,7 @@ export function noise(x: number, y: number, z: number): number {
 }
 
 /** Maakt van losse vlakken één gladde huid. */
-export function smoothed(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
+function smoothed(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
   const bare = new THREE.BufferGeometry();
   bare.setAttribute('position', geometry.attributes.position!);
   if (geometry.index) bare.setIndex(geometry.index);

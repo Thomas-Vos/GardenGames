@@ -123,7 +123,7 @@ export function buildForest(root: THREE.Object3D): void {
     const kinds: readonly TreeKind[] = ['den', 'esdoorn', 'spar', 'esdoorn', 'den', 'berk'];
     const trees: FarTree[] = [];
     const forest = new THREE.Group();
-    const most = quality().tier === 'laag' ? 46 : 98;
+    const most = quality().tier === 'laag' ? 38 : 72;
     for (let attempt = 0; attempt < 5000 && trees.length < most; attempt++) {
       // Vooraan staan ze het dichtst bij elkaar.
       const spread = random() ** 1.7 * 16;

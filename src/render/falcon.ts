@@ -7,6 +7,7 @@ import { buildGround } from './falconGround';
 import { buildHouse } from './falconHouse';
 import { buildObjects } from './falconObjects';
 import { buildPlants } from './falconPlants';
+import { quality } from './quality';
 import { falconOak, falconStatue, falconStone } from './statue';
 
 /** Hoe ver de garagedeuren opendraaien, en hoeveel seconden dat duurt. */
@@ -55,12 +56,13 @@ export function buildFalconParts(): FalconView & { hinges: THREE.Group[] } {
 function buildStatues(root: THREE.Object3D): void {
   const { stone, wood } = falconLayout.statues;
   // De schaduw komt van een grove versie die je zelf niet ziet: aan de rand van een schaduw tellen de veren niet mee.
-  const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+  // Op een langzaam apparaat is de valk zelf al zo grof.
+  const unseen = quality().tier === 'laag' ? null : new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   for (const [name, { x, z, turn, size, head, lean, foot }, material] of [['stenen valk', stone, falconStone()], ['houten valk', wood, falconOak()]] as const) {
     const statue = new THREE.Mesh(falconStatue({ head, lean }), material);
-    const caster = new THREE.Mesh(falconStatue({ head, lean }, true), unseen);
+    const caster = unseen ? new THREE.Mesh(falconStatue({ head, lean }, true), unseen) : statue;
     statue.receiveShadow = caster.castShadow = true;
-    for (const mesh of [statue, caster]) {
+    for (const mesh of new Set([statue, caster])) {
       mesh.name = name;
       mesh.position.set(x, falcon.terrain(x, z) + foot, z);
       mesh.rotation.y = turn;

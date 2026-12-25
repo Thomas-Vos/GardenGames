@@ -79,11 +79,14 @@ export function buildPlants(garden: THREE.Object3D): void {
     });
   }
 
-  /** De kern is waar je tegenaan botst. Hortensia's bloeien paars, rozen roze, en de rest is gewoon groen. */
+  /**
+   * De kern is waar je tegenaan botst. Hortensia's bloeien paars, rozen roze, en de rest is gewoon groen. Bloemen kosten het
+   * meest, dus een struik zonder bloemen kan meer blad krijgen.
+   */
   function growShrubs(): void {
     shrubs.forEach(({ x, z, r, bloom }, i) => {
       const kind: ShrubKind = bloom === 'lilac' ? 'hortensia' : bloom === 'flower' ? 'roos' : i % 2 ? 'laurier' : 'struik';
-      const { core, leaves } = ballOfLeaves({ kind, radius: r, height: r * 2, bloom: bloom && BLOOM[bloom], seed: i + 3, leaves: (bloom ? 1 : 0.8) * (i < 8 ? 0.26 : 0.17) * (detail > 0.5 ? 1 : 1.3) });
+      const { core, leaves } = ballOfLeaves({ kind, radius: r, height: r * 2, bloom: bloom && BLOOM[bloom], seed: i + 3, leaves: (bloom ? (i < 8 ? 0.26 : 0.18) : 0.3) * (detail > 0.5 ? 1 : 1.3) });
       const group = new THREE.Group();
       group.name = 'struik';
       group.position.set(x, terrain(x, z) + r * 0.65, z);
