@@ -245,6 +245,8 @@ function blank(size: number, metres: readonly [number, number], pixel: readonly 
   texture.colorSpace = colorSpace;
   // De uv van een vorm staat in meters, zie src/render/metric.ts.
   texture.repeat.set(1 / metres[0], 1 / metres[1]);
+  // Zonder dit komt ook dat ene punt nooit op de videokaart, en dan is het vlak zwart.
+  texture.needsUpdate = true;
   return texture;
 }
 
@@ -301,7 +303,7 @@ class Oven {
 
   /** Is er nog werk aan iets dat voorgaat? */
   get isUrgent(): boolean {
-    return [...this.waiting, ...this.parcels].some(({ item }) => urgent.has(item.baked.color));
+    return [...this.waiting, ...this.parcels].some(({ item }) => goesFirst(item));
   }
 
   /** Zet alle recepten tegelijk aan de gang: de browser vertaalt ze naast elkaar. */
@@ -320,7 +322,7 @@ class Oven {
     }
     const isReady = ({ program }: { program: WebGLProgram }) => mayWait || !this.translatesAside || (gl.getProgramParameter(program, COMPLETION_STATUS) as boolean);
     if (!mayWait && this.parcels.length >= MOST_UNDERWAY) return null;
-    const first = this.waiting.filter(({ item }) => urgent.has(item.baked.color));
+    const first = this.waiting.filter(({ item }) => goesFirst(item));
     const ready = this.waiting.indexOf((first.length > 0 ? first : this.waiting).find(isReady)!);
     const next = ready < 0 ? undefined : this.waiting.splice(ready, 1)[0];
     if (!next) return null;
@@ -437,18 +439,19 @@ class Oven {
 
 let oven: Oven | null = null;
 let isBroken = false;
-/** De kleurenplaatjes die voorgaan, omdat ze nu in beeld zijn. */
+/** De plaatjes die voorgaan, omdat ze nu in beeld zijn. Een bordje leent alleen het reliëf van een oppervlak, dus let op allebei. */
 let urgent: ReadonlySet<THREE.Texture> = new Set();
+const goesFirst = ({ baked: { color, detail } }: Order): boolean => urgent.has(color) || urgent.has(detail);
 /** Wie er wacht tot alles klaar is. */
 const waiters: (() => void)[] = [];
 
 /** Er zijn nog plaatjes onderweg. */
 export const isBaking = (): boolean => !isBroken && (orders.length > 0 || oven !== null);
 
-/** Laat deze kleurenplaatjes voorgaan. */
+/** Laat deze plaatjes voorgaan. */
 export const bakeFirst = (textures: ReadonlySet<THREE.Texture>): void => void (urgent = textures);
 /** Zijn er nog plaatjes onderweg die voorgaan? */
-export const isBakingFirst = (): boolean => !isBroken && (orders.some(({ baked }) => urgent.has(baked.color)) || (oven?.isUrgent ?? false));
+export const isBakingFirst = (): boolean => !isBroken && (orders.some(goesFirst) || (oven?.isUrgent ?? false));
 
 /** Klaar zodra alles wat nu besteld is op zijn plek zit. */
 export const whenBaked = (): Promise<void> => new Promise((done) => (isBaking() ? waiters.push(done) : done()));

@@ -496,7 +496,7 @@ export class SceneView {
     });
     this.unseen = [...seen];
     this.later = [...all.values()].filter((newcomer) => !seen.has(newcomer));
-    bakeFirst(new Set(this.unseen.flatMap(({ material }) => (material as Partial<THREE.MeshStandardMaterial>).map ?? [])));
+    bakeFirst(new Set(this.unseen.flatMap(({ material }) => Object.values(material).filter((value) => value instanceof THREE.Texture))));
     for (const { material } of this.unseen) material.visible = false;
   }
 
