@@ -113,6 +113,18 @@ describe('tempo op een snel scherm', () => {
     expect(sharpness.step.shafts).toBe(false);
   });
 
+  it('houdt alles aan als het venster een tijd niet te zien is', () => {
+    const sharpness = swift();
+    show(sharpness, [1 / 120], 90);
+    // De browser tekent dan één beeld per seconde. Het spel rekent met hooguit een tiende.
+    for (let i = 0; i < 2000; i++) {
+      sharpness.watch(1);
+      expect(sharpness.frame(0.1)).toBe(false);
+    }
+    expect(show(sharpness, [1 / 120], 300)).toBe(0);
+    expect(sharpness.step).toBe(COMPUTER_STEPS[0]);
+  });
+
   it('tekent nooit meer beeldpunten dan de grens', () => {
     const sharpness = swift();
     sharpness.most = 1.3;

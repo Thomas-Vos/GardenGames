@@ -42,6 +42,9 @@ const LOADING = 45;
 /** Trager dan dit komt door de computer zelf, en niet door een browser die 30 beelden per seconde genoeg vindt. */
 const CAPPED = 0.037;
 
+/** Zit er zoveel seconden tussen twee beelden, dan stond het spel stil, bijvoorbeeld omdat er een ander venster voor staat. */
+const PAUSE = 0.5;
+
 /** Zo vaak per seconde is vaak genoeg, ook als het scherm nog sneller kan. */
 const FASTEST = 1 / 120;
 /** Een scherm dat vaker ververst dan dit, noemen we snel. */
@@ -96,8 +99,10 @@ export class Sharpness {
     this.skip = LOADING;
   }
 
-  /** Kijkt hoe snel het scherm is. Hoort bij elk beeld, ook als er nog geladen wordt. */
+  /** Kijkt hoe snel het scherm is, met de echte tijd sinds het vorige beeld. Hoort bij elk beeld, ook als er nog geladen wordt. */
   watch(dt: number): void {
+    // Een browser tekent een venster dat je niet ziet soms maar één keer per seconde. Dat is geen trage computer.
+    if (dt > PAUSE) this.rest();
     const { recent } = this;
     recent.push(dt);
     if (recent.length < 9) return;

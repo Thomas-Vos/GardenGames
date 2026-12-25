@@ -149,6 +149,8 @@ export class SceneView {
   private readonly sharpness = new Sharpness(window.devicePixelRatio, quality().steps, quality().slowFrame, quality().post);
   /** Telt beelden, want een trage computer tekent de schaduw niet elke keer opnieuw. */
   private frames = 0;
+  /** Wanneer het vorige beeld begon, in milliseconden. */
+  private drawnAt = performance.now();
   /** Zoveel seconden mag de sluier nog blijven. */
   private veil = 0;
   /** En zoveel daarvan voor wat niet in beeld is. */
@@ -548,7 +550,9 @@ export class SceneView {
 
   /** Met `hurry` wordt er nergens op gewacht: dan is dit beeld meteen af, hoe lang het ook duurt. */
   render(dt: number, hurry = false): void {
-    if (dt > 0) this.sharpness.watch(dt);
+    const now = performance.now();
+    if (dt > 0) this.sharpness.watch((now - this.drawnAt) / 1000);
+    this.drawnAt = now;
     // Achter de sluier merk je niet dat het maken van oppervlakken een beeld kost.
     bakeSome(this.veil > 0 ? 14 : 2, this.veil > 0);
     shapeAnimals(this.veil > 0 ? 10 : 2);
