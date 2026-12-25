@@ -5,7 +5,7 @@ import { orchard, orchardLayout } from '../maps/orchard';
 import type { GameMap } from '../maps/types';
 import { bake } from './bake';
 import { isBaking } from './baker';
-import { SPREAD_GLSL } from './haze';
+import { SPREAD_GLSL, squeezedTarget } from './haze';
 import { quality } from './quality';
 import { drawsFloats } from './sky';
 
@@ -20,8 +20,6 @@ const MIRROR_LAYER = 1;
 /** Verder dan dit van het water is een dier niet te zien in de spiegeling. */
 const REACH = 5;
 const FOOT_COUNT = 6;
-/** Net als het gewone beeld, zie `Post`. Anders moet de videokaart elk materiaal opnieuw klaarmaken. */
-const SAMPLES = 4;
 
 type Bounds = Pick<GameMap['bounds'], 'minX' | 'maxX' | 'minZ' | 'maxZ'>;
 
@@ -143,6 +141,22 @@ function isShown(object: THREE.Object3D, scene: THREE.Scene): boolean {
 
 interface Walker { x: number; z: number; strength: number }
 
+/** Een foto rondom is zes foto's van zoveel beeldpunten breed. */
+const PHOTO_SIZE = 384;
+const LAST_SIDE = 5;
+/** Zoveel kanten maken we per beeld als er nog een sluier voor de tuin hangt. Daar merk je het niet. */
+const SIDES_AT_ONCE = 3;
+
+/** Eén kant van een foto die nog gemaakt moet worden. */
+interface Exposure {
+  into: Surroundings;
+  at: THREE.Vector3;
+  walls: Bounds;
+  target: THREE.WebGLCubeRenderTarget;
+  camera: THREE.PerspectiveCamera;
+  side: number;
+}
+
 /** Maakt voor elk beeld de weerspiegelingen klaar. Moet vóór het tekenen van de tuin. */
 export class Reflections {
   private readonly camera = new THREE.PerspectiveCamera();
@@ -157,11 +171,14 @@ export class Reflections {
   isMissing = false;
   /** Op de foto's ontbrak nog iets, dus ze moeten later over. */
   private isPartial = false;
+  /** De foto's die nog gemaakt moeten worden. Elke kant kost net zo veel werk als een heel beeld, dus ze gaan om de beurt. */
+  private film: Exposure[] = [];
+  private flat: THREE.WebGLRenderTarget | null = null;
 
   /** Moet er zijn voordat de eerste tuin gebouwd wordt, want water en glas willen weten of er iets te spiegelen valt. */
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly scene: THREE.Scene) {
     drawsLight = drawsFloats(renderer);
-    this.picture = canReflect() ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: SAMPLES }) : null;
+    this.picture = canReflect() ? squeezedTarget() : null;
     renderer.domElement.addEventListener('webglcontextrestored', () => this.forget());
   }
 
@@ -175,26 +192,39 @@ export class Reflections {
     this.frames = 0;
     this.isMissing = canReflect();
     this.isPartial = false;
+    for (const { target, side } of this.film) if (side === 0) target.dispose();
+    this.film = [];
   }
 
   /**
    * `adrift` is wat door de lucht zweeft: dat hoort niet stil op een foto te staan. `absent` zijn de materialen die de
    * videokaart nog niet klaar heeft: die laten we weg, en dan komt er later een betere foto. Zolang het null is wachten we.
+   * Zonder `moves` blijft het bewegende spiegelbeeld van het vorige beeld staan.
    */
-  update(camera: THREE.PerspectiveCamera, dt: number, adrift: THREE.Object3D, absent: readonly THREE.Material[] | null): void {
+  update(camera: THREE.PerspectiveCamera, dt: number, adrift: THREE.Object3D, absent: readonly THREE.Material[] | null, moves: boolean): void {
     const { scene, map } = this;
     if (!map) return;
     const shown = mirrors.filter(({ surface }) => isShown(surface, scene));
     this.follow(shown, dt);
     if (!canReflect()) return;
     const isPartial = absent !== null && (absent.length > 0 || isBaking());
-    if (this.frames++ > 0 && absent && (this.isMissing || (this.isPartial && !isPartial))) {
-      this.isMissing = false;
+    if (this.frames++ > 0 && absent && this.film.length === 0 && (this.isMissing || (this.isPartial && !isPartial))) {
       this.isPartial = isPartial;
-      for (const material of absent) material.visible = false;
-      this.photograph(map, shown, adrift);
-      for (const material of absent) material.visible = true;
+      this.film = this.plan(map, shown);
     }
+    if (absent && this.film.length > 0) {
+      for (const material of absent) material.visible = false;
+      const hidden = [adrift, ...this.movers(), ...shown.map(({ surface }) => surface)];
+      for (let i = 0; i < (this.isMissing ? SIDES_AT_ONCE : 1); i++) this.shoot(hidden);
+      for (const material of absent) material.visible = true;
+      if (this.film.length === 0) {
+        this.isMissing = false;
+        this.flat?.depthTexture?.dispose();
+        this.flat?.dispose();
+        this.flat = null;
+      }
+    }
+    if (!moves) return;
     camera.updateMatrixWorld();
     const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const near = shown.find(({ own, centre, reach }) => own && frustum.intersectsSphere(new THREE.Sphere(centre, reach)));
@@ -229,49 +259,54 @@ export class Reflections {
     return this.scene.children.filter((child) => child.visible && !(child instanceof THREE.Light) && child.name !== 'hemel' && child.position.lengthSq() > 0);
   }
 
-  private photograph(map: GameMap, shown: readonly Mirror[], adrift: THREE.Object3D): void {
+  /** Welke foto's er van deze tuin nodig zijn. */
+  private plan(map: GameMap, shown: readonly Mirror[]): Exposure[] {
     const walls = fencesOf(map);
     const { minX, maxX, minZ, maxZ } = walls;
     const middle = new THREE.Vector3((minX + maxX) / 2, 1.2, (minZ + maxZ) / 2);
-    const hidden = [adrift, ...this.movers(), ...shown.map(({ surface }) => surface)];
-    this.capture(GARDEN_VIEW, middle, walls, 0.4, 384, hidden);
-    for (const mirror of shown) {
-      if (!mirror.own) continue;
+    return [
+      ...this.around(GARDEN_VIEW, middle, walls, 0.4),
       // Wat vlak bij het water staat, zit al in het bewegende spiegelbeeld.
-      this.capture(mirror.around, mirror.centre.clone().setY(mirror.centre.y + 0.04), walls, mirror.reach * 0.55, 384, hidden);
-    }
+      ...shown.filter(({ own }) => own).flatMap(({ around, centre, reach }) => this.around(around, centre.clone().setY(centre.y + 0.04), walls, reach * 0.55)),
+    ];
   }
 
-  private capture(into: Surroundings, at: THREE.Vector3, walls: Bounds, near: number, size: number, hidden: readonly THREE.Object3D[]): void {
-    const { renderer, scene } = this;
-    into.picture.value?.dispose();
-    const target = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  /** De zes kanten van één foto. */
+  private around(into: Surroundings, at: THREE.Vector3, walls: Bounds, near: number): Exposure[] {
+    const target = new THREE.WebGLCubeRenderTarget(PHOTO_SIZE, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     const eye = new THREE.CubeCamera(near, 90, target);
     eye.position.copy(at);
-    eye.coordinateSystem = renderer.coordinateSystem;
+    eye.coordinateSystem = this.renderer.coordinateSystem;
     eye.updateCoordinateSystem();
     eye.updateMatrixWorld();
+    return (eye.children as THREE.PerspectiveCamera[]).map((camera, side) => ({ into, at, walls, target, camera, side }));
+  }
+
+  /** Maakt één kant van een foto. Bij de laatste kant komt de hele foto in de plaats van de vorige. */
+  private shoot(hidden: readonly THREE.Object3D[]): void {
+    const { renderer, scene } = this;
+    const next = this.film.shift();
+    if (!next) return;
+    const { into, at, walls, target, camera, side } = next;
     const were = hidden.map(({ visible }) => visible);
     for (const object of hidden) object.visible = false;
     const { autoUpdate } = renderer.shadowMap;
     renderer.shadowMap.autoUpdate = false;
     // Een kubus kan niet op dezelfde manier getekend worden als het gewone beeld, en dan maakt de videokaart elk materiaal
     // nog een keer klaar. Dat duurt seconden. Daarom eerst naar een vlak beeld van dezelfde soort, en dat overnemen.
-    const flat = new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, samples: SAMPLES, depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType) });
+    const flat = (this.flat ??= squeezedTarget(PHOTO_SIZE, PHOTO_SIZE));
     const before = renderer.getRenderTarget();
     copier.material.uniforms.picture!.value = flat.texture;
-    (eye.children as THREE.PerspectiveCamera[]).forEach((side, i, { length }) => {
-      renderer.setRenderTarget(flat);
-      renderer.render(scene, side);
-      target.texture.generateMipmaps = i === length - 1;
-      renderer.setRenderTarget(target, i);
-      renderer.render(copier, side);
-    });
+    renderer.setRenderTarget(flat);
+    renderer.render(scene, camera);
+    target.texture.generateMipmaps = side === LAST_SIDE;
+    renderer.setRenderTarget(target, side);
+    renderer.render(copier, camera);
     renderer.setRenderTarget(before);
-    flat.depthTexture?.dispose();
-    flat.dispose();
     renderer.shadowMap.autoUpdate = autoUpdate;
     hidden.forEach((object, i) => (object.visible = were[i]!));
+    if (side < LAST_SIDE) return;
+    into.picture.value?.dispose();
     into.picture.value = target.texture;
     into.at.value.copy(at);
     into.walls.value.set(walls.minX, walls.minZ, walls.maxX, walls.maxZ);
@@ -282,7 +317,7 @@ export class Reflections {
     const { renderer, scene, camera, size, picture } = this;
     if (!picture) return;
     renderer.getDrawingBufferSize(size);
-    const share = quality().tier === 'hoog' ? 0.5 : 0.35;
+    const share = 0.35;
     const [width, height] = [Math.round(size.x * share), Math.round(size.y * share)];
     if (picture.width !== width || picture.height !== height) picture.setSize(width, height);
 

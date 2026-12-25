@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Bones } from '../bones';
 import { ABOVE_SHADOW } from '../groundShadow';
 import type { Cast, Point } from './clay';
 import { atOnce, pour, type Steps } from './steps';
@@ -238,5 +239,5 @@ export function skeletonOf(root: THREE.Object3D, joints: readonly THREE.Object3D
     inverses.push(...joints.map(({ matrixWorld }) => matrixWorld.clone().invert()));
   }
   // Three.js vraagt om botten, maar gebruikt er alleen de plek in de wereld van.
-  return new THREE.Skeleton(joints as unknown as THREE.Bone[], inverses);
+  return new Bones(joints as unknown as THREE.Bone[], inverses);
 }

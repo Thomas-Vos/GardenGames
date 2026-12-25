@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { AIR_FRAGMENT, CALM_FRAGMENT, DEPTH_GLSL } from './air';
 import { EXPOSURE, FILM_GLSL } from './film';
-import { SPREAD_GLSL, useSqueezedLight } from './haze';
+import { SPREAD_GLSL, squeezedTarget, useSqueezedLight } from './haze';
 import type { Step } from './sharpness';
 import { WORLD } from './surface';
 
@@ -15,16 +15,23 @@ const pass = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>, 
 const buffer = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
 
 const BLOOM_LEVELS = 5;
+/** Zoveel richtingen en stappen zoekt de omgevingsschaduw af, en zoveel metingen nemen de zonnestralen. De korrel die dat geeft, wordt daarna weggeveegd. */
+const [SLICES, STEPS, SHAFTS] = [2, 3, 8];
 
 /** Nabewerking: het beeld wordt eerst met echte lichtsterktes getekend, en daarna ontwikkeld zoals een foto. */
 export class Post {
-  private readonly target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) });
+  private readonly target = squeezedTarget();
   private readonly glow = Array.from({ length: BLOOM_LEVELS }, buffer);
   private readonly air = [buffer(), buffer()] as const;
   private readonly soft = buffer();
   private readonly quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   private readonly flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly size = new THREE.Vector2();
+  /**
+   * Zo groot is het getekende beeld, als deel van het beeld op de pagina. Het ontwikkelen rekt het op. Het beeld op de
+   * pagina zelf kleiner maken kan ook, maar dan staat alles een vijfde seconde stil.
+   */
+  share = 1;
   private hasAir = true;
   private hasLens = true;
 
@@ -37,7 +44,7 @@ export class Post {
 
   private readonly look = pass(AIR_FRAGMENT, {
     ...this.view, sunMap: { value: null }, toSunMap: { value: new THREE.Matrix4() }, sunInView: { value: new THREE.Vector3() }, pixels: { value: 1 },
-  }, { SLICES: 3, STEPS: 4, OCCLUSION: '', SHAFTS: 16 });
+  }, { SLICES, STEPS, OCCLUSION: '', SHAFTS });
 
   private readonly calm = pass(CALM_FRAGMENT, { source: { value: null }, way: { value: new THREE.Vector2() } });
 
@@ -176,9 +183,10 @@ export class Post {
   /** Zet dure onderdelen aan of uit. */
   use({ shafts = true, occlusion = true, samples = 4, lens = true }: Step): void {
     const { look, develop, target } = this;
+    if (this.hasAir === (shafts || occlusion) && this.hasLens === lens && 'SHAFTS' in look.defines === shafts && 'OCCLUSION' in look.defines === occlusion && samples === target.samples) return;
     this.hasAir = shafts || occlusion;
     this.hasLens = lens;
-    look.defines = { SLICES: 3, STEPS: 4, ...(occlusion && { OCCLUSION: '' }), ...(shafts && { SHAFTS: 16 }) };
+    look.defines = { SLICES, STEPS, ...(occlusion && { OCCLUSION: '' }), ...(shafts && { SHAFTS }) };
     develop.defines = { ...(this.hasAir && { AIR: '' }), ...(lens && { LENS: '' }) };
     look.needsUpdate = develop.needsUpdate = true;
     if (samples === target.samples) return;
@@ -208,7 +216,7 @@ export class Post {
 
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
     const { renderer, size, target, glow, air, soft, view, develop } = this;
-    renderer.getDrawingBufferSize(size);
+    renderer.getDrawingBufferSize(size).multiplyScalar(this.share).round();
     if (size.x !== target.width || size.y !== target.height) {
       target.setSize(size.x, size.y);
       glow.forEach((level, i) => level.setSize(Math.max(1, size.x >> (i + 1)), Math.max(1, size.y >> (i + 1))));

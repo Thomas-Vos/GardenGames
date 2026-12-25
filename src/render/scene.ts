@@ -5,15 +5,17 @@ import type { LeafSpot } from '../sim/petryk';
 import { CameraRig } from '../sim/cameraRig';
 import { groundHeight } from '../sim/pigeon';
 import { digs, isBathing, restInSand, shakeAt } from '../sim/sandBath';
-import { createAnimal, prepareAnimals } from './animals';
+import { createAnimal, shapeAnimals } from './animals';
 import { crowdAt } from './animals/closeUp';
+import { plumageMaterial } from './animals/plumage';
 import { runShare, type AnimalModel, type AnimalPose, type Slope } from './animals/animal';
 import { createChild, type ChildView } from './child';
 import { buildFalcon } from './falcon';
 import { Fallen } from './fallen';
 import { buildGarden, type GardenView } from './garden';
 import { bakeGarden } from './bake';
-import { bakeAgain, bakeFirst, bakeSome, isBakingFirst } from './baker';
+import { withBones } from './bones';
+import { bakeAgain, bakeFirst, bakeSome, isBaking, isBakingFirst } from './baker';
 import { Daylight } from './daylight';
 import { EXPOSURE } from './film';
 import { buildHideHouse } from './hideHouse';
@@ -40,8 +42,11 @@ const RUN_VIEW = 5;
 const MIN_WIDE_VIEW = 46;
 /** Onder deze verhouding van breedte en hoogte is een scherm smal. */
 const NARROW = 0.7;
-/** Meer beeldpunten tekenen we nooit. Een nog groter scherm rekt het beeld een beetje op. */
-const MOST_PIXELS = 4_000_000;
+/**
+ * Met zoveel beeldpunten begint een groot of heel fijn scherm, en het rekt dat een beetje op. Is dat minder dan één
+ * beeldpunt per pixel van de pagina, dan mag het tot de tweede grens, want daaronder wordt het echt vaag.
+ */
+const [MANY_PIXELS, MOST_PIXELS] = [3_000_000, 4_000_000];
 /** Dichterbij dan dit is een dier onzichtbaar, anders kijk je er van binnen tegenaan. */
 const HIDE_DISTANCE = 0.5;
 /** Pas hierna zie je het weer, anders knippert het als de camera precies op de grens staat. */
@@ -61,6 +66,8 @@ const RESTART_TIME = 0.6;
 
 /** Hierna zie je de tuin altijd, ook als er nog iets ontbreekt. */
 const LONGEST_VEIL = 5;
+/** Is alles wat in beeld is klaar, dan wacht de sluier nog zoveel seconden op de rest. Wat dan nog niet af is, volgt stukje bij beetje. */
+const PATIENCE = 1.5;
 /** Zoveel nieuwe materialen komen er achter de sluier per beeld bij. */
 const NEW_PER_FRAME = 4;
 /** En zoveel geven we er per beeld aan de browser om te vertalen. */
@@ -139,11 +146,13 @@ export class SceneView {
   private view = FIELD_OF_VIEW;
   private width = 0;
   private height = 0;
-  private readonly sharpness = new Sharpness(window.devicePixelRatio, quality().steps, quality().slowFrame);
+  private readonly sharpness = new Sharpness(window.devicePixelRatio, quality().steps, quality().slowFrame, quality().post);
   /** Telt beelden, want een trage computer tekent de schaduw niet elke keer opnieuw. */
   private frames = 0;
   /** Zoveel seconden mag de sluier nog blijven. */
   private veil = 0;
+  /** En zoveel daarvan voor wat niet in beeld is. */
+  private patience = 0;
   /** Zijn de shaders van de nabewerking vertaald? */
   private isPostReady = false;
   /** Is van deze tuin al bekend wat er nog nooit getekend is? */
@@ -158,6 +167,8 @@ export class SceneView {
     // Met nabewerking worden de randen al eerder glad gemaakt.
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !quality().post, powerPreference: 'high-performance' });
     const post = quality().post && drawsFloats(this.renderer);
+    // Fouten in een shader opvragen betekent wachten op de videokaart. De tests en `npm run dev` letten er al op.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = post ? THREE.NoToneMapping : THREE.CustomToneMapping;
@@ -177,7 +188,10 @@ export class SceneView {
     bakeGarden(garden.getObjectByName(KITCHEN) as THREE.Group, [innerDoor]);
     bakeGarden(innerDoor as THREE.Group, []);
     this.scene.add(this.garden.root);
-    prepareAnimals();
+    // Eén keer per beeld is genoeg, zie `render`. Anders gebeurt het voor elk spiegelbeeld opnieuw.
+    this.scene.matrixWorldAutoUpdate = false;
+    // Bestelt meteen de plaatjes voor de veren.
+    plumageMaterial();
     setRooms(indoorsOf(map));
     canvas.addEventListener('webglcontextrestored', () => {
       bakeAgain();
@@ -223,6 +237,7 @@ export class SceneView {
   /** Een tuin waar de oppervlakken nog niet van klaar zijn, blijft even achter een sluier. */
   private unveil(ready: boolean): void {
     this.veil = ready ? 0 : LONGEST_VEIL;
+    this.patience = PATIENCE;
     for (const { material } of this.unseen.splice(0)) material.visible = true;
     if (!ready) {
       this.isSorted = false;
@@ -284,8 +299,12 @@ export class SceneView {
    */
   private resize(): void {
     const { clientWidth: width, clientHeight: height } = this.canvas;
+    const page = Math.max(1, width * height);
     this.sharpness.deviceRatio = window.devicePixelRatio;
-    const ratio = Math.min(this.sharpness.ratio, Math.sqrt(MOST_PIXELS / Math.max(1, width * height)));
+    this.sharpness.most = Math.max(Math.sqrt(MANY_PIXELS / page), Math.min(1, Math.sqrt(MOST_PIXELS / page)));
+    const finest = Math.min(this.sharpness.deviceRatio, this.sharpness.most);
+    if (this.post) this.post.share = this.sharpness.ratio / finest;
+    const ratio = this.post ? finest : this.sharpness.ratio;
     if (width === this.width && height === this.height && ratio === this.renderer.getPixelRatio()) return;
     [this.width, this.height] = [width, height];
     this.renderer.setPixelRatio(ratio);
@@ -520,36 +539,48 @@ export class SceneView {
     return ready;
   }
 
-  /** Tekent één keer iets dat buiten beeld staat. Anders hapert het als je je voor het eerst omdraait. */
-  private drawLater(): () => void {
-    const [newcomer] = this.frames % LATER_EVERY === 0 ? this.takeReady(this.later, 1) : [];
-    const culled = newcomer?.objects.filter(({ frustumCulled }) => frustumCulled) ?? [];
+  /** Tekent één keer wat buiten beeld staat. Anders hapert het als je je voor het eerst omdraait. */
+  private drawLater(newcomers: readonly Newcomer[]): () => void {
+    const culled = newcomers.flatMap(({ objects }) => objects).filter(({ frustumCulled }) => frustumCulled);
     for (const object of culled) object.frustumCulled = false;
     return () => { for (const object of culled) object.frustumCulled = true; };
   }
 
   /** Met `hurry` wordt er nergens op gewacht: dan is dit beeld meteen af, hoe lang het ook duurt. */
   render(dt: number, hurry = false): void {
+    if (dt > 0) this.sharpness.watch(dt);
     // Achter de sluier merk je niet dat het maken van oppervlakken een beeld kost.
-    bakeSome(this.veil > 0 ? 14 : undefined);
+    bakeSome(this.veil > 0 ? 14 : 2, this.veil > 0);
+    shapeAnimals(this.veil > 0 ? 10 : 2);
     lightRooms(this.renderer, WORLD.sunDirection.value, WORLD.sunColor.value, hurry);
     if (hurry) this.unveil(true);
+    /** Wat er voor het eerst getekend wordt terwijl het buiten beeld staat. */
+    let extra: Newcomer[] = [];
+    let isReady = true;
     if (this.veil > 0) {
       this.veil -= dt;
       if (!this.isSorted) this.sortNewcomers();
       const fresh = this.isPostReady ? this.takeReady(this.unseen, NEW_PER_FRAME) : [];
       for (const { material } of fresh) material.visible = true;
       this.translateSome();
+      isReady = this.isPostReady && this.unseen.length === 0 && !isBakingFirst() && !isLighting();
+      if (isReady) {
+        extra = this.takeReady(this.later, NEW_PER_FRAME);
+        this.patience -= dt;
+        isReady = this.patience <= 0 || (this.later.length === 0 && !isBaking());
+      }
       // Achter de sluier heeft tekenen alleen zin als er iets nieuws bij komt.
-      if (this.veil > 0 && (!this.isPostReady || (this.unseen.length > 0 && fresh.length === 0))) return;
-      if (this.veil <= 0 || (this.unseen.length === 0 && !isBakingFirst() && !isLighting() && !this.reflections.isMissing)) this.unveil(true);
-    }
-    const isReady = this.unseen.length === 0 && !isBakingFirst() && !isLighting();
-    const restore = this.veil > 0 ? null : this.drawLater();
-    if (this.sharpness.frame(dt)) this.post?.use(this.sharpness.step);
+      if (this.veil > 0 && !isReady && fresh.length + extra.length === 0) return;
+      if (this.veil <= 0 || (isReady && !this.reflections.isMissing)) this.unveil(true);
+    } else if (this.frames % LATER_EVERY === 0) extra = this.takeReady(this.later, 1);
+    const restore = this.drawLater(extra);
+    // Zolang er nog dingen buiten beeld bij komen, zegt het tempo niets.
+    if (this.later.length === 0 && !isBaking() && this.sharpness.frame(dt)) this.post?.use(this.sharpness.step);
     this.resize();
+    // Op een snel scherm om en om: het ene beeld de schaduw, het andere het spiegelbeeld in de vijver.
     const { shadowEvery = 1 } = this.sharpness.step;
-    this.renderer.shadowMap.autoUpdate = this.frames++ % shadowEvery === 0;
+    const turn = this.frames++ % Math.max(shadowEvery, hurry ? 1 : this.sharpness.isSwift ? 2 : 1);
+    this.renderer.shadowMap.autoUpdate = turn === 0;
     this.roundGarden?.update(dt);
     this.time += dt;
     WORLD.time.value = this.time;
@@ -561,10 +592,14 @@ export class SceneView {
       this.leaf.rotation.set(-0.45, this.time * 1.2, 0, 'YXZ');
     }
     this.daylight.update();
-    this.motes.update(this.time, this.canvas.height, this.calm.matches);
-    this.reflections.update(this.camera, dt, this.motes.root, isReady ? this.later.map(({ material }) => material) : null);
-    if (this.post) this.post.render(this.scene, this.camera);
-    else this.renderer.render(this.scene, this.camera);
-    restore?.();
+    this.motes.update(this.time, this.canvas.height * (this.post?.share ?? 1), this.calm.matches);
+    this.scene.updateMatrixWorld();
+    const moving = [...[...this.animals.values(), ...this.fallen].map(({ model }) => model.root), ...(this.child ? [this.child.root] : [])];
+    withBones(this.renderer, moving, () => {
+      this.reflections.update(this.camera, dt, this.motes.root, isReady ? this.later.map(({ material }) => material) : null, turn !== 0 || !this.sharpness.isSwift || hurry);
+      if (this.post) this.post.render(this.scene, this.camera);
+      else this.renderer.render(this.scene, this.camera);
+    });
+    restore();
   }
 }

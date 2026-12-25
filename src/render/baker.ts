@@ -276,8 +276,16 @@ const COMPLETION_STATUS = 0x91b1;
 /** Zoveel plaatjes mogen er tegelijk onderweg zijn. Met meer staat de videokaart vol en wacht het spel op elk volgend beeld. */
 const MOST_UNDERWAY = 2;
 
-/** Een plaatje dat getekend is en onderweg is van de videokaart naar het geheugen. */
-interface Parcel { item: Order; buffer: WebGLBuffer; arrived: WebGLSync }
+/** Zie je de tuin al, dan tekenen we zoveel beeldpunten per beeld. Een groot plaatje in één keer houdt de videokaart een tiende seconde bezet. */
+const STRIP = 2 ** 16;
+/** En dan halen we zoveel bytes per keer op. */
+const CHUNK = 2 ** 21;
+
+interface Target { frame: WebGLFramebuffer; textures: WebGLTexture[] }
+/** Een plaatje waar een deel van getekend is: alles onder rij `row`. */
+interface Work { item: Order; program: WebGLProgram; fine: Target; size: number; row: number }
+/** Een plaatje dat getekend is en onderweg is van de videokaart naar het geheugen. Tot en met byte `at` is het binnen. */
+interface Parcel { item: Order; buffer: WebGLBuffer; arrived: WebGLSync; data: Uint8Array<ArrayBuffer> | null; at: number }
 
 class Oven {
   private readonly canvas = document.createElement('canvas');
@@ -287,6 +295,7 @@ class Oven {
   private readonly translatesAside: boolean;
   private waiting: { item: Order; program: WebGLProgram }[] = [];
   private parcels: Parcel[] = [];
+  private work: Work | null = null;
 
   constructor() {
     const gl = this.canvas.getContext('webgl2', { antialias: false, depth: false, powerPreference: 'high-performance' });
@@ -298,12 +307,12 @@ class Oven {
   }
 
   get isEmpty(): boolean {
-    return this.waiting.length + this.parcels.length === 0;
+    return !this.work && this.waiting.length + this.parcels.length === 0;
   }
 
   /** Is er nog werk aan iets dat voorgaat? */
   get isUrgent(): boolean {
-    return [...this.waiting, ...this.parcels].some(({ item }) => goesFirst(item));
+    return [...this.waiting, ...this.parcels, ...(this.work ? [this.work] : [])].some(({ item }) => goesFirst(item));
   }
 
   /** Zet alle recepten tegelijk aan de gang: de browser vertaalt ze naast elkaar. */
@@ -311,14 +320,20 @@ class Oven {
     for (const item of list) this.waiting.push({ item, program: this.start(`${library(item.recipe)}\n${item.recipe.glsl}\n${PAINT_MAIN}`) });
   }
 
-  /** Doet één stap: een aangekomen plaatje uitpakken, of het volgende tekenen. */
-  step(mayWait: boolean): 'uitgepakt' | 'getekend' | null {
+  /** Doet één stap: een aangekomen plaatje uitpakken, of het volgende tekenen. Met `isHidden` in één keer, anders een stukje. */
+  step(mayWait: boolean, isHidden: boolean): 'uitgepakt' | 'getekend' | null {
     const { gl } = this;
     const arrived = this.parcels.findIndex(({ arrived }) => mayWait || gl.getSyncParameter(arrived, gl.SYNC_STATUS) === gl.SIGNALED);
     // Bij wachten eerst alles tekenen en dan pas uitpakken, dan werken de browser en de videokaart door elkaar heen.
     if (arrived >= 0 && !(mayWait && this.waiting.length > 0)) {
-      this.unpack(this.parcels.splice(arrived, 1)[0]!);
-      return 'uitgepakt';
+      const parcel = this.parcels[arrived]!;
+      while (!this.unpack(parcel)) if (!isHidden) return 'getekend';
+      this.parcels.splice(arrived, 1);
+      return isHidden ? 'uitgepakt' : 'getekend';
+    }
+    if (this.work) {
+      this.paint(isHidden);
+      return 'getekend';
     }
     const isReady = ({ program }: { program: WebGLProgram }) => mayWait || !this.translatesAside || (gl.getProgramParameter(program, COMPLETION_STATUS) as boolean);
     if (!mayWait && this.parcels.length >= MOST_UNDERWAY) return null;
@@ -327,12 +342,16 @@ class Oven {
     const next = ready < 0 ? undefined : this.waiting.splice(ready, 1)[0];
     if (!next) return null;
     try {
-      this.make(next.item, this.link(next.program, next.item.name));
+      const { item } = next;
+      // Eerst twee keer zo fijn, dat geeft gladde randen. Een groot plaatje is al fijn genoeg, en zou anders honderden megabytes kosten.
+      const size = item.size > 1024 ? item.size : item.size * 2;
+      this.work = { item, program: this.link(next.program, item.name), fine: this.target(size, true), size, row: 0 };
+      this.paint(isHidden);
     } catch (error) {
       // Eén kapot recept mag de rest niet tegenhouden: dit oppervlak blijft effen.
       console.error(error);
+      gl.deleteProgram(next.program);
     }
-    gl.deleteProgram(next.program);
     return 'getekend';
   }
 
@@ -360,7 +379,7 @@ class Oven {
     throw new Error(`Recept "${name}" klopt niet: ${[...logs, gl.getProgramInfoLog(program)].join('\n')}`);
   }
 
-  private target(size: number, float: boolean): { frame: WebGLFramebuffer; textures: WebGLTexture[] } {
+  private target(size: number, float: boolean): Target {
     const { gl } = this;
     const frame = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
@@ -379,14 +398,33 @@ class Oven {
     return { frame, textures };
   }
 
-  private make(item: Order, program: WebGLProgram): void {
+  /** Tekent een strook van het plaatje waar we mee bezig zijn, of alles wat er nog moet. */
+  private paint(isWhole: boolean): void {
+    const { gl, work } = this;
+    if (!work) return;
+    const { item, program, fine, size, row } = work;
+    if (row < size) {
+      const rows = isWhole ? size - row : Math.min(size - row, Math.max(1, Math.round(STRIP / size)));
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fine.frame);
+      gl.viewport(0, 0, size, size);
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(0, row, size, rows);
+      gl.useProgram(program);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.disable(gl.SCISSOR_TEST);
+      gl.flush();
+      work.row += rows;
+      if (!isWhole) return;
+    }
+    this.work = null;
+    this.send(item, fine);
+    gl.deleteProgram(program);
+  }
+
+  /** Werkt een getekend plaatje af en stuurt het naar het gewone geheugen. */
+  private send(item: Order, fine: Target): void {
     const { gl, finish } = this;
     const { recipe, size } = item;
-    // Eerst twee keer zo fijn, dat geeft gladde randen. Een groot plaatje is al fijn genoeg, en zou anders honderden megabytes kosten.
-    const fine = this.target(size > 1024 ? size : size * 2, true);
-    gl.useProgram(program);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-
     const small = this.target(size, false);
     gl.useProgram(finish);
     fine.textures.forEach((texture, i) => {
@@ -410,7 +448,7 @@ class Oven {
       gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, i * bytes);
     }
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-    this.parcels.push({ item, buffer, arrived: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)! });
+    this.parcels.push({ item, buffer, arrived: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!, data: null, at: 0 });
     gl.flush();
     for (const { frame, textures } of [fine, small]) {
       gl.deleteFramebuffer(frame);
@@ -418,22 +456,31 @@ class Oven {
     }
   }
 
-  private unpack({ item: { recipe, size, baked }, buffer, arrived }: Parcel): void {
+  /** Haalt een stuk op. Geeft true terug als het laatste stuk binnen is. */
+  private unpack(parcel: Parcel): boolean {
     const { gl } = this;
+    const { item: { recipe, size, baked }, buffer, arrived, at } = parcel;
+    const bytes = size * size * 4;
+    const data = (parcel.data ??= new Uint8Array(bytes));
+    const from = at % bytes;
+    const count = Math.min(CHUNK, bytes - from);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
-    [baked.color, baked.detail].forEach((texture, i) => {
-      const data = new Uint8Array(size * size * 4);
-      gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, i * data.length, data);
-      // Three.js houdt de oude maat vast tot je een plaatje weggooit.
-      texture.dispose();
-      texture.image = { data, width: size, height: size };
-      // Staat het op de videokaart, dan kan het uit het gewone geheugen. Dat scheelt honderden megabytes.
-      texture.onUpdate = recipe.shared ? null : () => (texture.image.data = null);
-      texture.needsUpdate = true;
-    });
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, at, data, from, count);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    parcel.at += count;
+    if (from + count < bytes) return false;
+    const texture = at < bytes ? baked.color : baked.detail;
+    parcel.data = null;
+    // Three.js houdt de oude maat vast tot je een plaatje weggooit.
+    texture.dispose();
+    texture.image = { data, width: size, height: size };
+    // Staat het op de videokaart, dan kan het uit het gewone geheugen. Dat scheelt honderden megabytes.
+    texture.onUpdate = recipe.shared ? null : () => (texture.image.data = null);
+    texture.needsUpdate = true;
+    if (parcel.at < bytes * 2) return false;
     gl.deleteBuffer(buffer);
     gl.deleteSync(arrived);
+    return true;
   }
 }
 
@@ -475,12 +522,12 @@ function attempt(job: () => void): void {
   }
 }
 
-function bake(end: number, mayWait: boolean): void {
+function bake(end: number, mayWait: boolean, isHidden: boolean): void {
   if (!isBaking() || !canBake()) return;
   attempt(() => {
     const oven = takeOrders();
     // Tekenen lijkt niets te kosten, maar de videokaart is er daarna wel even mee bezig. Daarom hooguit één per beeld.
-    for (let done = oven.step(mayWait); done && (mayWait || (done === 'uitgepakt' && performance.now() < end)); done = oven.step(mayWait));
+    for (let done = oven.step(mayWait, isHidden); done && (mayWait || (done === 'uitgepakt' && performance.now() < end)); done = oven.step(mayWait, isHidden));
   });
   if (oven && !oven.isEmpty && !isBroken) return;
   oven?.close();
@@ -488,11 +535,11 @@ function bake(end: number, mayWait: boolean): void {
   for (const done of waiters.splice(0)) done();
 }
 
-/** Werkt een paar milliseconden aan wat besteld is. Roep dit bij elk beeld aan. */
-export const bakeSome = (milliseconds = 4): void => bake(performance.now() + milliseconds, false);
+/** Werkt een paar milliseconden aan wat besteld is. Roep dit bij elk beeld aan. Is de tuin nog niet te zien, dan mogen het grote stappen zijn. */
+export const bakeSome = (milliseconds: number, isHidden: boolean): void => bake(performance.now() + milliseconds, false, isHidden);
 
 /** Maakt alles wat besteld is meteen af. Het spel staat zolang stil. */
-export const bakeAll = (): void => bake(Infinity, true);
+export const bakeAll = (): void => bake(Infinity, true, true);
 
 /** De videokaart is alles kwijt, bijvoorbeeld omdat een telefoon even iets anders deed. */
 export function bakeAgain(): void {

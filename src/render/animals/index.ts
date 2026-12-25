@@ -5,7 +5,6 @@ import { FrogModel, frogParts } from './frog';
 import { hairBlock } from './fur';
 import { HedgehogModel, hedgehogParts } from './hedgehog';
 import { PigeonModel, pigeonShape } from './pigeon';
-import { plumageMaterial } from './plumage';
 import { RabbitModel, rabbitParts } from './rabbit';
 import type { Gradual } from './steps';
 
@@ -32,17 +31,10 @@ export const createAnimal = (kind: AnimalKind): AnimalModel => MAKERS[kind]();
 const SHAPES: readonly Gradual<unknown>[] = [
   pigeonShape, henShapes, roosterShape, hairBlock, rabbitParts.brown, rabbitParts.white, rabbitParts.dutch, rabbitParts.lop, hedgehogParts, frogParts,
 ];
-/** Zoveel milliseconden van elk beeld gaan naar dieren die er nog niet zijn. */
-const BUDGET = 4;
+const waiting = [...SHAPES];
 
-/** Maakt plaatjes en vormen klaar terwijl het spel loopt, elk beeld een stukje. Zo hapert het niet als er een nieuw dier landt. */
-export function prepareAnimals(): void {
-  plumageMaterial();
-  const waiting = [...SHAPES];
-  const next = () => {
-    const end = performance.now() + BUDGET;
-    while (waiting.length > 0 && performance.now() < end) if (waiting[0]!.advance()) waiting.shift();
-    if (waiting.length > 0) requestAnimationFrame(next);
-  };
-  requestAnimationFrame(next);
+/** Maakt vormen klaar terwijl het spel loopt. Roep dit bij elk beeld aan. Zo hapert het niet als er een nieuw dier landt. */
+export function shapeAnimals(milliseconds: number): void {
+  const end = performance.now() + milliseconds;
+  while (waiting.length > 0 && performance.now() < end) if (waiting[0]!.advance()) waiting.shift();
 }

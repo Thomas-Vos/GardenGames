@@ -63,6 +63,65 @@ describe('tempo op een computer', () => {
   });
 });
 
+describe('tempo op een snel scherm', () => {
+  const swift = (deviceRatio = 2) => new Sharpness(deviceRatio, COMPUTER_STEPS, COMPUTER_SLOW, true);
+  /** Net als in het spel: eerst kijken hoe snel het scherm is, dan het tempo beoordelen. */
+  const show = (sharpness: Sharpness, dts: readonly number[], frames = 90) => {
+    let changes = 0;
+    for (let i = 0; i < frames; i++) {
+      const dt = dts[i % dts.length]!;
+      sharpness.watch(dt);
+      changes += Number(sharpness.frame(dt));
+    }
+    return changes;
+  };
+
+  it('herkent een scherm van 120 beelden per seconde, en noemt 60 niet snel', () => {
+    const [fast, plain] = [swift(), swift()];
+    show(fast, [1 / 120], 20);
+    show(plain, [1 / 60], 20);
+    expect(fast.isSwift).toBe(true);
+    expect(plain.isSwift).toBe(false);
+  });
+
+  it('laat zich niet foppen door één kort beeld na een lang beeld', () => {
+    const sharpness = swift();
+    show(sharpness, [0.03, 0.004, 1 / 60, 1 / 60, 1 / 60, 1 / 60, 1 / 60, 1 / 60], 200);
+    expect(sharpness.isSwift).toBe(false);
+  });
+
+  it('wordt grover als het 120 net niet haalt, maar houdt licht en schaduw', () => {
+    const sharpness = swift();
+    show(sharpness, [1 / 120], 90);
+    expect(sharpness.step).toBe(COMPUTER_STEPS[0]);
+    show(sharpness, [1 / 120, 1 / 60], 90 * 20);
+    expect(sharpness.ratio).toBe(1);
+    expect(sharpness.step).toMatchObject({ shafts: true, occlusion: true, samples: 4, lens: true });
+  });
+
+  it('blijft scherp op een scherm van 60, ook als het 60 is dat de computer net haalt', () => {
+    const sharpness = swift();
+    expect(show(sharpness, [1 / 60], 2000)).toBe(0);
+  });
+
+  it('zakt daarna alleen nog verder als het echt hapert', () => {
+    const sharpness = swift();
+    show(sharpness, [1 / 120], 20);
+    show(sharpness, [1 / 120, 1 / 60], 90 * 20);
+    expect(show(sharpness, [1 / 60], 900)).toBe(0);
+    expect(show(sharpness, [0.03], 90)).toBe(1);
+    expect(sharpness.step.shafts).toBe(false);
+  });
+
+  it('tekent nooit meer beeldpunten dan de grens', () => {
+    const sharpness = swift();
+    sharpness.most = 1.3;
+    expect(sharpness.ratio).toBe(1.3);
+    show(sharpness, [0.03], 90);
+    expect(sharpness.ratio).toBe(1.25);
+  });
+});
+
 it('past nog op de shaders van Three.js', () => {
   expect(() => useSoftShadows(12, true)).not.toThrow();
   // Een tweede tuinbeeld op dezelfde pagina mag niets dubbel doen.

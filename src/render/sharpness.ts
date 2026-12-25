@@ -22,6 +22,7 @@ export const COMPUTER_STEPS: readonly Step[] = [
   { ...full, ratio: 2 },
   { ...full, ratio: 1.5 },
   { ...full, ratio: 1.25 },
+  { ...full, ratio: 1.1 },
   { ...full, ratio: 1 },
   { ...full, ratio: 1, shafts: false },
   { ...full, ratio: 1, shafts: false, occlusion: false },
@@ -41,9 +42,19 @@ const LOADING = 45;
 /** Trager dan dit komt door de computer zelf, en niet door een browser die 30 beelden per seconde genoeg vindt. */
 const CAPPED = 0.037;
 
+/** Zo vaak per seconde is vaak genoeg, ook als het scherm nog sneller kan. */
+const FASTEST = 1 / 120;
+/** Een scherm dat vaker ververst dan dit, noemen we snel. */
+const SWIFT = 1 / 85;
+/** Zoveel van de beelden mogen op een snel scherm te laat komen. */
+const LATE = 0.25;
+
 /**
  * Tekent eenvoudiger als een telefoon of computer het niet bijhoudt. Gaat nooit terug omhoog, anders wisselt het steeds.
  * Met één uitzondering: helpt de hele ladder niets, dan houdt de browser het tempo zelf laag. Dan mag alles weer aan.
+ *
+ * Op een snel scherm (`chases`) mikt hij op 120 beelden per seconde. Daar levert hij wel wat scherpte voor in, maar geen
+ * licht of schaduw: is dat niet genoeg, dan is hij tevreden met een gewoon tempo.
  */
 export class Sharpness {
   private at = 0;
@@ -54,16 +65,29 @@ export class Sharpness {
   /** Hoe lang een beeld duurde toen het voor het eerst te traag was. */
   private before: number | null = null;
   private isSettled = false;
+  /** Zo snel ververst dit scherm, in seconden per beeld. Het kortste dat we een paar keer achter elkaar zagen. */
+  private pace = Infinity;
+  private readonly recent: number[] = [];
+  private isChasing: boolean;
+  /** Meer beeldpunten per pixel worden er niet getekend, hoe scherp het scherm ook is. Hangt af van de maat van het venster. */
+  most = Infinity;
 
   /** `deviceRatio` verandert als je het venster naar een ander scherm sleept. */
-  constructor(public deviceRatio: number, private readonly steps: readonly Step[] = PHONE_STEPS, private readonly slowFrame = PHONE_SLOW) {}
+  constructor(public deviceRatio: number, private readonly steps: readonly Step[] = PHONE_STEPS, private readonly slowFrame = PHONE_SLOW, chases = false) {
+    this.isChasing = chases;
+  }
 
   get step(): Step {
     return this.steps[this.at]!;
   }
 
   get ratio(): number {
-    return Math.min(this.deviceRatio, this.step.ratio);
+    return Math.min(this.deviceRatio, this.step.ratio, this.most);
+  }
+
+  /** Ververst dit scherm zo vaak dat je het niet ziet als iets maar om het andere beeld meebeweegt? */
+  get isSwift(): boolean {
+    return this.pace < SWIFT;
   }
 
   /** Er wordt een andere tuin geladen: haperen hoort daar even bij. */
@@ -72,32 +96,59 @@ export class Sharpness {
     this.skip = LOADING;
   }
 
+  /** Kijkt hoe snel het scherm is. Hoort bij elk beeld, ook als er nog geladen wordt. */
+  watch(dt: number): void {
+    const { recent } = this;
+    recent.push(dt);
+    if (recent.length < 9) return;
+    recent.shift();
+    // Eén kort beeld komt soms na een lang beeld. Drie van de acht is geen toeval meer.
+    this.pace = Math.min(this.pace, Math.max(0.003, [...recent].sort((a, b) => a - b)[2]!));
+  }
+
   /** Geeft waar terug als `step` veranderd is. */
   frame(dt: number): boolean {
     if (this.skip > 0) {
       this.skip--;
       return false;
     }
+    const chases = this.isChasing && this.isSwift;
     this.frames++;
     this.time += dt;
-    if (dt > this.slowFrame) this.slow++;
+    if (dt > (chases ? Math.max(this.pace, FASTEST) * 1.5 : this.slowFrame)) this.slow++;
     if (this.frames < WINDOW) return false;
-    const isSlow = this.slow >= TOO_MANY;
+    const isSlow = this.slow >= (chases ? WINDOW * LATE : TOO_MANY);
     const average = this.time / this.frames;
     this.frames = this.slow = this.time = 0;
     if (!isSlow || this.isSettled) return false;
+    if (chases && average < this.slowFrame) {
+      const next = this.nextStep();
+      if (next !== null && sameLook(this.steps[next]!, this.step)) {
+        this.at = next;
+        return true;
+      }
+      this.isChasing = false;
+      return false;
+    }
     this.before ??= average;
-    if (this.at === this.steps.length - 1) {
+    const next = this.nextStep();
+    if (next === null) {
       this.isSettled = true;
       if (this.before > CAPPED || average < this.before * 0.9) return false;
       this.at = 0;
       return true;
     }
-    // Een stap die op dit scherm niets verandert, slaan we over.
-    const { ratio } = this;
-    do this.at++;
-    while (this.at < this.steps.length - 1 && this.ratio === ratio && sameLook(this.step, this.steps[this.at - 1]!));
+    this.at = next;
     return true;
+  }
+
+  /** De eerste stap hierna die op dit scherm iets verandert, of null als we onderaan de ladder staan. */
+  private nextStep(): number | null {
+    for (let i = this.at + 1; i < this.steps.length; i++) {
+      const step = this.steps[i]!;
+      if (Math.min(this.deviceRatio, step.ratio, this.most) !== this.ratio || !sameLook(step, this.step)) return i;
+    }
+    return null;
   }
 }
 
