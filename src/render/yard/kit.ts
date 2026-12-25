@@ -29,21 +29,6 @@ export function flat<T extends THREE.Object3D>(object: T): T {
   return object;
 }
 
-/**
- * Materialen zonder plaatje verschillen alleen in kleur. Die kleur gaat hier de hoekpunten in, zodat alle spijkers, bankschroeven
- * en potjes samen in een paar keer tekenen klaar zijn.
- */
-export function dye(root: THREE.Object3D): void {
-  root.traverse((object) => {
-    if (!(object instanceof THREE.Mesh) || object instanceof THREE.InstancedMesh || !(object.material instanceof THREE.MeshStandardMaterial)) return;
-    const { material, geometry } = object as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-    const { color, roughness, metalness, side, map, vertexColors, transparent } = material;
-    if (map || vertexColors || transparent || side !== THREE.FrontSide || material.defines?.HAS_GRIME !== undefined || material.customProgramCacheKey() !== plain('#ffffff').customProgramCacheKey()) return;
-    object.geometry = toned(geometry.clone(), color);
-    object.material = metalness > 0.25 ? plain('#ffffff', roughness > 0.4 ? 0.52 : 0.33, 0.85, { vertexColors: true, patches: 0.3 }) : plain('#ffffff', roughness > 0.7 ? 0.95 : roughness > 0.35 ? 0.55 : 0.22, 0, { vertexColors: true });
-  });
-}
-
 const HEAVY = ['houtOud', 'hout', 'houtDonker', 'baksteenGeel', 'baksteenRood', 'tegel', 'schors', 'schorsGlad', 'berkenbast', 'struikgewas', 'bladeren', 'trossen', 'canvas', 'kei', 'schaduw'];
 /**
  * Op een telefoon geven alleen de grote dingen schaduw. Kozijnen, buizen en spijkers mis je niet, maar wat in `moving` zit wel:

@@ -7,7 +7,7 @@ import { contactShadow } from './textures';
 import { buildSurroundings } from './yard/around';
 import { buildGround } from './yard/ground';
 import { buildHouse } from './yard/house';
-import { dye, lighten, slice } from './yard/kit';
+import { lighten, slice } from './yard/kit';
 import { brickBarn, carportRoof, startShed, tinyShed } from './yard/sheds';
 import { placeThings, placeWater, plantBorders } from './yard/things';
 
@@ -24,7 +24,6 @@ export interface YardView {
 /** De schuurtjestuin, met alles wat stilstaat samengevoegd. Dat scheelt honderden keren tekenen. */
 export function buildYard(): YardView {
   const { hinges, ...view } = buildYardParts();
-  dye(view.root);
   bakeGarden(view.root, hinges);
   slice(view.root);
   lighten(view.root, hinges);
