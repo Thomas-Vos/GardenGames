@@ -106,10 +106,14 @@ export function birdMesh({ geometry, box, ranges }: BirdShape, joints: readonly 
   // Ruim genoeg voor open vleugels en een gebukte kop.
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.22, 0), 0.55);
   const isPlain = quality().tier === 'laag';
+  /** Was de vogel voor deze camera al ver weg? Met wat speling, anders verspringt hij steeds als hij op de grens loopt. */
+  const wasFar = new WeakMap<THREE.Camera, boolean>();
   mesh.onBeforeRender = (_renderer, _scene, camera) => {
     const zoom = camera.projectionMatrix.elements[5]! / 1.66;
     const distance = focus.setFromMatrixPosition(mesh.matrixWorld).distanceTo(eye.setFromMatrixPosition(camera.matrixWorld)) / zoom;
-    geometry.setDrawRange(...ranges[isPlain || distance > closeUp.reach ? 'far' : 'near']);
+    const isFar = distance > closeUp.reach * (wasFar.get(camera) ? 0.92 : 1);
+    wasFar.set(camera, isFar);
+    geometry.setDrawRange(...ranges[isPlain || isFar ? 'far' : 'near']);
   };
   mesh.onBeforeShadow = () => geometry.setDrawRange(...ranges.shadow);
   return mesh;

@@ -147,7 +147,7 @@ export class SceneView {
   private width = 0;
   private height = 0;
   private readonly sharpness = new Sharpness(window.devicePixelRatio, quality().steps, quality().slowFrame, quality().post);
-  /** Telt beelden, want een trage computer tekent de schaduw niet elke keer opnieuw. */
+  /** Telt beelden, want niet alles hoeft elk beeld opnieuw. */
   private frames = 0;
   /** Wanneer het vorige beeld begon, in milliseconden. */
   private drawnAt = performance.now();
@@ -581,10 +581,10 @@ export class SceneView {
     // Zolang er nog dingen buiten beeld bij komen, zegt het tempo niets.
     if (this.later.length === 0 && !isBaking() && this.sharpness.frame(dt)) this.post?.use(this.sharpness.step);
     this.resize();
-    // Op een snel scherm om en om: het ene beeld de schaduw, het andere het spiegelbeeld in de vijver.
-    const { shadowEvery = 1 } = this.sharpness.step;
-    const turn = this.frames++ % Math.max(shadowEvery, hurry ? 1 : this.sharpness.isSwift ? 2 : 1);
-    this.renderer.shadowMap.autoUpdate = turn === 0;
+    // Het spiegelbeeld in de vijver mag op een snel scherm om het andere beeld. De schaduw niet: een dier dat loopt krijgt
+    // dan steeds een beeld lang de schaduw van waar het net was, en dat knippert.
+    const mirrors = hurry || !this.sharpness.isSwift || this.frames % 2 === 0;
+    this.frames++;
     this.roundGarden?.update(dt);
     this.time += dt;
     WORLD.time.value = this.time;
@@ -600,7 +600,7 @@ export class SceneView {
     this.scene.updateMatrixWorld();
     const moving = [...[...this.animals.values(), ...this.fallen].map(({ model }) => model.root), ...(this.child ? [this.child.root] : [])];
     withBones(this.renderer, moving, () => {
-      this.reflections.update(this.camera, dt, this.motes.root, isReady ? this.later.map(({ material }) => material) : null, turn !== 0 || !this.sharpness.isSwift || hurry);
+      this.reflections.update(this.camera, dt, this.motes.root, isReady ? this.later.map(({ material }) => material) : null, mirrors);
       if (this.post) this.post.render(this.scene, this.camera);
       else this.renderer.render(this.scene, this.camera);
     });

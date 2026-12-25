@@ -10,11 +10,9 @@ export interface Step {
   samples?: number;
   /** Gloed om felle dingen en een onscherpe verte. */
   lens?: boolean;
-  /** Om de zoveel beelden wordt de schaduw opnieuw getekend. */
-  shadowEvery?: number;
 }
 
-const full = { shafts: true, occlusion: true, samples: 4, lens: true, shadowEvery: 1 };
+const full = { shafts: true, occlusion: true, samples: 4, lens: true };
 /** Een telefoon of tablet heeft geen nabewerking, dus daar telt alleen de scherpte. */
 export const PHONE_STEPS: readonly Step[] = [{ ratio: 2 }, { ratio: 1.5 }, { ratio: 1.15 }];
 /** Een computer gaat eerst grover tekenen en zet daarna de dure onderdelen een voor een uit. */
@@ -27,7 +25,7 @@ export const COMPUTER_STEPS: readonly Step[] = [
   { ...full, ratio: 1, shafts: false },
   { ...full, ratio: 1, shafts: false, occlusion: false },
   { ...full, ratio: 1, shafts: false, occlusion: false, samples: 2 },
-  { ratio: 0.8, shafts: false, occlusion: false, samples: 2, lens: false, shadowEvery: 2 },
+  { ratio: 0.8, shafts: false, occlusion: false, samples: 2, lens: false },
 ];
 
 /** Duurt een beeld langer dan dit, dan hapert het. Ruim boven 1/30, want zo snel tekent een telefoon in de spaarstand. */
