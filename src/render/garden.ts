@@ -13,7 +13,7 @@ import type { Spot } from './foliage';
 import { bench, hammock, hydrangea, sandbox, standingTable, wickerChair } from './gardenFurniture';
 import { buildHedge } from './hedge';
 import { PAVEMENT, buildHouse } from './house';
-import { CLOSED_DOOR } from './kitchen';
+import { CLOSED_DOOR, KITCHEN } from './kitchen';
 import { lightLantern, stringLights } from './lamps';
 import { Lawn } from './lawn';
 import { areaOf, growsAround, type Rect } from './lawnMap';
@@ -51,7 +51,8 @@ export interface GardenView {
 export function buildGarden(): GardenView {
   const view = buildGardenParts();
   if (!quality().post) dropSmallShadows(view.root);
-  bakeGarden(view.root, [view.innerDoor, ...view.bowlGlow.moving]);
+  // De keuken wordt apart samengevoegd, zie src/render/scene.ts.
+  bakeGarden(view.root, [view.root.getObjectByName(KITCHEN)!, ...view.bowlGlow.moving]);
   return view;
 }
 

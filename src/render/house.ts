@@ -360,7 +360,8 @@ function doormat(): THREE.Group {
 /** Een boerendeur: onder planken en boven ruitjes, in twee helften die los van elkaar open kunnen. Nu zitten ze aan elkaar vast. */
 function doorOf(): THREE.Group {
   const leaf = craft('keukendeur');
-  const paint = green();
+  // Achter de deur is het licht, en dan oogt dezelfde verf veel feller dan op de luiken.
+  const paint = surface('geverfdHout', { tint: '#36432f' });
   const { length: w } = doorLeaf;
   const top = DOOR.height - DOOR.post - 0.012;
   const [thick, stile, split] = [0.046, 0.105, 1.02];
@@ -375,8 +376,12 @@ function doorOf(): THREE.Group {
   const { add } = leaf;
   const inner = w - 2 * stile;
   for (let i = 0; i < 5; i++) add(slab(inner / 5 - 0.003, split - 0.27, 0.022, 'long', 0.005), paint, -stile - ((i + 0.5) * inner) / 5, (0.188 + split - 0.095) / 2, 0);
-  // Een waterdorpel over de naad tussen de twee helften, en een onderaan.
+  // Veer en groef: door de naden kijk je niet heen.
+  add(slab(inner, split - 0.27, 0.006, 'long', 0.001), paint, -w / 2, (0.188 + split - 0.095) / 2, 0);
+  // Een waterdorpel over de naad tussen de twee helften, en een onderaan. Aan de binnenkant ligt op de naad een smal richeltje.
   for (const y of [split - 0.012, 0.075]) add(slab(w - 0.012, 0.034, 0.036, 'long', 0.009), paint, -w / 2, y, thick / 2 + 0.013).rotation.x = 0.25;
+  add(slab(w - 0.05, 0.022, 0.05, 'long', 0.006), paint, -w / 2, split - 0.008, -thick / 2 - 0.022);
+  add(slab(w - 0.07, 0.03, 0.02, 'long', 0.006), paint, -w / 2, split - 0.032, -thick / 2 - 0.009);
 
   // Zes ruitjes, met glas waar je doorheen kijkt.
   const [low, high] = [split + 0.104, top - 0.105];
@@ -396,8 +401,10 @@ function doorOf(): THREE.Group {
     add(slab(0.017, 0.13, 0.012, 'flat', 0.003), black, at + 0.002, split + 0.01, out(0.006));
   }
   for (const y of [0.24, split - 0.14, split + 0.16, top - 0.16]) {
-    add(slab(0.33, 0.036, 0.005, 'flat', 0.0015), black, -0.16, y, thick / 2 + 0.0025);
-    for (const x of [-0.05, -0.17, -0.29]) add(new THREE.SphereGeometry(0.0065, 8, 4), black, x, y, thick / 2 + 0.005);
+    for (const face of [-1, 1]) {
+      add(slab(0.33, 0.036, 0.005, 'flat', 0.0015), black, -0.16, y, face * (thick / 2 + 0.0025));
+      for (const x of [-0.05, -0.17, -0.29]) add(new THREE.SphereGeometry(0.0065, 8, 4), black, x, y, face * (thick / 2 + 0.005));
+    }
     add(drum(0.0105, 0.0105, 0.06, 10), black, 0.004, y, thick / 2 + 0.004);
   }
   leaf.root.position.set(doorLeaf.z, 0, front - doorLeaf.x);

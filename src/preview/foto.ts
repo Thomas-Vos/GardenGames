@@ -224,6 +224,7 @@ export const SHOTS: Record<string, Shot> = {
   keuken: { map: hideHouse, from: [6.9, 0.75, 5.2], to: [9.4, 0.8, 2.2], animals: crowd([[8.3, 3.2, 1.2]]) },
   'keuken-aanrecht': { map: hideHouse, from: [8.9, 0.8, 3.3], to: [10.7, 0.75, 2.5], animals: [animal('chicken-brown', 9.6, 2.7, -1.2)] },
   'keuken-raam': { map: hideHouse, from: [6.75, 0.62, 2.3], to: [8.1, 0.7, 5.4], animals: [animal('rabbit-dutch', 7.1, 3.9, 0.6), animal('chicken-white', 8.4, 3, 2.4)] },
+  'keuken-deur': { map: hideHouse, from: [6.85, 0.85, 4.75], to: [6.55, 0.98, 3.3], animals: [] },
   'keuken-tuin': { map: garden, from: [4.5, 0.62, 3.5], to: [7.5, 0.75, 3], animals: [animal('hedgehog', 5.4, 3.1, -1.4)] },
   'keuken-spel': { map: hideHouse, follow: { pitch: 0.15, side: 1 }, animals: [animal('rabbit-brown', 7.4, 2.4, -1.9), animal('pigeon', 8.1, 4.4, 1)] },
   hal: { map: hideHouse, from: [7.7, 0.75, 0.75], to: [11.5, 0.8, 0.1], animals: crowd([[9.4, 0.1, -1.2]]) },
