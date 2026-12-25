@@ -137,7 +137,7 @@ export function buildHouse(root: THREE.Object3D): Hinge[] {
 
   function lintel(facing: Facing, plane: number, at: number, width: number, y: number): void {
     const bricks = new THREE.Group();
-    add(slab(width, 0.21, 0.006, 'flat', 0.001).translate(0, 0.104, 0.001), surface('pleister', { tint: '#a39c90' }), false, bricks);
+    add(slab(width, 0.21, 0.006, 'flat', 0.001).translate(0, 0.104, -0.0012), surface('pleister', { tint: '#a39c90' }), false, bricks);
     for (const geometry of soldierCourse(width, random)) add(geometry.translate(-width / 2, 0, 0), clay(), false, bricks);
     against(bricks, facing, plane, at, y);
   }

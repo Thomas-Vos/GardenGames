@@ -81,7 +81,8 @@ function buildShell(p: Piece): void {
   p.put(inMetres(flat(length, width, -1)), STUFF.stuc(), [midX, height, midZ], { color: '#ebe7dc' });
   floorShade(p, kitchen);
   // De dorpel onder de keukendeur, uitgesleten in het midden.
-  p.put(slab(wall + 0.02, 0.024, door.width - door.post * 2, 'flat', 0.006), surface('hardsteen'), [front + wall / 2, -0.002, door.z]);
+  // Net onder en binnen die van het huis, want anders flikkeren ze door elkaar.
+  p.put(slab(wall + 0.02, 0.024, door.width - door.post * 2 - 0.004, 'flat', 0.006), surface('hardsteen'), [front + wall / 2, -0.0045, door.z]);
 
   const way = { from: door.z - door.width / 2, to: door.z + door.width / 2, bottom: 0, top: door.height };
   const garden: Side = { axis: 'x', at: minX + 0.02, from: minZ, to: maxZ, inward: 1 };
@@ -95,8 +96,8 @@ function buildShell(p: Piece): void {
   trim(p, back, [], { height, skirt: null });
   architrave(p, garden, way, PAINT.wit);
   // Tussen het kozijn van de deur en de muur.
-  for (const [z, turn] of [[way.from, 0], [way.to, Math.PI]] as const) p.put(new THREE.PlaneGeometry(0.1, way.top).rotateY(turn), STUFF.verf(), [minX - 0.03, way.top / 2, z], { color: PAINT.wit });
-  p.put(new THREE.PlaneGeometry(0.1, door.width).rotateX(Math.PI / 2).rotateY(0), STUFF.verf(), [minX - 0.03, way.top, door.z], { color: PAINT.wit });
+  for (const [z, turn] of [[way.from + 0.002, 0], [way.to - 0.002, Math.PI]] as const) p.put(new THREE.PlaneGeometry(0.1, way.top).rotateY(turn), STUFF.verf(), [minX - 0.03, way.top / 2, z], { color: PAINT.wit });
+  p.put(new THREE.PlaneGeometry(0.1, door.width).rotateX(Math.PI / 2).rotateY(0), STUFF.verf(), [minX - 0.03, way.top - 0.002, door.z], { color: PAINT.wit });
 
   windowNiche(p, sunny, windows.keuken, { columns: 2, bars: [2, 3] });
   // Kruiden op de vensterbank. Hun schaduw valt op de tafel.

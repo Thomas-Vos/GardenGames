@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { familyOf, together } from './surface';
+import { unstick } from './unstick';
 
 const DEFAULTS: Record<string, readonly number[]> = { color: [1, 1, 1], uv: [0, 0], normal: [0, 1, 0] };
 
@@ -163,6 +164,7 @@ export function bakeGarden(root: THREE.Group, moving: readonly THREE.Object3D[])
     done.push(object);
   };
   collect(root);
+  unstick([...bins.values()].flatMap(({ group }) => group.children as THREE.Mesh[]));
   for (const mesh of done) mesh.removeFromParent();
   for (const whole of gather(groups)) root.add(whole);
   for (const { group, castShadow, loose } of bins.values()) {
