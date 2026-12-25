@@ -36,8 +36,8 @@ function createDust(): THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> 
       varying float vTurn;
       varying float vSeed;
       varying float vGlow;
+      varying vec3 vAt;
       ${WORLD_GLSL}
-      ${SUN_MAP_GLSL}
       void main() {
         vSeed = step( 1.0, kind );
         float odd = fract( kind ) * 61.0;
@@ -56,7 +56,8 @@ function createDust(): THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> 
         vShow *= smoothstep( 0.35, 0.9, far ) * smoothstep( 0.5, 0.36, abs( place.x - cameraPosition.x ) / box.x ) * smoothstep( 0.5, 0.36, abs( place.z - cameraPosition.z ) / box.z );
         vShow *= smoothstep( 0.02, 0.12, place.y );
         vec3 inside;
-        vShow *= skyShare( place, vec3( 0.0, 1.0, 0.0 ), inside ) * mix( inSun( place ), 0.35 + 0.65 * inSun( place ), vSeed );
+        vShow *= skyShare( place, vec3( 0.0, 1.0, 0.0 ), inside );
+        vAt = place;
         if ( vShow < 0.01 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
         vTurn = sin( worldTime * 0.6 + odd ) * 0.5;
         float toSun = 1.36 - 1.2 * dot( normalize( place - cameraPosition ), worldSun );
@@ -68,6 +69,8 @@ function createDust(): THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> 
       varying float vTurn;
       varying float vSeed;
       varying float vGlow;
+      varying vec3 vAt;
+      ${SUN_MAP_GLSL}
       void main() {
         vec2 p = gl_PointCoord * 2.0 - 1.0;
         float cover = smoothstep( 1.0, 0.15, length( p ) );
@@ -81,7 +84,8 @@ function createDust(): THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> 
           cover = max( cover, smoothstep( 0.05, 0.015, abs( q.x ) ) * step( 0.0, q.y ) * step( q.y, 0.95 ) * 0.7 );
           cover = max( cover, smoothstep( 0.13, 0.08, length( ( q - vec2( 0.0, 0.98 ) ) * vec2( 1.6, 0.8 ) ) ) );
         }
-        cover *= vShow;
+        // Pas hier opzoeken en niet per hoekpunt: anders begint de videokaart aan de hele tuin pas als de schaduwkaart af is.
+        cover *= vShow * mix( inSun( vAt ), 1.0, vSeed * 0.35 );
         if ( cover < 0.004 ) discard;
         gl_FragColor = vec4( sunColor * vGlow * mix( 1.0, 1.4, vSeed ), 1.0 );
         #include <tonemapping_fragment>

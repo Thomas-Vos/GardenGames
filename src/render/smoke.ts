@@ -51,11 +51,11 @@ function smokeMaterial(): THREE.ShaderMaterial {
       attribute vec3 tint;
       varying vec2 at;
       varying vec2 vSide;
-      varying vec4 vShow;
+      varying vec3 vShow;
+      varying vec3 vAt;
       varying vec3 vTint;
       varying vec3 vRoom;
       ${WORLD_GLSL}
-      ${SUN_MAP_GLSL}
       #include <common>
       #include <fog_pars_vertex>
       void main() {
@@ -68,7 +68,8 @@ function smokeMaterial(): THREE.ShaderMaterial {
         mvPosition.xy += corner * spot.w;
         gl_Position = projectionMatrix * mvPosition;
         vec3 here = place + ( vec4( corner * spot.w, 0.0, 0.0 ) * viewMatrix ).xyz;
-        vShow = vec4( looks.x, here.y - looks.z, inSun( mix( place, here, 0.7 ) ), skyShare( place, vec3( 0.0, 1.0, 0.0 ), vRoom ) );
+        vAt = mix( place, here, 0.7 );
+        vShow = vec3( looks.x, here.y - looks.z, skyShare( place, vec3( 0.0, 1.0, 0.0 ), vRoom ) );
         // Vlak voor de camera zou het hele beeld grijs worden.
         vShow.x *= smoothstep( 0.2, 0.7, - mvPosition.z );
         vTint = tint;
@@ -81,9 +82,11 @@ function smokeMaterial(): THREE.ShaderMaterial {
       uniform vec3 worldSun;
       varying vec2 at;
       varying vec2 vSide;
-      varying vec4 vShow;
+      varying vec3 vShow;
+      varying vec3 vAt;
       varying vec3 vTint;
       varying vec3 vRoom;
+      ${SUN_MAP_GLSL}
       #include <common>
       #include <fog_pars_fragment>
       void main() {
@@ -95,8 +98,8 @@ function smokeMaterial(): THREE.ShaderMaterial {
         vec3 toSun = ( viewMatrix * vec4( worldSun, 0.0 ) ).xyz;
         // Stof laat licht door, dus ook de kant in de schaduw is nog licht.
         float lit = 0.42 + 0.58 * dot( normal, toSun ) + 0.35 * pow( max( 0.0, - toSun.z ), 3.0 ) * ( 1.0 - paint.a );
-        vec3 light = sunColor * max( lit, 0.06 ) * vShow.z * RECIPROCAL_PI * vShow.w;
-        light += vec3( 0.34, 0.41, 0.5 ) * ( 0.75 + 0.25 * normal.y ) * vShow.w + vRoom;
+        vec3 light = sunColor * max( lit, 0.06 ) * inSun( vAt ) * RECIPROCAL_PI * vShow.z;
+        light += vec3( 0.34, 0.41, 0.5 ) * ( 0.75 + 0.25 * normal.y ) * vShow.z + vRoom;
         gl_FragColor = vec4( paint.rgb * vTint * light, cover );
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

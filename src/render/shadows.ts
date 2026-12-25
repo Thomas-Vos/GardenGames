@@ -99,6 +99,10 @@ float getShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowInte
 
 /** De schaduwkaart van de zon, voor wie zelf een shader schrijft. `Daylight` houdt hem bij. */
 export const SUN_MAP = { sunMap: { value: null as THREE.DepthTexture | null }, toSunMap: { value: new THREE.Matrix4() } };
+/**
+ * Alleen voor de fragment-shader. Zoekt een hoekpunt hierin iets op, dan kan de videokaart pas aan de tuin beginnen als de
+ * hele schaduwkaart af is. Dat kost een tiende van het beeld, ook als het maar om één stofje gaat.
+ */
 export const SUN_MAP_GLSL = /* glsl */`
 uniform highp sampler2DShadow sunMap;
 uniform mat4 toSunMap;
@@ -144,4 +148,18 @@ export function fitShadow(shadow: THREE.DirectionalLightShadow, box: THREE.Box3,
   Object.assign(shadow.camera, { left: box.min.x, right: box.max.x, bottom: box.min.y, top: box.max.y, near: far - SHADOW_DEPTH, far });
   shadow.camera.updateProjectionMatrix();
   shadow.radius = (SUN_SIZE * SHADOW_DEPTH) / texel;
+  shadow.map ??= shadowMap(shadow.mapSize);
+}
+
+/**
+ * Three.js maakt een schaduwkaart van 8 bytes per punt: 4 voor de diepte en 4 voor een kleur waar niemand naar kijkt. Bij
+ * miljoenen punten per beeld kost dat veel tijd. Met 2 bytes meet je de diepte nog steeds op minder dan een millimeter,
+ * en een kleur moet er zijn, maar die mag zo klein als kan.
+ */
+function shadowMap({ x, y }: THREE.Vector2): THREE.WebGLRenderTarget {
+  const depthTexture = new THREE.DepthTexture(x, y, THREE.UnsignedShortType);
+  depthTexture.name = 'schaduwkaart';
+  depthTexture.compareFunction = THREE.LessEqualCompare;
+  depthTexture.minFilter = depthTexture.magFilter = THREE.LinearFilter;
+  return new THREE.WebGLRenderTarget(x, y, { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthTexture });
 }
