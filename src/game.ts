@@ -23,6 +23,8 @@ import type { Pose, Room } from './net/room';
 import { Travel, type Trip } from './net/travel';
 import { animalPortraits } from './render/portraits';
 import { CHANGE_TIME, SceneView } from './render/scene';
+import { QualityTrial, TRIAL_MS } from './qualityTrial';
+import { isDaring } from './render/quality';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { ANIMALS } from './sim/animals';
 import type { Emote } from './sim/emotes';
@@ -65,6 +67,7 @@ export class Game {
   private readonly gardenSounds = new GardenSounds(this.sounds);
   /** Wat dit tabblad onthoudt, ook na verversen. */
   private readonly tab = browserStore('sessionStorage');
+  private readonly trial = new QualityTrial(this.tab);
   private readonly network: Network<OwnCode>;
   private readonly caller = new Caller(makePeer);
   private readonly travel: Travel;
@@ -119,6 +122,13 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, private readonly garden: GameMap) {
     const { settings, isNew } = loadSettings();
     this.settings = settings;
+    const wasTooHeavy = this.trial.takeFailure() && isDaring(settings.quality);
+    if (wasTooHeavy) {
+      settings.quality = 'auto';
+      saveSettings(settings);
+    }
+    if (isDaring(settings.quality)) this.trial.start();
+    canvas.addEventListener('webglcontextlost', () => this.trial.fail());
     this.view = new SceneView(canvas, garden);
     this.controls = new Controls(canvas);
     this.controls.look.face(garden.spawn.yaw);
@@ -162,6 +172,7 @@ export class Game {
       },
       backToGarden: () => this.room.backToGarden(),
       changeSettings: (change) => this.changeSettings(change),
+      reload: () => this.reload(),
       animalPortraits: () => {
         // Alle stemmen alvast klaarzetten, dan hoor je een dier meteen als je het aanklikt.
         for (const { kind } of ANIMALS) this.sounds.animals.prepare(kind);
@@ -210,16 +221,19 @@ export class Game {
     if (isNew) this.ui.open('welcome');
     else this.giveTips();
     if (invite === null) this.ui.toast(BAD_INVITE, true);
+    if (wasTooHeavy) this.ui.toast('Het beeld dat je koos was te zwaar voor dit apparaat. Het spel kiest het nu weer zelf.', true);
   }
 
   start(): void {
     // Vóór het netwerk aanmelden: eerst afscheid nemen, dan pas de lijn sluiten.
     window.addEventListener('pagehide', () => {
+      this.trial.pass();
       this.room.leave(true);
       this.announcer.close();
       for (const network of [this.network, this.entrance, ...this.closedEntrances]) network?.stop();
       this.caller.close();
     });
+    setTimeout(() => this.trial.pass(), TRIAL_MS);
     window.addEventListener('pageshow', (event) => {
       if (event.persisted) location.reload();
     });
@@ -230,6 +244,8 @@ export class Game {
     window.addEventListener('online', wake);
     document.addEventListener('visibilitychange', () => {
       this.frameRate.reset();
+      // Op de achtergrond ruimt een telefoon het spel soms gewoon op. Dat ligt niet aan het beeld.
+      if (document.hidden) this.trial.pass();
       if (!document.hidden) wake();
       // Een telefoon valt op de achtergrond stil. Laat de lijst met open tuinen dan aan een ander.
       else if (this.controls.usesTouch) this.announcer.rest();
@@ -855,6 +871,16 @@ export class Game {
     saveSettings(this.settings);
     this.applySettings();
     this.refresh();
+  }
+
+  /** Wat er in het adres over het beeld staat, gaat voor de instelling. Wie zelf kiest, wil dat niet meer. */
+  private reload(): void {
+    const address = new URL(location.href);
+    if (address.searchParams.has('beeld')) {
+      address.searchParams.delete('beeld');
+      history.replaceState(null, '', address);
+    }
+    location.reload();
   }
 
   private applySettings(): void {

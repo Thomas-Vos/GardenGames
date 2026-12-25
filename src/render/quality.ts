@@ -1,3 +1,4 @@
+import { loadSettings, type QualityChoice } from '../settings';
 import { COMPUTER_SLOW, COMPUTER_STEPS, PHONE_SLOW, PHONE_STEPS, type Step } from './sharpness';
 
 /** Hoe rijk het beeld is. Een telefoon krijgt `laag`, een computer met een eenvoudige videokaart `middel`, en de rest `hoog`. */
@@ -35,16 +36,31 @@ function isModest(): boolean {
   return /Intel(?!.*\bArc\b)|Radeon\(TM\)( Vega \d+)? Graphics|SwiftShader|llvmpipe|Basic Render/i.test(name);
 }
 
-function choose(): Tier {
+let automatic: Tier | null = null;
+
+/** Wat het spel zelf bij dit apparaat vindt passen. */
+export function automaticTier(): Tier {
   // In de tests is er geen scherm. Daar controleren we de rijkste tuin.
   if (typeof matchMedia === 'undefined' || typeof location === 'undefined') return 'hoog';
-  const wanted = new URLSearchParams(location.search).get('beeld');
-  if (wanted !== null && wanted in TIERS) return wanted as Tier;
-  if (matchMedia('(pointer: coarse)').matches) return 'laag';
-  return isModest() ? 'middel' : 'hoog';
+  return (automatic ??= matchMedia('(pointer: coarse)').matches ? 'laag' : isModest() ? 'middel' : 'hoog');
+}
+
+/** Wat je met deze keuze te zien krijgt. */
+export const tierOf = (choice: QualityChoice): Tier => (choice === 'auto' ? automaticTier() : choice);
+
+/** Vraagt deze keuze meer van het apparaat dan het spel zelf zou doen? */
+export const isDaring = (choice: QualityChoice): boolean => TIERS[tierOf(choice)].detail > TIERS[automaticTier()].detail;
+
+function choose(): Tier {
+  const wanted = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('beeld');
+  if (wanted !== null && Object.hasOwn(TIERS, wanted)) return wanted as Tier;
+  return tierOf(loadSettings().settings.quality);
 }
 
 let chosen: Quality | null = null;
 
-/** Staat vast zolang de pagina open is. Uitproberen kan met `?beeld=laag`, `middel` of `hoog` in het adres. */
+/**
+ * Staat vast zolang de pagina open is, want de tuinen worden er één keer voor gebouwd. Wat in het adres staat, gaat voor
+ * de instelling: uitproberen kan met `?beeld=laag`, `middel` of `hoog`.
+ */
 export const quality = (): Quality => (chosen ??= TIERS[choose()]);

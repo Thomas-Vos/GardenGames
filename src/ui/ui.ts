@@ -25,6 +25,7 @@ import type { FullScreen } from './fullScreen';
 import { HideHud } from './hideHud';
 import { SEARCHING, tripText } from './messages';
 import { PetrykHud, ranking, type Directions } from './petrykHud';
+import { qualityField } from './qualityField';
 import { RowList, gardenText, presenceText, type RowButton } from './rows';
 import { rules } from './rules';
 import { StaminaBar } from './staminaBar';
@@ -80,6 +81,8 @@ export interface UiActions {
   removePlayer(id: number): void;
   backToGarden(): void;
   changeSettings(change: Partial<Settings>): void;
+  /** Laadt de pagina opnieuw, met de instellingen van nu. */
+  reload(): void;
   /** Bewegende plaatjes van alle dieren. */
   animalPortraits(): AnimalPortraits;
   /** Laat horen hoe een dier klinkt. */
@@ -748,6 +751,7 @@ export class Ui {
     );
     shoulder.setAttribute('role', 'radiogroup');
     shoulder.setAttribute('aria-labelledby', 'shoulder');
+    const picture = qualityField(this.actions, settings.quality);
     const form = el('form', { onsubmit: (event) => { event.preventDefault(); name.blur(); this.close(); } },
       el('h2', {}, 'Instellingen'),
       el('label', { htmlFor: 'name' }, 'Naam'), name,
@@ -758,9 +762,10 @@ export class Ui {
         (sensitivity) => this.actions.changeSettings({ sensitivity })),
       el('p', { id: 'shoulder', className: 'field' }, 'Camera over schouder'),
       shoulder,
+      ...picture.elements,
       el('button', { type: 'submit', className: 'main' }, 'Klaar'),
     );
-    return { element: form, update: () => {} };
+    return { element: form, update: (state) => picture.update(state, hostName(state)) };
   }
 
   private overPanel(): Panel {

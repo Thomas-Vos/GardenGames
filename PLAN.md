@@ -97,7 +97,7 @@ Het spel werkt met muis en toetsenbord en op een touchscherm. Op een telefoon lo
 
 Alle dieren, voorwerpen en oppervlakken worden in code gemaakt. De videokaart schildert de oppervlakken zelf als het spel laadt, dus er hoeven geen plaatjes of modellen gedownload te worden. Eigen modellen, bijvoorbeeld uit Blender, kunnen later.
 
-Het beeld past zich aan. Er zijn drie standen: een telefoon krijgt `laag`, een computer met een eenvoudige videokaart `middel` en de rest `hoog`. Hapert het toch, dan laat het spel stap voor stap de duurste dingen weg. Om te vergelijken kun je `?beeld=laag`, `middel` of `hoog` achter het adres zetten.
+Het beeld past zich aan. Er zijn drie standen: een telefoon krijgt `laag`, een computer met een eenvoudige videokaart `middel` en de rest `hoog`. Bij Instellingen kun je zelf een stand kiezen, en dat onthoudt je browser. De tuinen worden voor één stand gebouwd, dus een andere keuze zie je pas als de pagina opnieuw laadt; daar staat een knop voor bij, met wat dat doet met je tuin of je ronde. Loopt een telefoon tijdens het laden vast op een te zware keuze, dan kiest het spel de keer daarna weer zelf. Hapert het toch, dan laat het spel stap voor stap de duurste dingen weg. Om te vergelijken kun je `?beeld=laag`, `middel` of `hoog` achter het adres zetten.
 
 ## De lobby
 De lobby is geen los menu: **de tuin is het menu**. Je loopt meteen als duif rond en ziet je vrienden daar ook lopen.
@@ -166,7 +166,7 @@ Een bord heeft houten palen, een gekleurde rand en een plaat van perkament. Alle
 | **Bordje aan de schutting** | Samen spelen: Snel spelen, vrienden en open tuinen, je kamercode en uitnodigingslink, je tuin openzetten, iemand eruit zetten en een nieuwe code kiezen |
 | **Voerbak Impostor Finder**, **voerbak Petryk**, **voerbak Hide & seek**, **voerbak Free for All** en **voerbak Tikkertje** | Elke gamemode heeft een eigen voerbak. De host kiest de gamemode door in die bak te pikken; op het bordje staat dan "gekozen!". Na een wijziging moet iedereen opnieuw klaar zijn. Is de gamemode al gekozen, of ben je gast, dan zie je de regels. Tijdens een ronde kun je niet wisselen. Een nieuwe gamemode krijgt er een bak bij |
 | **Voerbak Dier** | Elke speler kiest welk dier hij of zij is; standaard ben je een duif. Je verandert meteen op die plek, in een wolk van opwaaiende veren en stof. Iedereen in de tuin ziet dat, en dit dier ben je ook in het spel, behalve bij Impostor Finder |
-| **Voerbak Instellingen** | Naam, geluid, hoe snel je draait en over welke schouder je kijkt |
+| **Voerbak Instellingen** | Naam, geluid, hoe snel je draait, over welke schouder je kijkt en hoe mooi het beeld is |
 | **Voerbak Start** | Pikken betekent "klaar". Zodra één speler klaar is, zien de anderen groot in beeld "Ren naar Start!". Is iedereen klaar, dan telt het spel af. Ben je alleen, dan begint een oefenronde; alleen bij Tikkertje kan dat niet, en dat staat dan ook op het bordje |
 | **Voerbak Map** (later) | De host kiest de map, zodra er meer dan één is; iedereen ziet de keuze op de bak |
 | **Voerbak Uiterlijk** (later) | Kleur of hoedje voor je dier, alleen zichtbaar in de lobby, want in het spel zou het je verraden |
