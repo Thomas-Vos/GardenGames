@@ -42,7 +42,7 @@ vec3 paintOf( float n ) {
   if ( n < 0.5 ) return vec3( 0.36, 0.42, 0.33 );
   if ( n < 0.68 ) return vec3( 0.27, 0.36, 0.42 );
   if ( n < 0.84 ) return vec3( 0.55, 0.4, 0.2 );
-  return vec3( 0.52, 0.32, 0.26 );
+  return vec3( 0.46, 0.34, 0.28 );
 }
 vec3 clothOf( float n ) {
   if ( n < 0.4 ) return vec3( 0.72, 0.68, 0.59 );
@@ -92,7 +92,7 @@ const ROOM_LIGHT = /* glsl */`
   float t = min( min( far.x, far.y ), far.z );
   vec3 hit = vec3( at, 0.0 ) + ray * t;
   vec3 lampAt = vec3( ( chance( seed, 5.0 ) - 0.5 ) * most.x, high.y - 0.62, high.z * 0.5 );
-  const vec3 glow = vec3( 1.0, 0.62, 0.3 );
+  const vec3 glow = vec3( 0.92, 0.7, 0.46 );
   vec3 color;
   vec3 facing;
   if ( t == far.z ) {
