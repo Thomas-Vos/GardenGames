@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { closeUp, CloseUp } from './closeUp';
 import { quality } from '../quality';
 import { finish } from '../surface';
 import { seededRandom } from '../textures';
@@ -308,8 +309,6 @@ export const hedgehogParts = new Gradual(function* () {
 
 /** Hoe de gewrichten staan als de egel gewoon staat. */
 const resting: THREE.Matrix4[] = [];
-/** Verder weg dan dit volstaat een egel met minder, dikkere stekels. In meters. */
-const FAR = 5;
 
 export class HedgehogModel extends AnimalModel {
   private readonly body = new THREE.Group();
@@ -333,9 +332,9 @@ export class HedgehogModel extends AnimalModel {
     this.body.add(this.stand);
     this.legs = LEGS.map((place) => pivot(this.stand, place));
     const skeleton = skeletonOf(this.root, [this.body, this.head, ...this.legs], resting);
-    const lod = new THREE.LOD();
+    const lod = new CloseUp();
     if (!p.near) lod.addLevel(dress(p.far, skeleton));
-    else lod.addLevel(dress(p.near, skeleton)).addLevel(dress(p.far, skeleton), FAR, 0.08);
+    else lod.addLevel(dress(p.near, skeleton)).addLevel(dress(p.far, skeleton), closeUp.reach, 0.08);
     this.root.add(lod);
     this.part(this.head, p.eyes, eyeMaterial('bead'));
   }

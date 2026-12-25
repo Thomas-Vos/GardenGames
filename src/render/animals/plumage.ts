@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { closeUp } from './closeUp';
 import { ABOVE_SHADOW } from '../groundShadow';
 import { quality } from '../quality';
 import { surface } from '../surface';
@@ -88,8 +89,6 @@ export function plumageMaterial(): THREE.MeshStandardMaterial {
   return material;
 }
 
-/** Verder weg dan dit is een eenvoudige vogel genoeg. Bij een ingezoomde camera telt de afstand minder. */
-const FAR = 5;
 const focus = new THREE.Vector3();
 const eye = new THREE.Vector3();
 
@@ -109,7 +108,7 @@ export function birdMesh({ geometry, box, ranges }: BirdShape, joints: readonly 
   mesh.onBeforeRender = (_renderer, _scene, camera) => {
     const zoom = camera.projectionMatrix.elements[5]! / 1.66;
     const distance = focus.setFromMatrixPosition(mesh.matrixWorld).distanceTo(eye.setFromMatrixPosition(camera.matrixWorld)) / zoom;
-    geometry.setDrawRange(...ranges[isPlain || distance > FAR ? 'far' : 'near']);
+    geometry.setDrawRange(...ranges[isPlain || distance > closeUp.reach ? 'far' : 'near']);
   };
   mesh.onBeforeShadow = () => geometry.setDrawRange(...ranges.shadow);
   return mesh;

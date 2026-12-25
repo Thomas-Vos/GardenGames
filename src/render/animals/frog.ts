@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { closeUp, CloseUp } from './closeUp';
 import { quality } from '../quality';
 import { finish } from '../surface';
 import { AnimalModel, hopPhase, type Motion } from './animal';
@@ -278,8 +279,6 @@ export const frogParts = new Gradual(function* () {
 
 /** Hoe de gewrichten staan als de kikker zit. */
 const resting: THREE.Matrix4[] = [];
-/** Verder weg dan dit zie je losse tenen toch niet. In meters. */
-const FAR = 5;
 const STILL = new THREE.Quaternion();
 const SIDEWAYS = new THREE.Vector3(1, 0, 0);
 
@@ -322,8 +321,8 @@ export class FrogModel extends AnimalModel {
     this.tongue.visible = false;
     const [left, right] = this.hind as [THREE.Group[], THREE.Group[]];
     const skeleton = skeletonOf(this.root, [this.body, this.head, this.throat, ...left.flatMap((joint, i) => [joint, right[i]!]), ...this.front], resting);
-    const lod = new THREE.LOD();
-    if (p.near) lod.addLevel(dress(p.near, skeleton)).addLevel(dress(p.far, skeleton), FAR, 0.08);
+    const lod = new CloseUp();
+    if (p.near) lod.addLevel(dress(p.near, skeleton)).addLevel(dress(p.far, skeleton), closeUp.reach, 0.08);
     else lod.addLevel(dress(p.far, skeleton));
     this.root.add(lod);
     this.part(this.head, p.eyes, eyeMaterial('frog'));

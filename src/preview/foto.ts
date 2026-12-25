@@ -253,6 +253,11 @@ export const SHOTS: Record<string, Shot> = {
   'boomgaard-schuur': { map: orchard, from: [2.4, 0.85, -1.2], to: [-1.6, 1.15, -8], animals: crowd([[-0.4, -4.4, 0.4], [-1.6, -5.4, 2.6]]) },
   'boomgaard-moestuin': { map: orchard, from: [-2.6, 0.85, 0.2], to: [-6.8, 0.45, -4.4], animals: crowd([[-4.6, -1.4, 0.8]]) },
   'boomgaard-leeg': { map: orchard, from: [-1.2, 0.66, -6.9], to: [-0.9, 0.5, -3], animals: [] },
+  // De zwaarste plek van het spel: iedereen op een kluitje, vlak voor de deur opengaat.
+  'boomgaard-drukte': {
+    map: orchard, open: true, follow: { pitch: 0.1, side: 1 },
+    animals: crowd(Array.from({ length: 15 }, (_, i) => [((i % 5) - 2) * 0.85 - 1, orchard.bounds.minZ + 2.05 - Math.floor(i / 5) * 0.7, Math.PI + ((i * 7) % 5) * 0.12] as const).sort((a, b) => a[1] - b[1])),
+  },
   'boomgaard-binnen': { map: orchard, open: true, from: [-1.7, 0.65, -10.7], to: [-0.6, 0.62, -6], animals: crowd([[-1.4, -9.3, 2.9], [-0.5, -8.6, 3.3], [-0.2, -6.6, 2.6]]) },
   'boomgaard-dicht': { map: orchard, from: [0.9, 0.7, -10.6], to: [-1.8, 0.85, -8.2], animals: crowd([[-1, -9.2, 2.9], [-0.3, -9.7, 3.3], [-2, -9.5, 2.6]]) },
   'boomgaard-achterwand': { map: orchard, open: true, from: [0.3, 0.75, -8.8], to: [-1.6, 0.95, -11.2], animals: crowd([[-0.9, -10.1, 0.4], [-2.1, -10.4, 5.4]]) },

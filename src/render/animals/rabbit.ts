@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { closeUp, CloseUp } from './closeUp';
 import { order } from '../baker';
 import { quality } from '../quality';
 import { recipes } from '../surfaces';
@@ -295,8 +296,6 @@ function addWhiskers(pelt: Pelt, breed: Breed): void {
 }
 
 const VEINS = order('konijnenoor', recipes.konijnenoor);
-/** Verder weg dan dit zie je losse haren toch niet. In meters. */
-const FAR = 5;
 
 function* wearFur(pelt: Pelt, layers: readonly string[], shells: number, coat: Coat): Steps<Layer> {
   return { shape: yield* pelt.shapeSteps(layers, shells), material: furMaterial(shells, coat) };
@@ -385,9 +384,9 @@ export class RabbitModel extends AnimalModel {
 
     const joints = [this.body, this.head, ...this.ears, ...this.hind, ...this.front, ...this.feet];
     const skeleton = skeletonOf(this.root, joints, lop ? resting.lop : resting.upright);
-    const lod = new THREE.LOD();
+    const lod = new CloseUp();
     if (!parts.near) lod.addLevel(dress(parts.far, skeleton));
-    else lod.addLevel(dress(parts.near, skeleton)).addLevel(dress(parts.far, skeleton), FAR, 0.08);
+    else lod.addLevel(dress(parts.near, skeleton)).addLevel(dress(parts.far, skeleton), closeUp.reach, 0.08);
     this.root.add(lod);
     this.part(this.head, parts.eyes, eyeMaterial(breed.eye));
   }

@@ -6,6 +6,7 @@ import { CameraRig } from '../sim/cameraRig';
 import { groundHeight } from '../sim/pigeon';
 import { digs, isBathing, restInSand, shakeAt } from '../sim/sandBath';
 import { createAnimal, prepareAnimals } from './animals';
+import { crowdAt } from './animals/closeUp';
 import { runShare, type AnimalModel, type AnimalPose, type Slope } from './animals/animal';
 import { createChild, type ChildView } from './child';
 import { buildFalcon } from './falcon';
@@ -421,6 +422,7 @@ export class SceneView {
       const distance = Math.hypot(position.x - root.position.x, position.y - root.position.y - 0.2, position.z - root.position.z);
       root.visible = distance > (root.visible ? HIDE_DISTANCE : SHOW_DISTANCE);
     }
+    crowdAt([...this.animals.values()].map(({ model: { root } }) => root.position.distanceTo(position)), dt);
     for (const id of [...this.blinking.keys()]) {
       const root = this.animals.get(id)?.model.root;
       if (root && this.isBlinkedOut(id)) root.visible = false;
