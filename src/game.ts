@@ -23,6 +23,8 @@ import type { Pose, Room } from './net/room';
 import { Travel, type Trip } from './net/travel';
 import { animalPortraits } from './render/portraits';
 import { CHANGE_TIME, SceneView } from './render/scene';
+import { QualityTrial, TRIAL_MS } from './qualityTrial';
+import { isDaring } from './render/quality';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { ANIMALS } from './sim/animals';
 import type { Emote } from './sim/emotes';
@@ -40,11 +42,14 @@ import { startTicker } from './ticker';
 import { fighterName, heartsText } from './ui/freeForAllHud';
 import { FrameRate } from './ui/frameRate';
 import { FullScreen } from './ui/fullScreen';
+import type { LoadingScreen } from './ui/loading';
 import { BAD_INVITE, problems, tripProblem } from './ui/messages';
 import { tagLabel, tagNews } from './ui/tagHud';
 import { Ui, hostName, startBowlText, type Label, type UiState } from './ui/ui';
 
 const STEP_MS = STEP * 1000;
+/** Is er zoveel milliseconden niets getekend, dan staat de pagina op de achtergrond en loopt het spel op een eigen timer door. */
+const HIDDEN_MS = 100;
 /** Zoveel stappen onthoudt het spel een sprong die je net vóór het landen indrukt. */
 const JUMP_MEMORY = 4;
 /** Zoveel stappen wacht een gekozen emote tot je stilstaat op de grond. */
@@ -65,6 +70,7 @@ export class Game {
   private readonly gardenSounds = new GardenSounds(this.sounds);
   /** Wat dit tabblad onthoudt, ook na verversen. */
   private readonly tab = browserStore('sessionStorage');
+  private readonly trial = new QualityTrial(this.tab);
   private readonly network: Network<OwnCode>;
   private readonly caller = new Caller(makePeer);
   private readonly travel: Travel;
@@ -116,9 +122,20 @@ export class Game {
   private lastFrame = performance.now();
   private readonly frameRate = new FrameRate();
 
-  constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, private readonly garden: GameMap) {
+  /** De tuin waar je heen gaat, zolang die nog niet in beeld is. */
+  private arriving: GameMap | null = null;
+  private isWaitShown = false;
+
+  constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, private readonly garden: GameMap, private readonly loading: LoadingScreen) {
     const { settings, isNew } = loadSettings();
     this.settings = settings;
+    const wasTooHeavy = this.trial.takeFailure() && isDaring(settings.quality);
+    if (wasTooHeavy) {
+      settings.quality = 'auto';
+      saveSettings(settings);
+    }
+    if (isDaring(settings.quality)) this.trial.start();
+    canvas.addEventListener('webglcontextlost', () => this.trial.fail());
     this.view = new SceneView(canvas, garden);
     this.controls = new Controls(canvas);
     this.controls.look.face(garden.spawn.yaw);
@@ -162,6 +179,7 @@ export class Game {
       },
       backToGarden: () => this.room.backToGarden(),
       changeSettings: (change) => this.changeSettings(change),
+      reload: () => this.reload(),
       animalPortraits: () => {
         // Alle stemmen alvast klaarzetten, dan hoor je een dier meteen als je het aanklikt.
         for (const { kind } of ANIMALS) this.sounds.animals.prepare(kind);
@@ -210,16 +228,19 @@ export class Game {
     if (isNew) this.ui.open('welcome');
     else this.giveTips();
     if (invite === null) this.ui.toast(BAD_INVITE, true);
+    if (wasTooHeavy) this.ui.toast('Het beeld dat je koos was te zwaar voor dit apparaat. Het spel kiest het nu weer zelf.', true);
   }
 
   start(): void {
     // Vóór het netwerk aanmelden: eerst afscheid nemen, dan pas de lijn sluiten.
     window.addEventListener('pagehide', () => {
+      this.trial.pass();
       this.room.leave(true);
       this.announcer.close();
       for (const network of [this.network, this.entrance, ...this.closedEntrances]) network?.stop();
       this.caller.close();
     });
+    setTimeout(() => this.trial.pass(), TRIAL_MS);
     window.addEventListener('pageshow', (event) => {
       if (event.persisted) location.reload();
     });
@@ -230,6 +251,8 @@ export class Game {
     window.addEventListener('online', wake);
     document.addEventListener('visibilitychange', () => {
       this.frameRate.reset();
+      // Op de achtergrond ruimt een telefoon het spel soms gewoon op. Dat ligt niet aan het beeld.
+      if (document.hidden) this.trial.pass();
       if (!document.hidden) wake();
       // Een telefoon valt op de achtergrond stil. Laat de lijst met open tuinen dan aan een ander.
       else if (this.controls.usesTouch) this.announcer.rest();
@@ -242,10 +265,14 @@ export class Game {
     });
     this.ready = Promise.all([this.network.start(), claimTabKey(this.tab, browserHold).then((key) => (this.tabKey = key))]);
     if (!this.ui.openPanel) this.departPlanned();
-    startTicker(STEP_MS, () => this.tick());
+    startTicker(STEP_MS, () => {
+      const now = performance.now();
+      if (now - this.lastFrame > HIDDEN_MS) this.tick(now);
+    });
     const loop = (now: number) => {
-      this.frame(now);
+      // Eerst het volgende beeld aanvragen: gaat er in dit beeld iets mis, dan staat het spel niet voorgoed stil.
       requestAnimationFrame(loop);
+      this.frame(now);
     };
     requestAnimationFrame(loop);
   }
@@ -265,8 +292,7 @@ export class Game {
 
   // --- Vaste stappen ---
 
-  private tick(): void {
-    const now = performance.now();
+  private tick(now: number): void {
     // Na een lange pauze, zoals een dichtgeklapte laptop, niet alles inhalen.
     if (now - this.simulated > 500) this.simulated = now - 500;
     while (now - this.simulated >= STEP_MS) {
@@ -459,12 +485,28 @@ export class Game {
   }
 
   /** Een andere tuin: alles wat bij de vorige hoorde telt niet meer. */
+  /**
+   * Laat de tuin zien waar je heen gaat. Hem bouwen houdt de browser even bezig, dus dat wacht tot het laadscherm er echt
+   * staat: dat is pas zo als er één beeld voorbij is.
+   */
+  private buildNext(map: GameMap): void {
+    if (!this.isWaitShown) {
+      this.isWaitShown = true;
+      return;
+    }
+    this.arriving = null;
+    this.view.setMap(map);
+    this.view.setShedDoor(this.room.round?.phase === 'leaving');
+  }
+
   private enterMap(): void {
     const { map } = this.room;
     this.watching = null;
     this.gardenSounds.clear();
-    this.view.setMap(map);
     this.view.clearAnimals();
+    this.arriving = this.view.isIn(map) ? null : map;
+    this.isWaitShown = false;
+    if (this.arriving) this.loading.travel(map);
     this.controls.look.face(map.spawn.yaw);
   }
 
@@ -487,9 +529,12 @@ export class Game {
   private frame(now: number): void {
     const dt = Math.min(0.1, Math.max(0, now - this.lastFrame) / 1000);
     this.lastFrame = now;
-    const clock = performance.now();
-    const alpha = Math.min(1, Math.max(0, (clock - this.simulated) / STEP_MS));
-    const poses = this.room.poses(clock / 1000, alpha);
+    // De stappen lopen in de maat van het scherm. Een losse timer loopt er steeds net naast: dan staat je dier even stil
+    // en springt het daarna vooruit, en de camera springt mee.
+    if (now - this.simulated >= STEP_MS) this.tick(now);
+    if (this.arriving) return this.buildNext(this.arriving);
+    const alpha = Math.min(1, Math.max(0, (now - this.simulated) / STEP_MS));
+    const poses = this.room.poses(now / 1000, alpha);
     const self = this.viewed(poses);
     if (!self) return;
 
@@ -505,6 +550,7 @@ export class Game {
     this.view.updateFieldOfView(self.speed, dt);
     this.view.showNearBowl(round ? null : this.nearby(self), dt);
     this.view.render(dt);
+    if (this.loading.isOpen && this.loading.update(this.view.ready) && this.ui.openPanel) this.ui.focusPanel();
     const fps = this.frameRate.frame(now);
     if (fps !== null) this.ui.setFrameRate(fps);
 
@@ -855,6 +901,16 @@ export class Game {
     saveSettings(this.settings);
     this.applySettings();
     this.refresh();
+  }
+
+  /** Wat er in het adres over het beeld staat, gaat voor de instelling. Wie zelf kiest, wil dat niet meer. */
+  private reload(): void {
+    const address = new URL(location.href);
+    if (address.searchParams.has('beeld')) {
+      address.searchParams.delete('beeld');
+      history.replaceState(null, '', address);
+    }
+    location.reload();
   }
 
   private applySettings(): void {

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { falcon } from '../src/maps/falcon';
 import { garden } from '../src/maps/garden';
+import { hideHouse } from '../src/maps/hideHouse';
 import { orchard } from '../src/maps/orchard';
+import { yard } from '../src/maps/yard';
 import type { Collider, GameMap } from '../src/maps/types';
-import { cameraDistance, type Point } from '../src/sim/camera';
+import { cameraDistance, Nearby, type Point } from '../src/sim/camera';
 import { CameraRig } from '../src/sim/cameraRig';
 import { NO_INPUT, STEP, spawnPigeon, stepPigeon } from '../src/sim/pigeon';
 import { isOver } from '../src/sim/shape';
@@ -144,15 +147,61 @@ describe('de camera zit nergens in een muur en kijkt er niet doorheen', () => {
         const pitch = legs[leg]!.pitch + (legs[leg + 1]!.pitch - legs[leg]!.pitch) * share;
         return { ...legs[leg]!, yaw, pitch, jump: legs[leg]!.jump && share > 0.5 && share < 0.6 };
       });
+      let hidden = 0;
       for (const { self, camera } of frames) {
         const { x, y, z } = camera;
         const inside = x > map.bounds.minX && x < map.bounds.maxX && z > map.bounds.minZ && z < map.bounds.maxZ && y > map.terrain(x, z);
         if (!inside || big.some((c) => isIn(c, camera))) expect({ self, camera }).toBe('buiten een muur');
-        for (let share = 0; share < 1; share += 0.1) {
+        const isHidden = Array.from({ length: 10 }, (_, i) => i / 10).some((share) => {
           const eye = self.y + 0.4;
           const point = { x: self.x + (x - self.x) * share, y: eye + (y - eye) * share, z: self.z + (z - self.z) * share };
-          if (walls.some((c) => isIn(c, point))) expect({ self, camera, share }).toBe('vrij zicht');
-        }
+          return walls.some((c) => isIn(c, point));
+        });
+        // Om een hoek mag de muur er heel even tussen zitten, terwijl de camera naar je dier schiet.
+        hidden = isHidden ? hidden + 1 / 60 : 0;
+        if (hidden > 0.13) expect({ self, camera }).toBe('vrij zicht');
+      }
+    }
+  });
+});
+
+describe('de camera springt en trilt nergens als je rondloopt', () => {
+  it.each([['de tuin', garden], ['de boomgaard', orchard], ['de schuurtjes', yard], ['de valk', falcon], ['het huis', hideHouse]] as const)('in %s', (_name, map) => {
+    const { minX, maxX, minZ, maxZ } = map.bounds;
+    let turns = 0;
+    let seconds = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const random = seeded(seed * 31);
+      const start = [minX + 0.8 + random() * (maxX - minX - 1.6), minZ + 0.8 + random() * (maxZ - minZ - 1.6)] as const;
+      const legs = Array.from({ length: 13 }, () => (random() < 0.5 ? 0 : (random() - 0.5) * 2));
+      const frames = film(map, start, 12, 120, (time) => {
+        const leg = Math.floor(time);
+        return { yaw: seed + legs.slice(0, leg).reduce((sum, turn) => sum + turn, 0) + legs[leg]! * (time - leg), forward: 1 };
+      });
+      // Komt er ineens een tafel of hoek tussen, dan schiet de camera eroverheen. Vroeger was dat in één beeld ruim een meter.
+      expect(biggest(frames)).toBeLessThan(0.55);
+      const steps = frames.slice(1).map((frame, i) => frame.back - frames[i]!.back);
+      turns += steps.slice(1).filter((step, i) => step * steps[i]! < 0 && Math.min(Math.abs(step), Math.abs(steps[i]!)) > 0.004).length;
+      seconds += 11.5;
+    }
+    expect(turns / seconds).toBeLessThan(0.1);
+  });
+});
+
+describe('voorwerpen in de buurt', () => {
+  it('geven dezelfde afstand als de hele tuin', () => {
+    const random = seeded(7);
+    for (const map of [garden, orchard, hideHouse]) {
+      const nearby = new Nearby(4);
+      let [x, z] = [map.spawn.x, map.spawn.z];
+      for (let i = 0; i < 400; i++) {
+        x = Math.min(map.bounds.maxX - 0.3, Math.max(map.bounds.minX + 0.3, x + (random() - 0.5) * 0.6));
+        z = Math.min(map.bounds.maxZ - 0.3, Math.max(map.bounds.minZ + 0.3, z + (random() - 0.5) * 0.6));
+        const y = map.terrain(x, z);
+        const [yaw, pitch] = [random() * Math.PI * 2, random() * 1.5 - 0.4];
+        const direction = { x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: Math.cos(yaw) * Math.cos(pitch) };
+        const from = { x, y: y + 0.4, z };
+        expect(cameraDistance(nearby.around(map, { x, y, z }), from, direction, 1.55)).toBe(cameraDistance(map, from, direction, 1.55));
       }
     }
   });

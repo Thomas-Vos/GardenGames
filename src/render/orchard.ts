@@ -1,13 +1,29 @@
 import * as THREE from 'three';
 import { orchard, orchardLayout } from '../maps/orchard';
-import { box, lambert, lumpy } from './shapes';
-import * as tex from './textures';
-import { seededRandom } from './textures';
+import { bakeGarden } from './bake';
+import { buildBarn } from './barn';
+import { ivy } from './climbers';
+import { block, cord, piece, toned, varied, type Point } from './craft';
+import { hayBales, logPile, picnicTable, vegetableBeds, wheelbarrow, windfall } from './farm';
+import { fence } from './fences';
+import type { Spot } from './foliage';
+import { hedgeBlock } from './hedge';
+import { Lawn } from './lawn';
+import { areaOf, growsAround, type Area, type Rect } from './lawnMap';
+import { drum } from './metric';
+import { neighbourHouse } from './neighbours';
+import { plants, type PlantKind } from './plants';
+import { quality } from './quality';
+import { scarecrow } from './scarecrow';
+import { surface } from './surface';
+import { contactShadow, seededRandom } from './textures';
 import { markLoose } from './things';
+import { farTrees, tree, type TreeKind } from './trees';
+import { boulder, pond } from './water';
 
 const FENCE_HEIGHT = 1.8;
-/** Hoe ver de schuurdeuren opendraaien, en hoeveel seconden dat duurt. */
-const DOOR_ANGLE = 1.9;
+/** Hoe ver de schuurdeuren opendraaien, en hoeveel seconden dat duurt. Bijna plat tegen de gevel, zodat niemand erdoorheen loopt. */
+const DOOR_ANGLE = 2.92;
 const DOOR_TIME = 0.8;
 
 export interface OrchardView {
@@ -16,336 +32,331 @@ export interface OrchardView {
   update(dt: number): void;
 }
 
-/** De grote tuin waar elke ronde gespeeld wordt. Plekken komen uit de map, zodat je botst op wat je ziet. */
+/** De boomgaard, met alles wat stilstaat samengevoegd. Dat scheelt honderden keren tekenen. */
 export function buildOrchard(): OrchardView {
+  const { hinges, barn, ...view } = buildOrchardParts();
+  // De schuur blijft een eigen geheel, dan wordt hij niet getekend als je hem de rug toekeert.
+  bakeGarden(barn, hinges);
+  barn.userData.apart = true;
+  bakeGarden(view.root, hinges);
+  return view;
+}
+
+/** De grote tuin waar elke ronde gespeeld wordt, met elk voorwerp nog los. Plekken komen uit de map, zodat je botst op wat je ziet. */
+export function buildOrchardParts(): OrchardView & { barn: THREE.Group; hinges: THREE.Group[] } {
   const root = new THREE.Group();
   const layout = orchardLayout;
   const { minX, maxX, minZ, maxZ } = layout.bounds;
-  const [width, depth] = [maxX - minX, maxZ - minZ];
   const { terrain } = orchard;
-  const random = seededRandom(131);
-
-  const add = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = root) => {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.set(x, y, z);
-    mesh.castShadow = mesh.receiveShadow = true;
-    parent.add(mesh);
-    return mesh;
-  };
-  const group = (x: number, z: number, turn = 0) => {
-    const g = new THREE.Group();
-    g.position.set(x, 0, z);
-    g.rotation.y = turn;
-    root.add(g);
-    return g;
-  };
-  const tiled = (texture: THREE.Texture, x: number, y: number, color = '#ffffff') => {
-    const copy = texture.clone();
-    copy.repeat.set(x, y);
-    copy.needsUpdate = true;
-    return lambert(color, copy);
-  };
-  const drape = (shape: THREE.BufferGeometry, lift: number) => {
-    const points = shape.attributes.position!;
-    for (let i = 0; i < points.count; i++) points.setY(i, points.getY(i) + terrain(points.getX(i), points.getZ(i)) + lift);
-    shape.computeVertexNormals();
-    return shape;
-  };
-  const spotMaterial = new THREE.MeshBasicMaterial({ map: tex.contactShadow(), transparent: true, opacity: 0.55, depthWrite: false });
-  const spot = (x: number, z: number, w: number, d = w) => {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), spotMaterial);
-    mesh.position.set(x, 0.012, z);
-    root.add(mesh);
-  };
-
-  const grass = tex.grass();
-  const fenceTexture = tex.planks('fence');
-  const leafTexture = tex.leaves();
-  const leaf = lambert('#ffffff', leafTexture);
-  const wood = lambert('#b9b2aa', fenceTexture);
-  const darkWood = lambert('#77706a', fenceTexture);
-  const plank = lambert('#ffffff', tex.planks('sign'));
-  const metal = lambert('#3a3d40');
-  const straw = lambert('#d8b866', tex.wicker());
-  straw.color.set('#ffdf8e');
-  const soil = lambert('#4b3a2b');
-
-  // --- Grond ---
-  const outside = add(new THREE.PlaneGeometry(110, 110).rotateX(-Math.PI / 2), tiled(grass, 44, 44), 0, -0.03, 0);
-  const lawnShape = new THREE.PlaneGeometry(width, depth, width * 5, depth * 5).rotateX(-Math.PI / 2);
-  const colors: number[] = [];
-  const points = lawnShape.attributes.position!;
-  for (let i = 0; i < points.count; i++) {
-    const [x, z] = [points.getX(i), points.getZ(i)];
-    const dry = 0.5 + 0.5 * Math.sin(x * 0.7 + Math.sin(z * 0.6) * 1.7) * Math.cos(z * 0.9 + x * 0.3);
-    const light = 0.88 + random() * 0.08;
-    colors.push(light * (0.9 + dry * 0.14), light, light * (0.95 - dry * 0.14));
-  }
-  lawnShape.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  const lawnMaterial = tiled(grass, 8, 6.4);
-  lawnMaterial.vertexColors = true;
-  const lawn = add(drape(lawnShape, 0), lawnMaterial, 0, 0, 0);
-  outside.castShadow = lawn.castShadow = false;
-
-  // Graspollen, niet door water, bedden en andere voorwerpen heen.
-  const covered = (x: number, z: number) =>
-    Math.hypot(x - layout.pond.x, z - layout.pond.z) < layout.pond.radius + 0.15 ||
-    orchard.colliders.some((c) => c.base === undefined && (c.kind === 'circle'
-      ? Math.hypot(x - c.x, z - c.z) < c.r + 0.1
-      : Math.abs(x - c.x) < c.halfW + 0.1 && Math.abs(z - c.z) < c.halfD + 0.1));
-  const tufts = new THREE.InstancedMesh(new THREE.ConeGeometry(0.009, 0.12, 3).translate(0, 0.05, 0), lambert('#ffffff'), 9000);
-  const blades = ['#5f6e42', '#70804d', '#4f5f33', '#86875a'].map((color) => new THREE.Color(color));
-  const place = new THREE.Object3D();
-  for (let i = 0; i < tufts.count; i += 6) {
-    const x = minX + 0.1 + random() * (width - 0.2);
-    const z = minZ + 0.1 + random() * (depth - 0.2);
-    const hidden = covered(x, z);
-    for (let j = 0; j < 6; j++) {
-      place.position.set(x + (random() - 0.5) * 0.08, 0, z + (random() - 0.5) * 0.08);
-      place.position.y = hidden ? -1 : terrain(place.position.x, place.position.z);
-      place.rotation.set((random() - 0.5) * 0.7, random() * 3, (random() - 0.5) * 0.7);
-      place.scale.setScalar(0.7 + random() * 0.9);
-      place.updateMatrix();
-      tufts.setMatrixAt(i + j, place.matrix);
-      tufts.setColorAt(i + j, blades[Math.floor(random() * blades.length)]!);
-    }
-  }
-  tufts.receiveShadow = true;
-  root.add(markLoose(tufts, 'grass'));
-
-  // --- Schutting rondom ---
   const { shed } = layout;
-  const fence = (x: number, z: number, length: number, turn: number) => {
-    const g = group(x, z, turn);
-    add(box(length, FENCE_HEIGHT, 0.08), tiled(fenceTexture, length / 0.72, 1), 0, FENCE_HEIGHT / 2, -0.06, g);
-    add(box(length + 0.1, 0.07, 0.16), wood, 0, FENCE_HEIGHT + 0.03, -0.06, g);
-    const posts = Math.round(length / 2);
-    for (let i = 0; i <= posts; i++) add(box(0.11, FENCE_HEIGHT + 0.14, 0.11), wood, -length / 2 + (i * length) / posts, (FENCE_HEIGHT + 0.14) / 2, -0.03, g);
-  };
-  fence(minX, 0, depth, Math.PI / 2);
-  fence(maxX, 0, depth, -Math.PI / 2);
-  fence(0, maxZ, width, Math.PI);
-  const shedLeft = shed.minX - shed.wall;
-  const shedRight = shed.maxX + shed.wall;
-  fence((minX + shedLeft) / 2, minZ, shedLeft - minX, 0);
-  fence((shedRight + maxX) / 2, minZ, maxX - shedRight, 0);
+  const fine = quality().tier !== 'laag';
+  const random = seededRandom(131);
+  const between = (from: number, to: number) => from + random() * (to - from);
+  const at = (x: number, z: number, lift = 0) => new THREE.Vector3(x, terrain(x, z) + lift, z);
 
-  // --- Schuur, met een binnenkant van hout ---
-  const boards = tex.planks('gate');
-  const red = tiled(boards, 1, 1, '#d98f78');
-  const wall = (w: number, h: number, d: number, x: number, y: number, z: number) => {
-    const material = tiled(boards, Math.max(w, d) / 1.1, h / 2.3, '#d98f78');
-    add(box(w, h, d), material, x, y, z);
-  };
-  const { door } = shed;
-  const [left, right] = [door.x - door.width / 2, door.x + door.width / 2];
-  const frontZ = minZ - shed.wall / 2;
-  const tall = shed.height + 0.1;
-  const middleX = (shed.minX + shed.maxX) / 2;
-  const shedWidth = shedRight - shedLeft;
-  const shedDepth = minZ - shed.minZ + shed.wall;
-  const middleZ = minZ - shedDepth / 2;
-  wall(left - shedLeft, tall, shed.wall, (left + shedLeft) / 2, tall / 2, frontZ);
-  wall(shedRight - right, tall, shed.wall, (right + shedRight) / 2, tall / 2, frontZ);
-  wall(door.width, tall - door.height, shed.wall, door.x, (tall + door.height) / 2, frontZ);
-  wall(shedWidth, tall, shed.wall, middleX, tall / 2, shed.minZ - shed.wall / 2);
-  for (const x of [shedLeft, shedRight]) wall(shed.wall, tall, shedDepth, x + (x === shedLeft ? 1 : -1) * shed.wall / 2, tall / 2, middleZ);
-  add(box(shedWidth, 0.02, shedDepth), tiled(boards, 5, 2), middleX, -0.008, middleZ);
-  add(box(shedWidth, 0.06, shedDepth), darkWood, middleX, shed.height + 0.03, middleZ);
-  // Puntdak met de punt boven de deur
-  const run = shedWidth / 2 + 0.35;
-  const rise = 1.5;
-  const roof = tiled(tex.roofTiles(), 2.5, 2.2);
-  for (const side of [-1, 1]) {
-    const slab = add(box(Math.hypot(run, rise), 0.12, shedDepth + 0.7), roof, middleX + (side * run) / 2, tall + rise / 2 - 0.12, middleZ);
-    slab.rotation.z = -side * Math.atan2(rise, run);
-  }
-  const gable = new THREE.Shape([new THREE.Vector2(-shedWidth / 2, 0), new THREE.Vector2(shedWidth / 2, 0), new THREE.Vector2(0, rise - 0.22)]);
-  add(new THREE.ExtrudeGeometry(gable, { depth: shed.wall, bevelEnabled: false }), tiled(boards, 0.9, 0.45, '#d98f78'), middleX, tall, minZ - shed.wall);
-  const trim = lambert('#d2cec3');
-  for (const x of [left - 0.05, right + 0.05]) add(box(0.1, door.height + 0.1, 0.05), trim, x, (door.height + 0.1) / 2, minZ + 0.02);
-  add(box(door.width + 0.2, 0.1, 0.05), trim, door.x, door.height + 0.05, minZ + 0.02);
-  // Twee deuren die naar buiten openslaan
-  const hinges = [-1, 1].map((side) => {
-    const hinge = new THREE.Group();
-    hinge.position.set(side < 0 ? left : right, 0, minZ - 0.04);
-    root.add(hinge);
-    const w = door.width / 2 - 0.01;
-    add(box(w, door.height - 0.03, 0.06), red, (-side * w) / 2, door.height / 2, 0, hinge);
-    for (const y of [0.25, door.height - 0.25]) add(box(w - 0.04, 0.09, 0.03), trim, (-side * w) / 2, y, 0.045, hinge);
-    const brace = add(box(Math.hypot(w - 0.1, door.height - 0.6), 0.08, 0.025), trim, (-side * w) / 2, door.height / 2, 0.043, hinge);
-    brace.rotation.z = -side * Math.atan2(door.height - 0.6, w - 0.1);
-    add(box(0.03, 0.18, 0.04), metal, -side * (w - 0.07), 0.95, 0.07, hinge);
-    return { hinge, side };
-  });
+  /** Tussen de bakken liggen houtsnippers, en de zonnebloemen staan in een strook aarde. */
+  const chips: Rect = { minX: -8.98, maxX: -5.78, minZ: -5.35, maxZ: -0.45 };
+  const border: Rect = { minX: maxX - 0.42, maxX, minZ: -6.2, maxZ: 6.6 };
 
-  // --- Bomen ---
-  const trunk = new THREE.CylinderGeometry(0.17, 0.25, 2.8, 7);
-  const crown = lumpy(1.6, 4, 0.13);
-  const crownLeaf = tiled(leafTexture, 5, 3);
-  const apple = new THREE.IcosahedronGeometry(0.075, 1);
-  const appleRed = lambert('#a8382b');
-  for (const { x, z, size } of layout.trees) {
-    const g = group(x, z, x * 2);
-    g.scale.setScalar(size);
-    spot(x, z, 1.3);
-    add(trunk, darkWood, 0, 1.38, 0, g);
-    markLoose(add(crown, crownLeaf, 0, 3.7, 0, g), 'leaves');
-    markLoose(add(crown, crownLeaf, 0.9, 3.35, 0.4, g), 'leaves').scale.setScalar(0.6);
-    for (let i = 0; i < 14; i++) {
-      const angle = i * 2.4;
-      const low = 0.35 + (i % 5) * 0.12;
-      add(apple, appleRed, Math.sin(angle) * 1.6 * Math.cos(low), 3.7 - Math.sin(low) * 1.6, Math.cos(angle) * 1.6 * Math.cos(low), g);
-    }
-  }
-
-  // --- Vijver ---
-  const { pond } = layout;
-  const mud = add(new THREE.CircleGeometry(pond.radius + 0.14, 30).rotateX(-Math.PI / 2), soil, pond.x, 0.01, pond.z);
-  const water = add(
-    new THREE.CircleGeometry(pond.radius, 30).rotateX(-Math.PI / 2),
-    new THREE.MeshPhongMaterial({ color: '#41697a', specular: '#b8d2dd', shininess: 70, transparent: true, opacity: 0.86 }),
-    pond.x, 0.035, pond.z,
-  );
-  mud.castShadow = water.castShadow = false;
-  markLoose(water, 'water');
-  const stone = lambert('#8f8c85');
-  layout.stones.forEach(({ x, z, r }, i) => {
-    const mesh = add(lumpy(r * 1.12, 1, 0.12), stone, x, r * 0.2, z);
-    mesh.scale.y = 0.8;
-    mesh.rotation.y = i;
-  });
-  const lily = lambert('#5d7d45');
-  const flower = lambert('#d8a7b8');
-  for (const [x, z, r] of [[-0.8, 0.5, 0.2], [-0.4, 0.9, 0.15], [0.7, -0.7, 0.22], [1, -0.2, 0.14]] as const) {
-    markLoose(add(new THREE.CylinderGeometry(r, r, 0.012, 9, 1, false, 0.3, 5.7), lily, pond.x + x, 0.045, pond.z + z), 'leaves');
-    if (r > 0.18) markLoose(add(new THREE.ConeGeometry(0.06, 0.07, 6).rotateX(Math.PI), flower, pond.x + x, 0.085, pond.z + z), 'leaves');
-  }
-
-  // --- Moestuin ---
-  const cabbage = lumpy(layout.vegetable, 1, 0.12);
-  const pumpkin = new THREE.IcosahedronGeometry(layout.vegetable, 1).scale(1, 0.75, 1);
-  const orange = lambert('#c67a35');
-  const cabbageGreen = lambert('#8aa764');
-  const carrotTop = new THREE.ConeGeometry(0.05, 0.2, 4);
-  const { bed } = layout;
-  for (const { x, z } of layout.beds) {
-    spot(x, z, bed.width * 1.25, bed.depth * 1.6);
-    for (const side of [-1, 1]) {
-      add(box(bed.width, bed.height, 0.05), plank, x, bed.height / 2, z + side * (bed.depth / 2 - 0.025));
-      add(box(0.05, bed.height, bed.depth - 0.1), plank, x + side * (bed.width / 2 - 0.025), bed.height / 2, z);
-    }
-    add(box(bed.width - 0.1, 0.05, bed.depth - 0.1), soil, x, bed.height - 0.035, z);
-  }
-  layout.vegetables.forEach(({ x, z, kind }, i) => {
-    if (kind === 'cabbage') add(cabbage, cabbageGreen, x, bed.height + 0.06, z).rotation.y = i;
-    else if (kind === 'pumpkin') add(pumpkin, orange, x, bed.height + 0.07, z);
-    else for (let j = 0; j < 3; j++) markLoose(add(carrotTop, leaf, x + j * 0.05 - 0.05, bed.height + 0.08, z), 'leaves').rotation.z = (j - 1) * 0.35;
-  });
-
-  // --- Vogelverschrikker ---
-  const scare = group(layout.scarecrow.x, layout.scarecrow.z, layout.scarecrow.turn);
-  spot(layout.scarecrow.x, layout.scarecrow.z, 0.6);
-  add(box(0.07, 1.5, 0.07), wood, 0, 0.75, 0, scare);
-  add(box(1.1, 0.06, 0.06), wood, 0, 1.12, 0, scare);
-  const shirt = lambert('#7d8fa8');
-  add(box(0.4, 0.5, 0.2), shirt, 0, 0.98, 0, scare);
-  for (const side of [-1, 1]) {
-    add(box(0.36, 0.15, 0.15), shirt, side * 0.36, 1.12, 0, scare);
-    add(new THREE.ConeGeometry(0.07, 0.16, 5).rotateZ(side * -Math.PI / 2), straw, side * 0.58, 1.12, 0, scare);
-  }
-  add(new THREE.IcosahedronGeometry(0.15, 1), lambert('#d0b98c'), 0, 1.4, 0, scare);
-  add(new THREE.CylinderGeometry(0.26, 0.28, 0.03, 9), straw, 0, 1.5, 0, scare);
-  add(new THREE.CylinderGeometry(0.12, 0.15, 0.15, 9), straw, 0, 1.58, 0, scare);
-
-  // --- Heggen ---
-  for (const { x, z, width: w, depth: d } of layout.hedges) {
-    spot(x, z, w * 1.3, d * 1.3);
-    add(box(w - 0.06, layout.hedgeHeight - 0.05, d - 0.06), tiled(leafTexture, Math.max(w, d) * 1.4, 1.2), x, layout.hedgeHeight / 2 - 0.02, z);
-    const bump = lumpy(0.17, 1, 0.12);
-    for (let i = 0; i < 26; i++) {
-      const bush = add(bump, leaf, x + (random() - 0.5) * (w - 0.28), layout.hedgeHeight - 0.12 - (i % 3) * 0.25, z + (random() - 0.5) * (d - 0.28));
-      bush.rotation.set(random() * 3, random() * 3, 0);
-      bush.position.y = i < 14 ? layout.hedgeHeight - 0.15 : bush.position.y;
-    }
-  }
-
-  // --- Hooibalen, houtstapel en kruiwagen ---
-  for (const { x, z, level } of layout.bales) {
-    const { width: w, depth: d, height: h } = layout.bale;
-    if (!level) spot(x, z, w * 1.4, d * 1.7);
-    const y = (level + 0.5) * h;
-    add(box(w, h, d), straw, x, y, z);
-    for (const side of [-0.28, 0.28]) add(box(0.03, h + 0.01, d + 0.01), metal, x + side, y, z);
-  }
-  const { logs } = layout;
-  spot(logs.x, logs.z, logs.width * 1.3, logs.depth * 1.6);
-  const log = new THREE.CylinderGeometry(0.1, 0.1, logs.depth, 8).rotateX(Math.PI / 2);
-  for (let row = 0; row < 3; row++) {
-    for (let i = 0; i < 9 - row % 2; i++) add(log, i % 3 ? darkWood : wood, logs.x - logs.width / 2 + 0.1 + i * 0.2 + (row % 2) * 0.1, 0.1 + row * 0.2, logs.z);
-  }
-  const barrow = group(layout.barrow.x, layout.barrow.z, layout.barrow.turn);
-  spot(layout.barrow.x, layout.barrow.z, 1.1);
-  const tub = add(new THREE.CylinderGeometry(0.42, 0.24, 0.26, 4).rotateY(Math.PI / 4), lambert('#5f7d6a'), 0, 0.4, 0, barrow);
-  tub.scale.z = 0.75;
-  add(new THREE.CylinderGeometry(0.13, 0.13, 0.07, 10).rotateX(Math.PI / 2), metal, -0.34, 0.13, 0, barrow);
-  for (const side of [-1, 1]) {
-    add(box(0.9, 0.04, 0.04), wood, 0.08, 0.27, side * 0.16, barrow);
-    add(box(0.04, 0.27, 0.04), wood, 0.24, 0.135, side * 0.16, barrow);
-  }
-
-  // --- Picknicktafel ---
-  const { picnic } = layout;
-  spot(picnic.x, picnic.z, picnic.width * 1.3, 2.4);
-  for (let i = 0; i < 4; i++) add(box(picnic.width, 0.06, picnic.depth / 4 - 0.015), plank, picnic.x, picnic.top - 0.03, picnic.z - picnic.depth / 2 + (i + 0.5) * (picnic.depth / 4));
-  for (const side of [-1, 1]) {
-    add(box(picnic.width, 0.05, 0.26), plank, picnic.x, picnic.seat - 0.025, picnic.z + side * 0.78);
-    add(box(0.09, picnic.top - 0.06, picnic.leg), wood, picnic.x + side * 0.6, (picnic.top - 0.06) / 2, picnic.z);
-    for (const end of [-1, 1]) add(box(0.09, picnic.seat - 0.05, 0.2), wood, picnic.x + end * 0.6, (picnic.seat - 0.05) / 2, picnic.z + side * 0.78);
-  }
-
-  // --- Zonnebloemen langs de schutting, waar niemand kan komen ---
-  const stem = new THREE.CylinderGeometry(0.018, 0.024, 1.5, 5);
-  const petals = lambert('#d9a52f');
-  const heart = lambert('#4c3220');
-  for (let i = 0; i < 12; i++) {
-    const z = -5.6 + i * 1.05;
-    const h = 1.2 + random() * 0.5;
-    markLoose(add(stem, leaf, maxX - 0.08, h / 2, z), 'leaves').scale.y = h / 1.5;
-    markLoose(add(new THREE.CylinderGeometry(0.17, 0.17, 0.03, 11).rotateZ(Math.PI / 2), petals, maxX - 0.1, h, z), 'leaves');
-    markLoose(add(new THREE.CylinderGeometry(0.09, 0.09, 0.04, 9).rotateZ(Math.PI / 2), heart, maxX - 0.11, h, z), 'leaves');
-  }
-
-  // --- Buiten de tuin ---
-  const trees = [[-14, -9, 1.5], [-15, 2, 1.3], [-13, 10, 1.6], [-4, 13, 1.4], [5, 12, 1.7], [14, 8, 1.4], [14.5, -2, 1.6], [12, -12, 1.5], [6, -14, 1.3], [-8, -15, 1.7], [22, 14, 2], [-23, -14, 2.1], [20, -22, 2.2]] as const;
-  for (const [x, z, s] of trees) {
-    add(trunk, darkWood, x, 1.3 * s, z).scale.setScalar(s);
-    add(crown, crownLeaf, x, 3.6 * s, z).scale.setScalar(s);
-  }
-  const barn = (x: number, z: number, turn: number, tone: 'red' | 'yellow') => {
-    const g = group(x, z, turn);
-    add(box(9, 5, 5), tiled(tex.facade(tone), 2, 1), 0, 2.5, 0, g);
-    for (const side of [-1, 1]) {
-      const slab = add(box(9.4, 0.14, 3.45), tiled(tex.roofTiles(), 5, 2), 0, 5.95, side * 1.3, g);
-      slab.rotation.x = side * Math.atan2(2, 2.8);
-    }
-    const end = new THREE.Shape([new THREE.Vector2(-2.5, 0), new THREE.Vector2(2.5, 0), new THREE.Vector2(0, 1.8)]);
-    add(new THREE.ExtrudeGeometry(end, { depth: 8.9, bevelEnabled: false }).rotateY(Math.PI / 2), lambert('#8a8378'), -4.45, 5, 0, g);
-  };
-  barn(-20, 20, 2.4, 'red');
-  barn(16, -24, -0.3, 'yellow');
-  barn(-18, -26, 0.4, 'red');
+  buildGround();
+  buildFences();
+  const barn = buildBarn();
+  root.add(barn.root);
+  buildTrees();
+  buildPond();
+  buildHedges();
+  root.add(vegetableBeds(), scarecrow(), hayBales(), logPile(), wheelbarrow(), picnicTable());
+  buildBorders();
+  buildSurroundings();
+  if (!quality().post) buildSpots();
 
   let wanted = 0;
   let opened = 0;
   return {
     root,
+    barn: barn.root,
+    hinges: barn.hinges.map(({ hinge }) => hinge),
     setDoor: (open) => (wanted = Number(open)),
     update: (dt) => {
       if (opened === wanted) return;
       opened = wanted > opened ? Math.min(1, opened + dt / DOOR_TIME) : Math.max(0, opened - dt / DOOR_TIME);
       const turn = (1 - Math.cos(opened * Math.PI)) / 2;
-      for (const { hinge, side } of hinges) hinge.rotation.y = side * turn * DOOR_ANGLE;
+      for (const { hinge, side } of barn.hinges) hinge.rotation.y = side * turn * DOOR_ANGLE;
     },
   };
+
+  /** Onder de banken en de kruiwagen groeit het gras gewoon door. Alleen waar ze de grond raken staat er niets. */
+  function feet(): (Area & { height: number })[] {
+    const { barrow, picnic } = layout;
+    const [cos, sin] = [Math.cos(barrow.turn), Math.sin(barrow.turn)];
+    const foot = (dx: number, dz: number, r: number) => ({ kind: 'circle' as const, x: barrow.x + dx * cos + dz * sin, z: barrow.z - dx * sin + dz * cos, r, height: 0.3 });
+    const leg = (dx: number, dz: number, halfW: number, halfD: number) => ({ kind: 'box' as const, x: picnic.x + dx, z: picnic.z + dz, halfW, halfD, height: 0.4 });
+    return [
+      foot(-0.44, 0, 0.05), foot(0.21, 0.185, 0.03), foot(0.21, -0.185, 0.03),
+      ...[-0.6, 0.6].flatMap((dx) => [leg(dx, 0, 0.04, 0.27), leg(dx, 0.78, 0.03, 0.115), leg(dx, -0.78, 0.03, 0.115)]),
+    ];
+  }
+
+  /** Een stuk kale grond met een golvende rand die onder het gras doorloopt. Volgt de heuvels. */
+  function groundSheet({ minX: x0, maxX: x1, minZ: z0, maxZ: z1 }: Rect, material: THREE.Material, lift: number, wave: number): void {
+    const [columns, rows] = [Math.round((x1 - x0) / 0.08), Math.round((z1 - z0) / 0.08)];
+    const shape = new THREE.PlaneGeometry(x1 - x0, z1 - z0, columns, rows).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
+    const { position, uv } = shape.attributes;
+    for (let i = 0; i < position!.count; i++) {
+      let [x, z] = [position!.getX(i), position!.getZ(i)];
+      const share = 2 * Math.max(Math.abs((x - (x0 + x1) / 2) / (x1 - x0)), Math.abs((z - (z0 + z1) / 2) / (z1 - z0)));
+      const bend = wave * share ** 6;
+      x = Math.min(maxX, x + bend * (Math.sin(z * 4.3) + 0.6 * Math.sin(z * 9.7 + 1)));
+      z += bend * (Math.sin(x * 3.9 + 2) + 0.6 * Math.sin(x * 8.9));
+      // Aan de rand zakt het onder het gras.
+      const rise = lift + 0.005 * Math.sin(x * 7.1) * Math.sin(z * 6.3) - (lift + 0.006) * share ** 14;
+      position!.setXYZ(i, x, terrain(x, z) + rise, z);
+      uv!.setXY(i, x, z);
+    }
+    shape.computeVertexNormals();
+    piece(root, shape, material).castShadow = false;
+  }
+
+  function buildGround(): void {
+    const { door } = shed;
+    const track = [[door.x, minZ], [door.x - 0.05, minZ + 1], [door.x + 0.35, minZ + 2.3], [0.1, -4.4], [-0.6, -2.6]].map(([x, z]) => ({ x: x!, z: z! }));
+    const inner = (rect: Rect) => areaOf(rect, -0.07);
+    root.add(new Lawn({
+      bounds: layout.bounds,
+      terrain,
+      bare: [{ kind: 'circle', x: layout.pond.x, z: layout.pond.z, r: layout.pond.radius + 0.12 }, inner(chips), inner(border)],
+      obstacles: [...orchard.colliders.filter((thing) => growsAround(thing) && !(thing.x === layout.barrow.x || Math.abs(thing.x - layout.picnic.x) < 1)), ...feet()],
+      patches: [
+        // Uit de schuur loopt een spoor waar iedereen loopt.
+        { area: { kind: 'line', points: track, width: 0.55 }, density: 0.5, height: 0.022, dryness: 0.45, soft: 0.8 },
+        { area: { kind: 'circle', x: door.x, z: minZ, r: 0.75 }, density: 0.16, height: 0.02, dryness: 0.5, soft: 0.7 },
+        // Onder de bomen komt de maaier niet dichtbij.
+        ...layout.trees.flatMap(({ x, z, size }) => [
+          { area: { kind: 'circle' as const, x, z, r: 0.95 * size }, height: 0.062, dryness: 0.12, density: 0.85, soft: 0.7 },
+          { area: { kind: 'circle' as const, x, z, r: 0.42 * size }, density: 0.45, height: 0.05, soft: 0.3 },
+        ]),
+        // Bij de vijver is het altijd nat.
+        { area: { kind: 'circle', x: layout.pond.x, z: layout.pond.z, r: layout.pond.radius + 0.35 }, height: 0.06, dryness: -0.5, soft: 0.5 },
+        // Rond de hooibalen en de tafel staat het gras hoger en droger.
+        { area: areaOf({ minX: 6.7, maxX: maxX - 0.3, minZ, maxZ: -6.6 }), height: 0.055, dryness: 0.4, soft: 0.6 },
+        { area: areaOf({ minX: 4.6, maxX: 6.2, minZ: 5.5, maxZ: 7.1 }), height: 0.046, density: 0.72, soft: 0.6 },
+        { area: { kind: 'circle', x: layout.barrow.x, z: layout.barrow.z, r: 0.4 }, height: 0.05, density: 0.7, soft: 0.4 },
+      ],
+      flora: {
+        trees: layout.trees, leaves: 0.8, clover: 0.05,
+        litter: layout.trees.map(({ x, z }) => ({ minX: x - 1.7, maxX: x + 1.7, minZ: z - 1.7, maxZ: z + 1.7, count: 70 })),
+      },
+      seed: 11,
+    }));
+    groundSheet(chips, surface('houtsnippers'), 0.014, 0.045);
+    groundSheet(border, surface('aarde'), 0.016, 0.05);
+  }
+
+  function buildFences(): void {
+    const place = (length: number, x: number, z: number, turn: number, seed: number) => {
+      const panel = fence({ length, height: FENCE_HEIGHT, look: 'houtOud', tint: '#efe0cb', seed });
+      panel.position.set(x, 0, z);
+      panel.rotation.y = turn;
+      root.add(panel);
+    };
+    const [left, right] = [shed.minX - shed.wall, shed.maxX + shed.wall];
+    place(maxZ - minZ, minX, maxZ, Math.PI / 2, 1);
+    place(maxZ - minZ, maxX, minZ, -Math.PI / 2, 2);
+    place(maxX - minX, maxX, maxZ, Math.PI, 3);
+    place(left - minX, minX, minZ, 0, 4);
+    place(maxX - right, right, minZ, 0, 5);
+
+    // Klimop die over de schutting groeit, vooral waar het schaduw is.
+    for (const [x, z, turn, width, height, seed, coverage] of [
+      [minX, 6.6, Math.PI / 2, 2.4, 1.75, 3, 0.7], [3.1, maxZ, Math.PI, 2.6, 1.7, 5, 0.65], [2.7, minZ, 0, 1.2, 1.7, 9, 0.65],
+    ] as const) {
+      const vines = ivy({ width, height, seed, coverage: coverage * (fine ? 0.9 : 0.45) });
+      vines.position.set(x, 0, z);
+      vines.rotation.y = turn;
+      // De planken liggen een stukje achter de rand van de tuin.
+      vines.translateZ(-0.012);
+      // De zuidkant ligt zelf al in de schaduw.
+      if (z === maxZ) vines.traverse((part) => { part.castShadow = false; });
+      root.add(vines);
+    }
+    buildNestBox(-3.2);
+    buildHose(-6.4);
+  }
+
+  /** Een vogelhuisje aan de linkerschutting. */
+  function buildNestBox(z: number): void {
+    const box = new THREE.Group();
+    box.name = 'vogelhuisje';
+    box.position.set(minX + 0.012, 1.42, z);
+    box.rotation.y = Math.PI / 2;
+    root.add(box);
+    const wood = surface('houtOud', { vertexColors: true, tint: '#d9b98c' });
+    piece(box, toned(block(0.15, 0.22, 0.09, 'up', 0.004), varied(random)), wood);
+    for (const side of [-1, 1]) piece(box, toned(block(0.13, 0.012, 0.13, 'long', 0.003), varied(random)), wood, [side * 0.045, 0.125, 0.006]).rotation.z = -side * 0.62;
+    piece(box, drum(0.017, 0.017, 0.004, 20).rotateX(Math.PI / 2), surface('gietijzer'), [0, 0.03, 0.0455]).castShadow = false;
+    piece(box, drum(0.0045, 0.0045, 0.05, 8).rotateX(Math.PI / 2), wood, [0, -0.02, 0.06]);
+  }
+
+  /** Een kraantje met een opgerolde tuinslang ernaast, vlak bij de moestuin. */
+  function buildHose(z: number): void {
+    const place = (parent: THREE.Object3D) => {
+      parent.position.set(minX + 0.03, 0.86, z);
+      parent.rotation.y = Math.PI / 2;
+      root.add(parent);
+      return parent;
+    };
+    const coil = place(new THREE.Group());
+    coil.name = 'tuinslang';
+    const loops = Array.from({ length: 78 }, (_, i): Point => {
+      const angle = (i / 13) * Math.PI * 2;
+      const r = 0.165 + 0.012 * Math.sin(i * 0.61);
+      return [Math.sin(angle) * r, Math.cos(angle) * r * 1.12 - 0.06, 0.025 + 0.028 * Math.abs(Math.sin(i * 0.37))];
+    });
+    piece(coil, cord([...loops, [0.2, -0.42, 0.035], [0.26, -0.78, 0.04], [0.42, -0.835, 0.05]], 0.0095, fine ? { sides: 7, steps: 330 } : { sides: 4, steps: 130 }), surface('verfMetaal', { tint: '#5d7a43', rough: 1.1 }));
+    piece(coil, block(0.05, 0.14, 0.05, 'flat', 0.01), surface('roest'), [0, 0.05, 0.02]);
+  }
+
+  /** Planten zonder schaduw: laag groen maakt die nauwelijks buiten zijn eigen voet. */
+  function low(kind: PlantKind, spots: readonly Spot[]): THREE.Group {
+    const group = plants(kind, spots);
+    group.traverse((part) => { part.castShadow = false; });
+    return group;
+  }
+
+  function buildTrees(): void {
+    layout.trees.forEach(({ x, z, size }, i) => {
+      const own = tree({ kind: 'appel', seed: i + 1, size, fruit: fine ? 28 : 16, leaves: fine ? 0.7 : 0.6 });
+      own.position.copy(at(x, z));
+      // De helft van het blad geeft schaduw. Zo vallen er zonnevlekken op het gras, en vind je er een dier in terug.
+      const [, second] = own.children.filter((part) => part instanceof THREE.InstancedMesh && part.count > 300);
+      if (second) second.castShadow = false;
+      root.add(own);
+    });
+    root.add(windfall(terrain));
+  }
+
+  function buildPond(): void {
+    const { x, z, radius } = layout.pond;
+    const pool = pond({ shape: 'round', radius, depthLook: 0.36, seed: 3 });
+    pool.position.set(x, 0, z);
+    root.add(pool);
+    const stones = layout.stones.map((stone, i) => {
+      const rock = boulder(stone.r, i);
+      rock.position.set(stone.x, 0, stone.z);
+      root.add(rock);
+      return rock;
+    });
+    pool.mirror(...stones);
+    const floats = (spots: readonly (readonly [number, number, number])[]) => spots.map(([dx, dz, size], i): Spot => ({ at: new THREE.Vector3(x + dx, 0.02, z + dz), spin: i * 1.9, size }));
+    root.add(plants('waterlelie', floats([[-0.75, 0.55, 1], [0.75, -0.7, 1.1], [0.25, 1.15, 0.85]])), plants('lelieblad', floats([[-1.15, 0.1, 0.8], [1.15, -0.25, 0.9], [0.35, -1.2, 0.75]])));
+    // Aan de kant van de hooibalen staat riet, met wat hoog gras tussen de stenen.
+    root.add(plants('lisdodde', [[0.95, -1.62, 0.8], [1.35, -1.34, 0.72]].map(([dx, dz, size], i): Spot => ({ at: new THREE.Vector3(x + dx!, 0, z + dz!), spin: i * 2, size: size! }))));
+    root.add(plants('riet', [[1.62, -1.02, 0.78]].map(([dx, dz, size]): Spot => ({ at: new THREE.Vector3(x + dx!, 0, z + dz!), size: size! }))));
+    root.add(low('grasrand', Array.from({ length: 15 }, (_, i): Spot => {
+      const angle = i * 0.42 + between(-0.12, 0.12);
+      return { at: new THREE.Vector3(x + Math.sin(angle) * (radius + 0.1), 0, z + Math.cos(angle) * (radius + 0.1)), size: between(0.45, 0.72) };
+    })));
+  }
+
+  function buildHedges(): void {
+    layout.hedges.forEach(({ x, z, width, depth }, i) => {
+      // Een heg langs z is dezelfde heg, een kwartslag gedraaid.
+      const along = width > depth;
+      const hedge = hedgeBlock({ width: Math.max(width, depth) - 0.04, height: layout.hedgeHeight - 0.02, depth: Math.min(width, depth) - 0.04, kind: i ? 'liguster' : 'beuk', leaves: 0.58, seed: i + 2 });
+      hedge.traverse((part) => part instanceof THREE.InstancedMesh && markLoose(part, 'leaves'));
+      hedge.position.copy(at(x, z));
+      hedge.position.y = Math.min(0.03, hedge.position.y);
+      hedge.rotation.y = along ? 0 : Math.PI / 2;
+      root.add(hedge);
+    });
+  }
+
+  /** Zonnebloemen in de zon, en wat er vanzelf groeit langs de voet van de schutting. */
+  function buildBorders(): void {
+    // De schutting staat tussen de zon en deze strook, dus hun eigen schaduw zie je niet.
+    root.add(low('zonnebloem', Array.from({ length: 13 }, (_, i): Spot => {
+      const z = -5.7 + i * 0.98 + between(-0.16, 0.16);
+      return { at: at(maxX - 0.13 - between(0, 0.09), z), spin: -Math.PI / 2 + between(-0.55, 0.55), size: between(0.82, 1.22) };
+    })));
+    root.add(low('lavendel', Array.from({ length: 7 }, (_, i): Spot => ({ at: at(maxX - 0.24, -5.1 + i * 1.92 + between(-0.2, 0.2)), size: between(0.6, 0.78) }))));
+
+    /** Plukken langs een lijn, met ongelijke gaten ertussen. */
+    const amount = fine ? 1 : 0.6;
+    const strip = (kind: PlantKind, count: number, sizes: readonly [number, number], spot: (share: number, out: number) => THREE.Vector3) =>
+      root.add(low(kind, Array.from({ length: Math.ceil(count * amount) }, (_, i): Spot => ({ at: spot((i + between(0.05, 0.95)) / (count * amount), 0.05 + 0.13 * random() ** 2), spin: random() * 6.28, size: between(...sizes) }))));
+    const west = (share: number, out: number) => at(minX + out, THREE.MathUtils.lerp(minZ + 0.2, maxZ - 0.2, share));
+    const south = (share: number, out: number) => at(THREE.MathUtils.lerp(minX + 0.2, maxX - 0.2, share), maxZ - out);
+    const northLeft = (share: number, out: number) => at(THREE.MathUtils.lerp(minX + 0.2, -4.1, share), minZ + out);
+    const northRight = (share: number, out: number) => at(THREE.MathUtils.lerp(2.1, maxX - 0.2, share), minZ + out);
+    const east = (share: number, out: number) => at(maxX - 0.1 - out * 1.6, THREE.MathUtils.lerp(border.minZ, border.maxZ, share));
+    strip('grasrand', 24, [0.5, 1], west);
+    strip('grasrand', 26, [0.5, 1.05], south);
+    strip('grasrand', 9, [0.5, 1], northLeft);
+    strip('grasrand', 10, [0.5, 0.95], northRight);
+    strip('grasrand', 10, [0.4, 0.75], east);
+    strip('ondergroei', 8, [0.5, 0.85], west);
+    strip('ondergroei', 9, [0.5, 0.85], south);
+    strip('varen', 4, [0.5, 0.75], (share, out) => south(0.05 + share * 0.45, out + 0.06));
+    strip('vingerhoedskruid', 2, [0.75, 1], (share, out) => west(0.62 + share * 0.3, out + 0.04));
+    // Naast de schuur en rond de schragen en palen.
+    root.add(low('grasrand', [[-3.7, 0.08], [-2.3, 0.07], [-1.95, 0.09], [0.02, 0.09], [0.7, 0.07], [1.6, 0.1]].map(([x, out]): Spot => ({ at: at(x!, minZ + out!), size: between(0.45, 0.8) }))));
+  }
+
+  /** Buiten de tuin: huizen, hoge bomen, en verderop de polder met een rij bomen aan de horizon. */
+  function buildSurroundings(): void {
+    const house = (x: number, z: number, turn: number, options: Parameters<typeof neighbourHouse>[0]) => {
+      const own = neighbourHouse(options);
+      own.position.set(x, 0, z);
+      own.rotation.y = turn;
+      root.add(own);
+    };
+    house(-15.5, 19, 2.6, { width: 9, depth: 7, eaves: 4.6, rise: 3.4, seed: 3 });
+    house(17, -21, -0.55, { width: 11, depth: 7.5, eaves: 3.2, rise: 4, boards: '#3f4a42', upstairsOnly: true, seed: 5 });
+    if (fine) house(-19.5, -20, 0.6, { width: 8, depth: 6.5, eaves: 4.4, rise: 3.2, seed: 9 });
+
+    root.add(farTrees([
+      { kind: 'linde', x: -15.2, z: -7.8, size: 1.4 }, { kind: 'berk', x: -12.4, z: 8.2, size: 1.3 }, { kind: 'berk', x: -13.8, z: 10.1, size: 1.1 },
+      { kind: 'linde', x: -4.8, z: 14.2, size: 1.35 }, { kind: 'linde', x: 6.4, z: 14.6, size: 1.45 }, { kind: 'berk', x: 1.4, z: 12.6, size: 1.2 },
+      { kind: 'esdoorn', x: 15, z: 8.4, size: 1.3 }, { kind: 'linde', x: 14.8, z: -4, size: 1.3 },
+      { kind: 'berk', x: 5.8, z: -13.4, size: 1.25 }, { kind: 'linde', x: -8.8, z: -16.4, size: 1.5 },
+    ], 300));
+    // Rijen bomen langs de sloten in de polder, met open lucht ertussen, en daarachter een lage bosrand.
+    const distant: Parameters<typeof farTrees>[0][number][] = [];
+    const line = (kind: TreeKind, count: number, from: readonly [number, number], to: readonly [number, number], size: number) => {
+      for (let i = 0; i < count; i++) {
+        const share = (i + between(-0.16, 0.16)) / (count - 1);
+        distant.push({ kind, x: THREE.MathUtils.lerp(from[0], to[0], share), z: THREE.MathUtils.lerp(from[1], to[1], share), size: size * between(0.88, 1.12) });
+      }
+    };
+    line('linde', 9, [-39, -6], [-27, 34], 1.7);
+    line('esdoorn', 6, [6, 34], [36, 22], 1.75);
+    line('berk', 5, [30, 12], [33, -14], 1.45);
+    line('linde', 7, [-6, -37], [36, -30], 1.75);
+    const far = fine ? 46 : 26;
+    for (let i = 0; i < far; i++) {
+      const angle = (i / far) * Math.PI * 2 + between(-0.05, 0.05);
+      distant.push({ kind: i % 3 ? 'linde' : 'esdoorn', x: Math.sin(angle) * between(40, 44), z: Math.cos(angle) * between(40, 44), y: -1.6, size: between(0.75, 1.15) });
+    }
+    root.add(farTrees(distant, 90, false));
+  }
+
+  /** Zonder nabewerking is er geen omgevingsschaduw. Dan helpt een zachte vlek om de dingen op de grond te laten staan. */
+  function buildSpots(): void {
+    const material = new THREE.MeshBasicMaterial({ map: contactShadow(), transparent: true, opacity: 0.4, depthWrite: false });
+    const spot = (x: number, z: number, w: number, d = w, turn = 0) => {
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), material);
+      mesh.position.copy(at(x, z, 0.018));
+      mesh.rotation.y = turn;
+      root.add(mesh);
+    };
+    const { bed, bale, logs, barrow, picnic } = layout;
+    for (const { x, z } of layout.trees) spot(x, z, 1.3);
+    for (const { x, z } of layout.beds) spot(x, z, bed.width * 1.25, bed.depth * 1.6);
+    for (const { x, z, width, depth } of layout.hedges) spot(x, z, width * 1.3, depth * 1.3);
+    for (const { x, z, level } of layout.bales) if (!level) spot(x, z, bale.width * 1.4, bale.depth * 1.7);
+    spot(layout.scarecrow.x, layout.scarecrow.z, 0.6);
+    spot(logs.x, logs.z, logs.width * 1.3, logs.depth * 1.6);
+    spot(barrow.x, barrow.z, 1.3, 0.8, barrow.turn);
+    spot(picnic.x, picnic.z, picnic.width * 1.3, 2.4);
+  }
 }

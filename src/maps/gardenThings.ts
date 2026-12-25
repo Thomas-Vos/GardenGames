@@ -226,7 +226,8 @@ const gateHandle: Thing<GardenLook> = {
 };
 
 /**
- * Alles wat in de tuin staat. Zet hier een voorwerp bij en het is meteen te zien én solide.
+ * Alles wat in de tuin staat. Zet hier een voorwerp bij en het is meteen solide. Hoe het eruitziet, teken je in
+ * src/render/garden.ts.
  */
 export const gardenThings: readonly Thing<GardenLook>[] = [
   hammock,

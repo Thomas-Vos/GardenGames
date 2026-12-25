@@ -2,10 +2,18 @@ import * as THREE from 'three';
 import { ANIMALS, type AnimalKind } from '../sim/animals';
 import { createAnimal } from './animals';
 import type { AnimalModel } from './animals/animal';
+import { whenBaked } from './baker';
+import { EXPOSURE } from './film';
 import { PortraitActor, type PortraitMode } from './portraitActor';
+import { quality } from './quality';
+import { fitShadow } from './shadows';
+import { lightFromSky, SUN } from './sky';
 
-const WIDTH = 240;
-const HEIGHT = 200;
+/** Ruim twee beeldpunten per punt op het scherm: een plaatje is in het menu hoogstens 130 breed. */
+const WIDTH = 300;
+const HEIGHT = 250;
+/** De dieren staan hoog in de lucht, ver van het licht in de kamers en het vuil bij de grond. */
+const STUDIO = 60;
 
 interface Portrait {
   canvas: HTMLCanvasElement;
@@ -23,20 +31,50 @@ interface Portrait {
 export class AnimalPortraits {
   private readonly renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
   private readonly scene = new THREE.Scene();
+  private readonly studio = new THREE.Group();
   private readonly camera = new THREE.PerspectiveCamera(24, WIDTH / HEIGHT, 0.1, 10);
   private readonly direction = new THREE.Vector3(-1, 0.4, -1).normalize();
   private readonly portraits = new Map<AnimalKind, Portrait>();
   private frame = 0;
 
   constructor() {
-    this.renderer.setSize(WIDTH, HEIGHT, false);
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
-    this.scene.add(new THREE.HemisphereLight('#dbe6ee', '#9a9078', 2.8));
-    const sun = new THREE.DirectionalLight('#ffebcb', 3.2);
-    sun.position.set(-1, 2, -1.5);
-    this.scene.add(sun);
+    // Twee keer zo groot tekenen en daarna verkleinen. Anders spikkelt een vacht.
+    const finer = quality().tier === 'laag' ? 1 : 2;
+    this.renderer.setSize(WIDTH * finer, HEIGHT * finer, false);
+    this.renderer.toneMapping = THREE.CustomToneMapping;
+    this.renderer.toneMappingExposure = EXPOSURE;
+    this.studio.position.y = STUDIO;
+    this.scene.add(this.studio);
+    // De zon staat schuin achter het dier en geeft een lichte rand. Van voren komt een grote, zachte lamp.
+    this.light('#ffe2bd', 4.6, SUN);
+    const lamp = this.light('#fff0dc', 4.1, new THREE.Vector3(-0.6, 1.15, -1.1));
+    lamp.castShadow = true;
+    Object.assign(lamp.shadow, { bias: -0.0002, normalBias: 0.01 });
+    fitShadow(lamp.shadow, new THREE.Box3(new THREE.Vector3(-0.5, -0.5, -3), new THREE.Vector3(0.5, 0.5, 1)), 384, this.renderer.capabilities.maxTextureSize);
+    // Een grote lamp vlakbij geeft veel zachtere schaduw dan de zon. Anders ligt er een donkere vlek van een oor op de rug.
+    lamp.shadow.radius *= 14;
+    lamp.shadow.intensity = 0.65;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.scene.environmentIntensity = 1.15;
     for (const { kind } of ANIMALS) this.portraits.set(kind, this.create(kind));
+    this.relight();
+    // Dieren die nog niet in de tuin liepen, hebben hun vacht of veren nog niet.
+    void whenBaked().then(() => this.relight());
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => this.relight());
+  }
+
+  private light(color: string, strength: number, from: THREE.Vector3): THREE.DirectionalLight {
+    const lamp = new THREE.DirectionalLight(color, strength);
+    lamp.position.copy(from);
+    this.studio.add(lamp, lamp.target);
+    return lamp;
+  }
+
+  /** De hemel bestaat alleen op de videokaart, dus na een storing moet hij opnieuw. */
+  private relight(): void {
+    lightFromSky(this.renderer, this.scene);
+    for (const portrait of this.portraits.values()) this.draw(portrait, 0);
   }
 
   canvas(kind: AnimalKind): HTMLCanvasElement {
@@ -87,7 +125,8 @@ export class AnimalPortraits {
     const { center, radius } = new THREE.Box3().setFromObject(model.root).getBoundingSphere(new THREE.Sphere());
     // Iets boven het midden kijken geeft ruimte voor een sprongetje.
     center.y += radius * 0.08;
-    const portrait: Portrait = {
+    center.y += STUDIO;
+    return {
       canvas,
       context: canvas.getContext('2d')!,
       model,
@@ -95,19 +134,17 @@ export class AnimalPortraits {
       center,
       distance: (radius * 0.92) / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2)),
     };
-    this.draw(portrait, 0);
-    return portrait;
   }
 
   private draw({ context, model, actor, center, distance }: Portrait, dt: number): void {
     model.update(actor.pose, 0, dt);
     this.camera.position.copy(center).addScaledVector(this.direction, distance);
     this.camera.lookAt(center);
-    this.scene.add(model.root);
+    this.studio.add(model.root);
     this.renderer.render(this.scene, this.camera);
-    this.scene.remove(model.root);
+    this.studio.remove(model.root);
     context.clearRect(0, 0, WIDTH, HEIGHT);
-    context.drawImage(this.renderer.domElement, 0, 0);
+    context.drawImage(this.renderer.domElement, 0, 0, WIDTH, HEIGHT);
   }
 }
 

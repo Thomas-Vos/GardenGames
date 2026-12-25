@@ -24,8 +24,8 @@ export interface Point {
  */
 export function cameraDistance(map: GameMap, target: Point, direction: Point, wanted: number): number {
   let free = Math.min(wanted, distanceToEdge(map, target, direction));
-  for (const c of sorted(map.colliders).walls) {
-    if (isNear(c, target, free)) free = Math.min(free, passage(c, target, direction).from);
+  for (const thing of sorted(map.colliders).walls) {
+    if (isNear(thing, target, free)) free = Math.min(free, passage(thing, target, direction).from);
   }
   return distanceToGround(map, target, direction, free);
 }
@@ -33,15 +33,63 @@ export function cameraDistance(map: GameMap, target: Point, direction: Point, wa
 /** Iets kleins houdt de camera niet tegen, maar hij blijft er ook niet midden in hangen. */
 export function besideSmall(map: GameMap, target: Point, direction: Point, distance: number): number {
   let free = distance;
-  for (const c of sorted(map.colliders).small) {
-    if (!isNear(c, target, distance)) continue;
-    const { from, to } = passage(c, target, direction);
+  for (const thing of sorted(map.colliders).small) {
+    if (!isNear(thing, target, distance)) continue;
+    const { from, to } = passage(thing, target, direction);
     if (from < distance && to > distance) free = Math.min(free, from);
   }
   return free;
 }
 
-type Sorted = { walls: Collider[]; small: Collider[] };
+/** Valt een plek op deze lijn midden in een voorwerp, dan gaat de camera ervoor staan. Er mag wel iets tussen hem en het doel zitten. */
+export function outside(map: GameMap, target: Point, direction: Point, distance: number): number {
+  let at = Math.min(distance, distanceToEdge(map, target, direction));
+  for (let moved = true; moved;) {
+    moved = false;
+    for (const thing of sorted(map.colliders).walls) {
+      if (!isNear(thing, target, at)) continue;
+      const { from, to } = passage(thing, target, direction);
+      if (at > from && at < to) [at, moved] = [from, true];
+    }
+  }
+  return distanceToGround(map, target, direction, at);
+}
+
+/** Zoveel meter mag je lopen voordat er opnieuw gezocht wordt wat er in de buurt staat. */
+const ROAM = 0.4;
+/** Wat zoveel meter boven of onder je dier hangt, komt de camera nooit tegen. */
+const ABOVE = 2.4;
+const BELOW = 1.2;
+
+/**
+ * Onthoudt welke voorwerpen in de buurt staan. De camera kijkt per beeld tientallen keren rond, en in een huis vol
+ * spullen is steeds alles nalopen vooral op een telefoon veel werk.
+ */
+export class Nearby {
+  private from: GameMap | null = null;
+  private at: Point = { x: 0, y: 0, z: 0 };
+  private found: GameMap | null = null;
+
+  constructor(private readonly reach: number) {}
+
+  /** Dezelfde tuin, met alleen wat binnen bereik van deze plek staat. */
+  around(map: GameMap, spot: Point): GameMap {
+    const { at } = this;
+    if (this.found && this.from === map && Math.max(Math.abs(spot.x - at.x), Math.abs(spot.y - at.y), Math.abs(spot.z - at.z)) < ROAM) return this.found;
+    this.from = map;
+    this.at = { x: spot.x, y: spot.y, z: spot.z };
+    const { walls, small } = sorted(map.colliders);
+    const here = (thing: Thing) => isNear(thing, spot, this.reach + ROAM) && (thing.c.base ?? 0) < spot.y + ABOVE + ROAM && thing.c.height > spot.y - BELOW - ROAM;
+    const near = { walls: walls.filter(here), small: small.filter(here) };
+    this.found = { ...map, colliders: [...near.walls, ...near.small].map(({ c }) => c) };
+    known.set(this.found.colliders, near);
+    return this.found;
+  }
+}
+
+/** Een voorwerp met wat er steeds van nodig is. Allemaal met dezelfde velden, want dat leest een browser een stuk sneller. */
+interface Thing { x: number; z: number; /** Verder dan dit van het midden steekt het nergens uit, met de marge erbij. */ size: number; c: Collider }
+type Sorted = { walls: Thing[]; small: Thing[] };
 const known = new WeakMap<readonly Collider[], Sorted>();
 
 function sorted(colliders: readonly Collider[]): Sorted {
@@ -49,7 +97,8 @@ function sorted(colliders: readonly Collider[]): Sorted {
   if (!result) {
     const thin = colliders.filter((c) => !c.cloth && (c.kind === 'circle' ? Math.PI * c.r * c.r : 4 * c.halfW * c.halfD) < SMALL);
     const small = thin.filter((c) => !thin.some((other) => isJoined(c, other)));
-    result = { walls: colliders.filter((c) => !small.includes(c)), small };
+    const thing = (c: Collider): Thing => ({ x: c.x, z: c.z, size: (WALL_MARGIN + reach(c)) * 1.5, c });
+    result = { walls: colliders.filter((c) => !small.includes(c)).map(thing), small: small.map(thing) };
     known.set(colliders, result);
   }
   return result;
@@ -64,16 +113,19 @@ function isJoined(a: Collider, b: Collider): boolean {
 const reach = (c: Collider) => (c.kind === 'circle' ? c.r : Math.max(c.halfW, c.halfD));
 
 /** Snel en ruim geschat, want de meeste voorwerpen staan te ver weg om precies na te rekenen. */
-function isNear(c: Collider, { x, z }: Point, distance: number): boolean {
-  const far = distance + WALL_MARGIN + reach(c) * 1.5;
-  return Math.abs(c.x - x) < far && Math.abs(c.z - z) < far;
+function isNear(thing: Thing, { x, z }: Point, distance: number): boolean {
+  const far = distance + thing.size;
+  return Math.abs(thing.x - x) < far && Math.abs(thing.z - z) < far;
 }
 
 type Passage = { from: number; to: number };
 const MISSED: Passage = { from: Infinity, to: Infinity };
 
 /** Waar een rechte lijn een voorwerp in en weer uit gaat, met de marge eromheen. */
-function passage(c: Collider, start: Point, direction: Point): Passage {
+function passage(thing: Thing, start: Point, direction: Point): Passage {
+  // Gaat de lijn er ruim langs, dan hoeft de rest niet uitgerekend te worden. Dat is bijna altijd zo.
+  if (Math.abs((thing.x - start.x) * direction.z - (thing.z - start.z) * direction.x) > thing.size) return MISSED;
+  const { c } = thing;
   const margin = c.cloth ? CLOTH_MARGIN : WALL_MARGIN;
   const { dx, dz } = toLocal(c, start.x, start.z);
   const ahead = toLocal(c, start.x + direction.x, start.z + direction.z);

@@ -35,17 +35,19 @@ De vierde map is de schuurtjestuin, tussen de achtertuin en de boomgaard in qua 
 De vijfde map is de Valkentuin, ook tussen de achtertuin en de boomgaard in qua grootte. Midden in een U-vormig huis met donkere pannendaken ligt een beschutte patio, met een rond wit tafeltje onder een parasol en dichte borders. Een licht pad loopt door de open kant naar buiten. Daar liggen een grasveld en, langs de linkervleugel, een lange strook roodbruine grond: samen een L om het huis. Een overdekte doorgang door de linkervleugel verbindt de strook ook direct met de patio, dus nergens zit je in de val. De tuin heet naar twee beelden van een valk: een van steen op een sokkel, midden in de patio, en een van hout op een stronk, op het grasveld bij de strook. Je sluipt achter een border langs of door een holle boomstam, en springt op de muurtjes, krukjes, kratten, houtstapel en de bank rond de boom. Rondom staat een dicht, donker bos achter een houten hek en een hoge heg. Elke ronde begint in de garage in de rechtervleugel. Hier speel je Tikkertje.
 
 ## Grafische stijl
-Low poly 3D, maar net iets realistischer dan een tekenfilm. Dit geldt voor alles: dieren, voorwerpen en alle maps.
+Zo echt mogelijk, alsof je op kniehoogte een foto maakt in een Nederlandse achtertuin op een zonnige namiddag. Dit geldt voor alles: dieren, voorwerpen en alle maps.
 
-- Dieren hebben één doorlopend lijf met zichtbare vlakken en een natuurlijke tekening, geen losse blokken
-- Simpele, korrelige textures met vlekken, slijtage en vuil
-- Gedempte, natuurlijke kleuren
-- Een sterke zon met duidelijke schaduwen, en donkere randen waar iets de grond raakt
-- Een lucht met zachte wolken en nevel in de verte, met eenvoudige huizen achter de schutting
-- Warm middaglicht. Muren, daken en gras hebben tinten door elkaar, nooit één vlakke kleur
+- Dieren hebben echte veren, vacht of stekels, natte ogen en een natuurlijke tekening. Je herkent ze van ver, en ze houden de maten waar het spel mee rekent
+- Oppervlakken hebben reliëf en slijtage: voegen, nerf, mos, roest en vuil waar je dat verwacht. Een baksteen is overal even groot
+- Niets is messcherp, kaarsrecht of gloednieuw. Planken en tegels liggen elk net anders
+- Gras, blad en riet staan er als losse sprieten en blaadjes. Ze bewegen in de wind en laten de zon door
+- Een lage, warme zon met zachte schaduwen, koel licht in de schaduw en donkere hoeken waar iets de grond raakt
+- Een lucht met echte wolken en nevel in de verte, met huizen en bomen achter de schutting. Nergens zie je de rand van de wereld
+- Gedempte, natuurlijke kleuren. Alleen de borden, de voerbakken en het picknickkleed mogen opvallen
+- Leesbaar gaat voor mooi: borden, dieren en wat je kunt pakken moet je altijd meteen zien
 
 ### Sfeer
-Een gezellig, laagdrempelig partyspel vanuit het perspectief van kleine tuindieren, in een herkenbare Nederlandse achtertuin: een tastbare miniatuurwereld met speelse accenten. De borden in de tuin en de vlakken in beeld horen zichtbaar bij elkaar, met dezelfde ondergrond, randen en letters.
+Een gezellig, laagdrempelig partyspel vanuit het perspectief van kleine tuindieren, in een herkenbare Nederlandse achtertuin: een tastbare wereld met speelse accenten. De borden in de tuin en de vlakken in beeld horen zichtbaar bij elkaar, met dezelfde ondergrond, randen en letters.
 
 ### Kleuren
 | Rol | Kleur | Code | Waar |
@@ -80,6 +82,9 @@ Overal **Fredoka**, op de borden en in beeld. Het lettertype zit in het spel zel
 - Vlakken hebben ronde hoeken en een vaste bruine rand; de actieknoppen op een telefoon zijn helemaal rond
 - Knoppen hebben een dikkere, donkere onderrand en zakken in als je erop drukt
 
+### Laadscherm
+Tijdens het laden zie je een foto van de achtertuin met alle dieren op het kleed, de naam van het spel in crème met een bruine rand, en een bord van perkament met een groen balkje. Erbij staat wat er in de tuin gebeurt, zoals "Het gras wordt gemaaid…". Is de tuin klaar, dan vervaagt de foto en komt het menu. Ga je naar een tuin die nog gemaakt moet worden, dan zie je hetzelfde scherm zonder de naam. De foto komt uit het spel zelf: `npm run foto -- laden`, en `icoon` voor het icoon op je beginscherm.
+
 ## Techniek
 Het spel draait in de webbrowser. Spelers hoeven niets te installeren.
 
@@ -93,7 +98,9 @@ Het spel draait in de webbrowser. Spelers hoeven niets te installeren.
 
 Het spel werkt met muis en toetsenbord en op een touchscherm. Op een telefoon loop je met een joystick onder je linkerduim, stuur je door rechts te vegen en zitten pikken en springen onder knoppen. Dat stuurt precies dezelfde invoer naar het spel, dus iedereen speelt met dezelfde regels.
 
-De low poly duiven en voorwerpen worden eerst zoveel mogelijk in code gemaakt. Eigen modellen, bijvoorbeeld uit Blender, kunnen later.
+Alle dieren, voorwerpen en oppervlakken worden in code gemaakt. De videokaart schildert de oppervlakken zelf als het spel laadt, dus er hoeven geen plaatjes of modellen gedownload te worden. Eigen modellen, bijvoorbeeld uit Blender, kunnen later.
+
+Het beeld past zich aan. Er zijn drie standen: een telefoon krijgt `laag`, een computer met een eenvoudige videokaart `middel` en de rest `hoog`. Bij Instellingen kun je zelf een stand kiezen, en dat onthoudt je browser. De tuinen worden voor één stand gebouwd, dus een andere keuze zie je pas als de pagina opnieuw laadt; daar staat een knop voor bij, met wat dat doet met je tuin of je ronde. Loopt een telefoon tijdens het laden vast op een te zware keuze, dan kiest het spel de keer daarna weer zelf. Hapert het toch, dan laat het spel stap voor stap de duurste dingen weg. Op een scherm dat vaker dan 60 keer per seconde ververst, mikt het op 120 beelden per seconde: haalt het dat net niet, dan wordt het beeld een beetje grover, maar licht en schaduw blijven. Wat bij het laden nog niet af is, maakt het spel daarna in kleine stukjes, zodat je er niets van merkt. Om te vergelijken kun je `?beeld=laag`, `middel` of `hoog` achter het adres zetten.
 
 ## De lobby
 De lobby is geen los menu: **de tuin is het menu**. Je loopt meteen als duif rond en ziet je vrienden daar ook lopen.
@@ -162,7 +169,7 @@ Een bord heeft houten palen, een gekleurde rand en een plaat van perkament. Alle
 | **Bordje aan de schutting** | Samen spelen: Snel spelen, vrienden en open tuinen, je kamercode en uitnodigingslink, je tuin openzetten, iemand eruit zetten en een nieuwe code kiezen |
 | **Voerbak Impostor Finder**, **voerbak Petryk**, **voerbak Hide & seek**, **voerbak Free for All** en **voerbak Tikkertje** | Elke gamemode heeft een eigen voerbak. De host kiest de gamemode door in die bak te pikken; op het bordje staat dan "gekozen!". Na een wijziging moet iedereen opnieuw klaar zijn. Is de gamemode al gekozen, of ben je gast, dan zie je de regels. Tijdens een ronde kun je niet wisselen. Een nieuwe gamemode krijgt er een bak bij |
 | **Voerbak Dier** | Elke speler kiest welk dier hij of zij is; standaard ben je een duif. Je verandert meteen op die plek, in een wolk van opwaaiende veren en stof. Iedereen in de tuin ziet dat, en dit dier ben je ook in het spel, behalve bij Impostor Finder |
-| **Voerbak Instellingen** | Naam, geluid, hoe snel je draait en over welke schouder je kijkt |
+| **Voerbak Instellingen** | Naam, geluid, hoe snel je draait, over welke schouder je kijkt en hoe mooi het beeld is |
 | **Voerbak Start** | Pikken betekent "klaar". Zodra één speler klaar is, zien de anderen groot in beeld "Ren naar Start!". Is iedereen klaar, dan telt het spel af. Ben je alleen, dan begint een oefenronde; alleen bij Tikkertje kan dat niet, en dat staat dan ook op het bordje |
 | **Voerbak Map** (later) | De host kiest de map, zodra er meer dan één is; iedereen ziet de keuze op de bak |
 | **Voerbak Uiterlijk** (later) | Kleur of hoedje voor je dier, alleen zichtbaar in de lobby, want in het spel zou het je verraden |
@@ -231,7 +238,7 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 - **Afpakken:** de andere spelers pakken het blaadje af door vlak bij je te pikken. Niemand gaat dood. Wie het net heeft afgepakt, kan het 1 seconde niet kwijtraken.
 - **AI-dieren:** die scharrelen alleen rond. Ze kunnen het blaadje niet krijgen en worden niet boos.
 - **Punten:** elke seconde met het blaadje is 1 punt.
-- **Het kindje:** het heeft kort bruin haar, een wit T-shirt, een blauwe korte broek en blote voeten. Het staat op een vaste plek achter in de boomgaard en roept om de 20 tot 30 seconden "Petryk, kapustochka!". Daarna wacht het 10 seconden. Kom je op tijd met het blaadje bij hem, dan krijg je 10 extra punten en houd je het blaadje. Per keer roepen is er één beloning. Heeft niemand het blaadje, dan roept het kindje niet.
+- **Het kindje:** het draagt een gebreide trui en muts, een tuinbroek en regenlaarsjes. Het staat op een vaste plek achter in de boomgaard en roept om de 20 tot 30 seconden "Petryk, kapustochka!". Daarna wacht het 10 seconden. Kom je op tijd met het blaadje bij hem, dan krijg je 10 extra punten en houd je het blaadje. Per keer roepen is er één beloning. Heeft niemand het blaadje, dan roept het kindje niet.
 - **Een speler vertrekt:** had die het blaadje, dan valt het daar op de grond.
 - **Einde:** de ronde duurt 5 minuten, vanaf het moment dat je zelf bestuurt. De meeste punten wint. Bij een gelijke stand zijn er meer winnaars; heeft niemand punten, dan wint niemand. De knop terug naar de tuin verschijnt 5 seconden na het einde, zodat iedereen de eindstand ziet.
 - **Alleen oefenen:** ben je de enige speler, dan duurt de oefenronde ook 5 minuten.

@@ -1,15 +1,16 @@
 import * as THREE from 'three';
+import { surface, type SurfaceOptions } from './surface';
+import type { SurfaceName } from './surfaces';
 
 /** Zo ver veert een bordje omhoog. */
 const LIFT = 0.045;
 /** Hoe stijf de veer is en hoe snel hij uitdempt: één keer doorschieten en dan stil. */
 const [STIFFNESS, DAMPING] = [190, 13];
-const LIGHT = 0.55;
 
 interface Bowl {
   /** Het bordje met zijn tekst en schroeven. De palen blijven staan. */
   board: { part: THREE.Object3D; y: number }[];
-  materials: THREE.MeshLambertMaterial[];
+  glow: { value: number };
   near: number;
   height: number;
   speed: number;
@@ -19,21 +20,31 @@ interface Bowl {
 export class BowlGlow {
   private readonly bowls = new Map<string, Bowl>();
 
-  /** Voor de bak en voor zijn bordje: bij allebei is het eerste deel het gekleurde. */
-  add(id: string, thing: THREE.Group): void {
-    const bowl = this.bowl(id);
-    const colored = thing.children[0] as THREE.Mesh;
-    // Bakken met dezelfde kleur delen een materiaal, en er mag er maar één oplichten.
-    const material = (colored.material as THREE.MeshLambertMaterial).clone();
-    material.emissive.copy(material.color);
-    material.emissiveIntensity = 0;
-    colored.material = material;
-    bowl.materials.push(material);
-    if (thing.name !== 'voerbak') bowl.board.push({ part: colored, y: colored.position.y });
+  /** Verf of glazuur dat oplicht als je bij deze bak staat. Het licht zit vooral in de randen, dus de kleur en de vorm blijven goed te zien. */
+  paint(id: string, name: SurfaceName, options: SurfaceOptions): THREE.MeshStandardMaterial {
+    const { glow } = this.bowl(id);
+    return surface(name, {
+      ...options,
+      key: 'voerbak',
+      extend: (shader) => {
+        shader.uniforms.bowlGlow = glow;
+        shader.fragmentShader = shader.fragmentShader
+          .replace('void main() {', 'uniform float bowlGlow;\nvoid main() {')
+          .replace('#include <emissivemap_fragment>', /* glsl */`#include <emissivemap_fragment>
+            float turnedAway = 1.0 - abs( dot( normalize( vViewPosition ), normal ) );
+            totalEmissiveRadiance += diffuseColor.rgb * vec3( 1.0, 0.86, 0.66 ) * bowlGlow * ( 0.55 + 2.2 * turnedAway * turnedAway );`);
+      },
+    });
   }
 
-  addText(id: string, text: THREE.Object3D): void {
-    this.bowl(id).board.push({ part: text, y: text.position.y });
+  /** Dit deel van het bordje veert mee omhoog. */
+  lifts(id: string, part: THREE.Object3D): void {
+    this.bowl(id).board.push({ part, y: part.position.y });
+  }
+
+  /** Alles wat beweegt, en dus niet met de rest van de tuin samengevoegd mag worden. */
+  get moving(): THREE.Object3D[] {
+    return [...this.bowls.values()].flatMap(({ board }) => board.map(({ part }) => part));
   }
 
   /** `calm` is voor wie liever weinig beweging ziet: dan licht de bak alleen op. */
@@ -50,14 +61,14 @@ export class BowlGlow {
         bowl.height += bowl.speed * (dt / steps);
       }
       if (Math.abs(wanted - bowl.height) < 0.002 && Math.abs(bowl.speed) < 0.02) [bowl.height, bowl.speed] = [wanted, 0];
-      for (const material of bowl.materials) material.emissiveIntensity = bowl.near * LIGHT;
+      bowl.glow.value = bowl.near;
       for (const { part, y } of bowl.board) part.position.y = y + (calm ? 0 : bowl.height * LIFT * part.scale.y);
     }
   }
 
   private bowl(id: string): Bowl {
     let bowl = this.bowls.get(id);
-    if (!bowl) this.bowls.set(id, (bowl = { board: [], materials: [], near: 0, height: 0, speed: 0 }));
+    if (!bowl) this.bowls.set(id, (bowl = { board: [], glow: { value: 0 }, near: 0, height: 0, speed: 0 }));
     return bowl;
   }
 }

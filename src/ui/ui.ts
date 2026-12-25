@@ -25,6 +25,7 @@ import type { FullScreen } from './fullScreen';
 import { HideHud } from './hideHud';
 import { SEARCHING, tripText } from './messages';
 import { PetrykHud, ranking, type Directions } from './petrykHud';
+import { qualityField } from './qualityField';
 import { RowList, gardenText, presenceText, type RowButton } from './rows';
 import { rules } from './rules';
 import { StaminaBar } from './staminaBar';
@@ -80,6 +81,8 @@ export interface UiActions {
   removePlayer(id: number): void;
   backToGarden(): void;
   changeSettings(change: Partial<Settings>): void;
+  /** Laadt de pagina opnieuw, met de instellingen van nu. */
+  reload(): void;
   /** Bewegende plaatjes van alle dieren. */
   animalPortraits(): AnimalPortraits;
   /** Laat horen hoe een dier klinkt. */
@@ -181,7 +184,9 @@ export class Ui {
     );
     this.dialog.addEventListener('cancel', (event) => {
       event.preventDefault();
-      if (this.current?.id !== 'over') this.close();
+      // Achter het laadscherm zie je het menu nog niet, dus dan sluit je het ook niet.
+      const isHidden = document.documentElement.classList.contains('loading');
+      if (this.current?.id !== 'over' && !isHidden) this.close();
     });
     // Met de terugknop van een telefoon gaat een menu ook dicht als dat nog niet mag.
     this.dialog.addEventListener('close', () => {
@@ -236,9 +241,14 @@ export class Ui {
     this.dialog.tabIndex = -1;
     if (!this.dialog.open) this.dialog.showModal();
     this.dialog.scrollTop = 0;
-    if (this.usesTouch) this.dialog.focus();
-    else panel.element.querySelector<HTMLElement>('[data-focus]')?.focus();
+    this.focusPanel();
     this.actions.panelChanged(true);
+  }
+
+  /** Zet het toetsenbord klaar in het menu dat open staat. Achter het laadscherm kan dat nog niet, dus daarna nog een keer. */
+  focusPanel(): void {
+    if (this.usesTouch) this.dialog.focus();
+    else this.current?.panel.element.querySelector<HTMLElement>('[data-focus]')?.focus();
   }
 
   close(): void {
@@ -748,6 +758,7 @@ export class Ui {
     );
     shoulder.setAttribute('role', 'radiogroup');
     shoulder.setAttribute('aria-labelledby', 'shoulder');
+    const picture = qualityField(this.actions, settings.quality);
     const form = el('form', { onsubmit: (event) => { event.preventDefault(); name.blur(); this.close(); } },
       el('h2', {}, 'Instellingen'),
       el('label', { htmlFor: 'name' }, 'Naam'), name,
@@ -758,9 +769,10 @@ export class Ui {
         (sensitivity) => this.actions.changeSettings({ sensitivity })),
       el('p', { id: 'shoulder', className: 'field' }, 'Camera over schouder'),
       shoulder,
+      ...picture.elements,
       el('button', { type: 'submit', className: 'main' }, 'Klaar'),
     );
-    return { element: form, update: () => {} };
+    return { element: form, update: (state) => picture.update(state, hostName(state)) };
   }
 
   private overPanel(): Panel {

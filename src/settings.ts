@@ -1,7 +1,11 @@
+import type { Tier } from './render/quality';
 import { DEFAULT_ANIMAL, isAnimalKind, type AnimalKind } from './sim/animals';
 import { DEFAULT_NAME, cleanName } from './sim/lobby';
 
 export type Shoulder = 'left' | 'right';
+/** Bij `auto` kiest het spel zelf wat bij je apparaat past. */
+export const QUALITY_CHOICES = ['auto', 'laag', 'middel', 'hoog'] as const satisfies readonly ('auto' | Tier)[];
+export type QualityChoice = (typeof QUALITY_CHOICES)[number];
 
 export interface Settings {
   name: string;
@@ -13,6 +17,8 @@ export interface Settings {
   shoulder: Shoulder;
   /** Het dier dat je bent. */
   animal: AnimalKind;
+  /** Hoe rijk het beeld is. Geldt vanaf de volgende keer laden. */
+  quality: QualityChoice;
 }
 
 const KEY = 'garden-games-settings';
@@ -39,6 +45,7 @@ export function loadSettings(): { settings: Settings; isNew: boolean } {
       sensitivity: clamp(saved.sensitivity, SENSITIVITY.min, SENSITIVITY.max, 1),
       shoulder: saved.shoulder === 'left' ? 'left' : 'right',
       animal: isAnimalKind(saved.animal) ? saved.animal : DEFAULT_ANIMAL,
+      quality: QUALITY_CHOICES.find((choice) => choice === saved.quality) ?? 'auto',
     },
   };
 }

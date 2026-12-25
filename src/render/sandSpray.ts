@@ -1,40 +1,44 @@
 import * as THREE from 'three';
+import { Smoke, type Speck } from './smoke';
 import { seededRandom } from './textures';
 
 /** Zoveel korrels gooit een schuddende kip of gravend konijn per seconde op. Op een telefoon zijn het er minder. */
-const RATE = { full: 70, light: 24 };
-const MOST = { full: 160, light: 50 };
+const RATE = { full: 170, light: 50 };
+const MOST = { full: 380, light: 110 };
 const GRAVITY = 4.2;
 const COLORS = ['#d9bf8c', '#c6a873', '#e6d2a6'].map((color) => new THREE.Color(color));
+/** Een op de zoveel is geen korrel maar een wolkje fijn stof, dat blijft hangen. */
+const HAZE = 7;
+const HAZE_TIME = 1.3;
 
-interface Grain {
-  position: THREE.Vector3;
+interface Grain extends Speck {
   velocity: THREE.Vector3;
-  size: number;
-  floor: number;
+  isHaze: boolean;
+  /** Seconden dat dit wolkje al hangt. */
+  age: number;
+  full: number;
   alive: boolean;
 }
 
 /** Zand dat opspat bij een zandbad of het graven. Eén vaste voorraad korrels voor alle dieren samen. */
 export class SandSpray {
-  readonly root: THREE.InstancedMesh;
+  readonly root: THREE.Object3D;
+  private readonly smoke: Smoke;
   private readonly grains: Grain[];
   private readonly rate: number;
   private readonly random = seededRandom(311);
-  private readonly place = new THREE.Object3D();
   private next = 0;
   private owed = 0;
 
   constructor(light: boolean) {
     const count = light ? MOST.light : MOST.full;
     this.rate = light ? RATE.light : RATE.full;
-    this.root = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.012), new THREE.MeshLambertMaterial({ flatShading: true }), count);
-    this.root.frustumCulled = false;
+    this.smoke = new Smoke(count);
+    this.root = this.smoke.mesh;
     this.root.visible = false;
-    this.grains = Array.from({ length: count }, (_, i) => {
-      this.root.setColorAt(i, COLORS[i % COLORS.length]!);
-      return { position: new THREE.Vector3(), velocity: new THREE.Vector3(), size: 0, floor: 0, alive: false };
-    });
+    this.grains = Array.from({ length: count }, (_, i) => ({
+      x: 0, y: 0, z: 0, size: 0, cover: 0, turn: i, ground: 0, color: COLORS[i % COLORS.length]!, velocity: new THREE.Vector3(), isHaze: i % HAZE === 0, age: 0, full: 0, alive: false,
+    }));
   }
 
   /** Gooit zand op rond een kip. `strength` loopt van 0 tot 1. Met `yaw` graaft een konijn: van zijn voorpoten naar achteren. */
@@ -47,9 +51,13 @@ export class SandSpray {
       const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
       const out = digging ? 0.7 + this.random() * 0.7 : 0.25 + this.random() * 0.55;
       const from = digging ? -0.13 : 0.1 + this.random() * 0.06;
-      grain.position.set(x + sin * from, floor + 0.03 + this.random() * (digging ? 0.03 : 0.1), z + cos * from);
+      const { isHaze } = grain;
+      Object.assign(grain, {
+        x: x + sin * from, y: floor + 0.03 + this.random() * (digging ? 0.03 : 0.1), z: z + cos * from,
+        full: isHaze ? 0.16 + this.random() * 0.16 : 0.007 + this.random() ** 3 * 0.014, ground: isHaze ? floor : floor - 1, age: 0, alive: true,
+      });
       grain.velocity.set(sin * out, 0.6 + this.random() * 0.75, cos * out);
-      Object.assign(grain, { size: 0.5 + this.random() * 0.9, floor, alive: true });
+      if (isHaze) grain.velocity.multiplyScalar(0.6);
     }
   }
 
@@ -58,19 +66,22 @@ export class SandSpray {
     if (!flying && !this.root.visible) return;
     this.root.visible = flying;
     this.grains.forEach((grain, i) => {
-      const { position, velocity, size, floor, alive } = grain;
-      if (alive) {
-        velocity.y -= GRAVITY * dt;
-        position.addScaledVector(velocity, dt);
-        grain.alive = position.y > floor;
+      const { velocity, isHaze, full } = grain;
+      if (grain.alive) {
+        grain.age += dt;
+        if (isHaze) velocity.multiplyScalar(Math.exp(-dt * 3.5));
+        else velocity.y -= GRAVITY * dt;
+        grain.x += velocity.x * dt;
+        grain.y += velocity.y * dt;
+        grain.z += velocity.z * dt;
+        grain.alive = isHaze ? grain.age < HAZE_TIME : grain.y > grain.ground + 1;
       }
-      this.place.position.copy(position);
-      this.place.rotation.set(i, i * 2 + position.y * 20, 0);
-      this.place.scale.setScalar(grain.alive ? size : 0);
-      this.place.updateMatrix();
-      this.root.setMatrixAt(i, this.place.matrix);
+      const age = Math.min(1, grain.age / HAZE_TIME);
+      grain.size = !grain.alive ? 0 : isHaze ? full * (0.4 + 0.6 * Math.sqrt(age)) : full;
+      grain.cover = isHaze ? Math.min(1, age * 8) * (1 - age) * 0.4 : 1;
+      this.smoke.set(i, grain);
     });
-    this.root.instanceMatrix.needsUpdate = true;
+    this.smoke.send();
   }
 
   clear(): void {

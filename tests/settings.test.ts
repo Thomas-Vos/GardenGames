@@ -29,3 +29,17 @@ describe('gekozen dier', () => {
     expect(loadSettings().settings.animal).toBe('pigeon');
   });
 });
+
+describe('beeldkwaliteit', () => {
+  it('kiest eerst zelf', () => expect(loadSettings().settings.quality).toBe('auto'));
+
+  it.each(['laag', 'middel', 'hoog', 'auto'] as const)('onthoudt %s', (quality) => {
+    saveSettings({ ...loadSettings().settings, quality });
+    expect(loadSettings().settings.quality).toBe(quality);
+  });
+
+  it.each(['ultra', 2, null, 'constructor'])('kiest zelf bij een onbekende stand: %j', (quality) => {
+    saved = JSON.stringify({ name: 'Sander', quality });
+    expect(loadSettings().settings.quality).toBe('auto');
+  });
+});

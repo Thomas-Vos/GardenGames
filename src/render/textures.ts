@@ -66,17 +66,6 @@ function weather(ctx: CanvasRenderingContext2D, random: Random, size: number, la
   ctx.putImageData(image, 0, 0);
 }
 
-export const grass = () =>
-  pixelTexture(256, 11, (ctx, random, size) => {
-    ctx.fillStyle = '#5d6b41';
-    ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 13000; i++) {
-      ctx.fillStyle = pick(random, ['#505f36', '#66764a', '#727f52', '#46552f', '#7f8059', '#586b3d']);
-      ctx.fillRect(Math.floor(random() * size), Math.floor(random() * size), 1, 2 + Math.floor(random() * 3));
-    }
-    weather(ctx, random, size, [[5, 0.09], [16, 0.1], [size, 0.1]]);
-  });
-
 const PLANK_TONES = {
   fence: ['#8c7155', '#977a5c', '#81674c', '#a08363'],
   gate: ['#6d5340', '#765b47', '#634a39', '#7d624d'],
@@ -208,20 +197,6 @@ export const windowPane = () =>
     weather(ctx, random, size, [[4, 0.08], [size, 0.04]]);
   });
 
-export const kitchenFloor = () =>
-  pixelTexture(64, 101, (ctx, random, size) => {
-    for (let y = 0; y < 4; y++) {
-      for (let x = 0; x < 4; x++) {
-        ctx.fillStyle = (x + y) % 2 ? '#c9c1ad' : '#7c6a58';
-        ctx.fillRect(x * 16, y * 16, 16, 16);
-        ctx.fillStyle = 'rgba(0,0,0,0.25)';
-        ctx.fillRect(x * 16, y * 16, 16, 1);
-        ctx.fillRect(x * 16, y * 16, 1, 16);
-      }
-    }
-    weather(ctx, random, size, [[5, 0.08], [size, 0.05]]);
-  });
-
 export const roofTiles = () =>
   pixelTexture(64, 49, (ctx, random, size) => {
     for (let y = 0; y < size; y += 8) {
@@ -295,51 +270,11 @@ export const fur = () =>
       ctx.fillRect(Math.floor(random() * size), Math.floor(random() * size), 1, 3 + Math.floor(random() * 5));
     }
     weather(ctx, random, size, [[7, 0.1], [size, 0.06]]);
-    // Effen hoekje, zie `feathers`.
+    // Dit hoekje gebruiken onderdelen zonder haar of veren, zoals snavel en poten.
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, size - 4, 4, 4);
   });
 
-/** Gladde huid met donkere vlekken. */
-export const frogSkin = () =>
-  pixelTexture(128, 89, (ctx, random, size) => {
-    ctx.fillStyle = '#ececec';
-    ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 34; i++) {
-      ctx.fillStyle = pick(random, ['rgba(40,48,24,0.42)', 'rgba(40,48,24,0.3)', 'rgba(255,255,255,0.4)']);
-      ctx.beginPath();
-      ctx.ellipse(8 + random() * (size - 16), 8 + random() * (size - 16), 3 + random() * 5, 3 + random() * 5, random() * 3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    weather(ctx, random, size, [[8, 0.08], [size, 0.07]]);
-    // Effen hoekje, zie `feathers`.
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, size - 4, 4, 4);
-  });
-
-/** Licht verenpatroon; de kleur zelf komt uit het model. */
-export const feathers = () =>
-  pixelTexture(128, 71, (ctx, random, size) => {
-    ctx.fillStyle = '#dedede';
-    ctx.fillRect(0, 0, size, size);
-    // Van kop naar staart, zodat elke rij veren onder de vorige vandaan komt.
-    for (let row = 16; row >= -1; row--) {
-      const tones = Array.from({ length: 8 }, () => pick(random, ['#f0f0f0', '#e2e2e2', '#d6d6d6', '#e9e9e9']));
-      for (let column = 0; column <= 8; column++) {
-        const x = column * 16 + (row % 2 ? 8 : 0);
-        for (const [offset, color] of [[0, '#b9b9b9'], [-1.5, tones[column % 8]!]] as const) {
-          ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.ellipse(x, row * 8 + offset, 8, 10, 0, 0, Math.PI);
-          ctx.fill();
-        }
-      }
-    }
-    weather(ctx, random, size, [[8, 0.09], [32, 0.06], [size, 0.06]]);
-    // Dit hoekje gebruiken onderdelen zonder veren, zoals snavel en poten.
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, size - 4, 4, 4);
-  });
 export const seeds = () =>
   pixelTexture(32, 73, (ctx, random, size) => {
     for (let y = 0; y < size; y++) {
@@ -407,48 +342,6 @@ export function wallShadow(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(canvas);
 }
 
-/** Rondom doorlopende lucht met zachte wolken en nevel boven de horizon. */
-export function sky(): THREE.CanvasTexture {
-  const width = 2048;
-  const height = 1024;
-  const { canvas, ctx } = createCanvas(width, height);
-  const random = seededRandom(5);
-  const fade = ctx.createLinearGradient(0, 0, 0, height);
-  fade.addColorStop(0, '#5583ad');
-  fade.addColorStop(0.3, '#86abc8');
-  fade.addColorStop(0.47, '#c4d3da');
-  fade.addColorStop(0.52, SKY_HORIZON);
-  fade.addColorStop(1, SKY_HORIZON);
-  ctx.fillStyle = fade;
-  ctx.fillRect(0, 0, width, height);
-  for (let i = 0; i < 34; i++) {
-    const high = random();
-    const cloudX = random() * width;
-    const cloudY = height * (0.45 - high * 0.28);
-    const scale = 0.45 + high;
-    const length = (110 + random() * 170) * scale;
-    for (let j = 0; j < 46; j++) {
-      const along = random() * 2 - 1;
-      const x = cloudX + along * length;
-      const y = cloudY + (random() - 0.5) * 34 * scale * (1.1 - Math.abs(along));
-      const radius = (14 + random() * 34) * scale * (1.15 - Math.abs(along) * 0.7);
-      // Ook links en rechts van de rand, zodat er geen naad ontstaat.
-      for (const shift of [-width, 0, width]) {
-        const puff = ctx.createRadialGradient(x + shift, y, 0, x + shift, y, radius);
-        puff.addColorStop(0, 'rgba(246,247,246,0.15)');
-        puff.addColorStop(1, 'rgba(246,247,246,0)');
-        ctx.fillStyle = puff;
-        ctx.fillRect(x + shift - radius, y - radius, radius * 2, radius * 2);
-      }
-    }
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.mapping = THREE.EquirectangularReflectionMapping;
-  return texture;
-}
-
-export const SKY_HORIZON = '#d3dbdb';
 /** Een getekend vlak met tekst dat je later opnieuw kunt beschrijven. */
 export interface BoardLine {
   text: string;

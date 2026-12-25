@@ -33,7 +33,9 @@
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #8ecbf0; overscroll-behavior: none; }
 /* dvh telt de adresbalk van een telefoon mee. Vegen en knijpen zijn hier van het spel, niet van de browser. */
-#game { display: block; width: 100vw; height: 100vh; height: 100dvh; outline: none; touch-action: none; }
+#game { display: block; width: 100vw; height: 100vh; height: 100dvh; outline: none; touch-action: none; transition: opacity 0.45s; }
+/* De tuin is er al, maar de oppervlakken worden nog gemaakt. */
+#game.veiled { opacity: 0; transition: none; }
 #ui { position: fixed; inset: 0; pointer-events: none; }
 h2, p, ul { margin: 0; padding: 0; }
 ul { list-style: none; }

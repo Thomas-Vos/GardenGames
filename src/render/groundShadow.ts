@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { quality } from './quality';
 import { contactShadow } from './textures';
 
 /**
@@ -15,7 +16,8 @@ export const ABOVE_SHADOW = 2;
 export function groundShadowMaterial(opacity: number): THREE.MeshBasicMaterial {
   const material = new THREE.MeshBasicMaterial({
     map: contactShadow(),
-    opacity,
+    // Met nabewerking is het onder een dier al echt donkerder.
+    opacity: quality().post ? opacity * 0.4 : opacity,
     depthWrite: false,
     // Mengt met wat er al staat, maar wordt niet als doorzichtig gesorteerd: dan kwam hij na de dieren.
     blending: THREE.CustomBlending,
