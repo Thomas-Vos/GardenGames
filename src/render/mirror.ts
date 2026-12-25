@@ -5,7 +5,7 @@ import { orchard, orchardLayout } from '../maps/orchard';
 import type { GameMap } from '../maps/types';
 import { bake } from './bake';
 import { isBaking } from './baker';
-import { SPREAD_GLSL, squeezedTarget } from './haze';
+import { forgetDepth, SPREAD_GLSL, squeezedTarget } from './haze';
 import { quality } from './quality';
 import { drawsFloats } from './sky';
 
@@ -178,7 +178,7 @@ export class Reflections {
   /** Moet er zijn voordat de eerste tuin gebouwd wordt, want water en glas willen weten of er iets te spiegelen valt. */
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly scene: THREE.Scene) {
     drawsLight = drawsFloats(renderer);
-    this.picture = canReflect() ? squeezedTarget() : null;
+    this.picture = canReflect() ? forgetDepth(squeezedTarget()) : null;
     renderer.domElement.addEventListener('webglcontextrestored', () => this.forget());
   }
 
@@ -294,7 +294,7 @@ export class Reflections {
     renderer.shadowMap.autoUpdate = false;
     // Een kubus kan niet op dezelfde manier getekend worden als het gewone beeld, en dan maakt de videokaart elk materiaal
     // nog een keer klaar. Dat duurt seconden. Daarom eerst naar een vlak beeld van dezelfde soort, en dat overnemen.
-    const flat = (this.flat ??= squeezedTarget(PHOTO_SIZE, PHOTO_SIZE));
+    const flat = (this.flat ??= forgetDepth(squeezedTarget(PHOTO_SIZE, PHOTO_SIZE)));
     const before = renderer.getRenderTarget();
     copier.material.uniforms.picture!.value = flat.texture;
     renderer.setRenderTarget(flat);

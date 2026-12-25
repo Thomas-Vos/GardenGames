@@ -44,6 +44,7 @@
       /* Eerst het laadscherm, dan pas het menu. */
       .loading #ui, .loading #ui dialog, .loading #ui dialog::backdrop { visibility: hidden; }
       .loading #ui .toasts { visibility: visible; }
+      #loading:not([hidden], .done) ~ #ui :is(.labels, .prompt, .hint) { visibility: hidden; }
       /* De foto schuift heel langzaam dichterbij. */
       #loading img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 46% 60%; animation: dichterbij 14s ease-out both; }
       @keyframes dichterbij { to { transform: scale(1.06); } }

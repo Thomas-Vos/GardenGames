@@ -203,8 +203,13 @@ export class SceneView {
   }
 
   /** Wisselt van tuin. De grote tuin en de rest van het huis worden pas gebouwd als ze voor het eerst nodig zijn. */
+  /** Is dit de tuin die je nu ziet? */
+  isIn(map: GameMap): boolean {
+    return map.id === this.map.id;
+  }
+
   setMap(map: GameMap): void {
-    if (map.id === this.map.id) return;
+    if (this.isIn(map)) return;
     this.map = map;
     const { id } = map;
     if (isRoundGarden(id) && !this.roundGardens.has(id)) {

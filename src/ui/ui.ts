@@ -184,7 +184,9 @@ export class Ui {
     );
     this.dialog.addEventListener('cancel', (event) => {
       event.preventDefault();
-      if (this.current?.id !== 'over') this.close();
+      // Achter het laadscherm zie je het menu nog niet, dus dan sluit je het ook niet.
+      const isHidden = document.documentElement.classList.contains('loading');
+      if (this.current?.id !== 'over' && !isHidden) this.close();
     });
     // Met de terugknop van een telefoon gaat een menu ook dicht als dat nog niet mag.
     this.dialog.addEventListener('close', () => {

@@ -148,7 +148,7 @@ export function candle({ radius = 0.05, height = 0.165, seed = 1 }: { radius?: n
 
 // --- Gloed op iets wat vlak bij een lamp staat ---
 
-const spillMaterial = () => once('gloed', () => finish(new THREE.MeshStandardMaterial({ ...ADDS, side: THREE.DoubleSide }), {
+const spillMaterial = () => once('gloed', () => finish(new THREE.MeshStandardMaterial({ ...ADDS, side: THREE.DoubleSide, forceSinglePass: true }), {
   patches: 0,
   key: 'gloed',
   extend: (shader) => {

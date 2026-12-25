@@ -122,6 +122,10 @@ export class Game {
   private lastFrame = performance.now();
   private readonly frameRate = new FrameRate();
 
+  /** De tuin waar je heen gaat, zolang die nog niet in beeld is. */
+  private arriving: GameMap | null = null;
+  private isWaitShown = false;
+
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, private readonly garden: GameMap, private readonly loading: LoadingScreen) {
     const { settings, isNew } = loadSettings();
     this.settings = settings;
@@ -266,8 +270,9 @@ export class Game {
       if (now - this.lastFrame > HIDDEN_MS) this.tick(now);
     });
     const loop = (now: number) => {
-      this.frame(now);
+      // Eerst het volgende beeld aanvragen: gaat er in dit beeld iets mis, dan staat het spel niet voorgoed stil.
       requestAnimationFrame(loop);
+      this.frame(now);
     };
     requestAnimationFrame(loop);
   }
@@ -480,13 +485,28 @@ export class Game {
   }
 
   /** Een andere tuin: alles wat bij de vorige hoorde telt niet meer. */
+  /**
+   * Laat de tuin zien waar je heen gaat. Hem bouwen houdt de browser even bezig, dus dat wacht tot het laadscherm er echt
+   * staat: dat is pas zo als er één beeld voorbij is.
+   */
+  private buildNext(map: GameMap): void {
+    if (!this.isWaitShown) {
+      this.isWaitShown = true;
+      return;
+    }
+    this.arriving = null;
+    this.view.setMap(map);
+    this.view.setShedDoor(this.room.round?.phase === 'leaving');
+  }
+
   private enterMap(): void {
     const { map } = this.room;
     this.watching = null;
     this.gardenSounds.clear();
-    this.loading.travel(map);
-    this.view.setMap(map);
     this.view.clearAnimals();
+    this.arriving = this.view.isIn(map) ? null : map;
+    this.isWaitShown = false;
+    if (this.arriving) this.loading.travel(map);
     this.controls.look.face(map.spawn.yaw);
   }
 
@@ -512,6 +532,7 @@ export class Game {
     // De stappen lopen in de maat van het scherm. Een losse timer loopt er steeds net naast: dan staat je dier even stil
     // en springt het daarna vooruit, en de camera springt mee.
     if (now - this.simulated >= STEP_MS) this.tick(now);
+    if (this.arriving) return this.buildNext(this.arriving);
     const alpha = Math.min(1, Math.max(0, (now - this.simulated) / STEP_MS));
     const poses = this.room.poses(now / 1000, alpha);
     const self = this.viewed(poses);

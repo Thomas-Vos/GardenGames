@@ -186,6 +186,7 @@ export class Post {
     if (this.hasAir === (shafts || occlusion) && this.hasLens === lens && 'SHAFTS' in look.defines === shafts && 'OCCLUSION' in look.defines === occlusion && samples === target.samples) return;
     this.hasAir = shafts || occlusion;
     this.hasLens = lens;
+    target.resolveDepthBuffer = this.hasAir || lens;
     look.defines = { SLICES, STEPS, ...(occlusion && { OCCLUSION: '' }), ...(shafts && { SHAFTS }) };
     develop.defines = { ...(this.hasAir && { AIR: '' }), ...(lens && { LENS: '' }) };
     look.needsUpdate = develop.needsUpdate = true;

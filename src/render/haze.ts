@@ -65,6 +65,11 @@ export const squeezedTarget = (width = 1, height = 1): THREE.WebGLRenderTarget =
   type: 'UNSIGNED_INT_2_10_10_10_REV' as unknown as THREE.TextureDataType, internalFormat: 'RGB10_A2',
   samples: 4, depthTexture: new THREE.DepthTexture(width, height, THREE.UnsignedIntType),
 });
+/** Voor een beeld waar niemand de diepte van nodig heeft: dan hoeft de videokaart die niet te bewaren. */
+export function forgetDepth(target: THREE.WebGLRenderTarget): THREE.WebGLRenderTarget {
+  target.resolveDepthBuffer = false;
+  return target;
+}
 /** Haalt het licht uit het tussenbeeld weer uit elkaar. */
 export const SPREAD_GLSL = /* glsl */`
 vec3 spreadLight( vec3 c ) { return c / ( 1.0 - min( 0.99, max( c.r, max( c.g, c.b ) ) ) ); }`;

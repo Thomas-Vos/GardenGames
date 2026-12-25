@@ -79,6 +79,8 @@ export function createLeaf(): THREE.Mesh {
     material: surface('slablad', {
       side: THREE.DoubleSide,
       patches: 0,
+      // Het zit in een bek, dus het lost samen met het dier op.
+      alive: 'kop',
       key: 'slablad',
       extend: (shader) => {
         shader.fragmentShader = shader.fragmentShader

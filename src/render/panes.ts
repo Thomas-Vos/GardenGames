@@ -427,7 +427,7 @@ export function clearGlass({ tint = '#eef5f0', dirt = 0.2 }: GlassOptions = {}):
   const key = `${new THREE.Color(tint).getHexString()} ${dirt}`;
   const known = clear.get(key);
   if (known) return known;
-  const material = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.1, side: THREE.DoubleSide, transparent: true, depthWrite: false, fog: false });
+  const material = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.1, side: THREE.DoubleSide, transparent: true, forceSinglePass: true, depthWrite: false, fog: false });
   material.name = 'glas';
   // De spiegeling komt er helemaal bij, en alleen vuil en kleur houden tegen wat erachter staat.
   Object.assign(material, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
